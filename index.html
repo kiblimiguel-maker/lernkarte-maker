@@ -309,6 +309,7 @@
       <div class="study-mode-switch" id="study-mode-switch" role="group" aria-label="Lernmodus">
         <button type="button" id="study-mode-cards" aria-pressed="true" aria-controls="study-stage">Karteikarten</button>
         <button type="button" id="study-mode-write" aria-pressed="false" aria-controls="study-write-panel">Schreiben</button>
+        <button type="button" id="study-mode-play" aria-pressed="false" aria-controls="study-pairs-panel" hidden>Spielen</button>
       </div>
       <div class="study-top-actions">
         <button class="quiet-button" id="study-expand" aria-label="Lernmodus im Vollbild öffnen" aria-pressed="false" title="Vollbild">
@@ -363,6 +364,25 @@
           <strong id="study-write-verdict"></strong>
           <div id="study-write-solution-row"><span class="study-write-solution-label">Lösung</span><span id="study-write-solution"></span></div>
         </div>
+      </div>
+    </section>
+    <section class="pairs-panel" id="study-pairs-panel" aria-labelledby="study-pairs-title" hidden>
+      <header class="pairs-header">
+        <div>
+          <h3 id="study-pairs-title">Paarejagd</h3>
+          <div class="pairs-progress"><span id="study-pairs-round"></span><span aria-hidden="true"> · </span><span id="study-pairs-progress"></span></div>
+        </div>
+        <div class="pairs-stats">
+          <span class="pairs-stat pairs-life-count"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M20.8 8.6c0 3.5-3.5 6.4-8.8 10.5-5.3-4.1-8.8-7-8.8-10.5a4.8 4.8 0 0 1 8.8-2.5 4.8 4.8 0 0 1 8.8 2.5Z"/></svg><span id="study-pairs-lives"></span><span class="sr-only"> Leben</span></span>
+          <span class="pairs-stat" role="timer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span class="sr-only">Spielzeit </span><span id="study-pairs-time">0:00</span></span>
+        </div>
+      </header>
+      <p class="pairs-feedback" id="study-pairs-feedback" role="status" aria-atomic="true"></p>
+      <div class="pairs-board" id="study-pairs-board" role="group" aria-label="Vokabelpaare"></div>
+      <div class="pairs-result" id="study-pairs-result" hidden>
+        <h4 id="study-pairs-result-title" tabindex="-1"></h4>
+        <p id="study-pairs-summary"></p>
+        <button class="primary-button" id="study-pairs-restart" type="button">Nochmals spielen</button>
       </div>
     </section>
     <div class="study-controls">

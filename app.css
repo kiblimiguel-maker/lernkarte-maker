@@ -827,6 +827,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .study-stage { position: relative; min-width: 0; }
 .study-dialog[data-study-mode="write"] { grid-template-rows: auto auto minmax(min-content, 1fr) auto; }
 .study-dialog[data-study-mode="write"] > :is(.study-stage, .study-controls) { display: none; }
+.study-dialog[data-study-mode="play"] { grid-template-rows: auto minmax(min-content, 1fr); }
+.study-dialog[data-study-mode="play"] > :is(.study-progress, .study-stage, .study-controls, .study-foot),
+.study-dialog[data-study-mode="play"] #shuffle-toggle { display: none; }
 .study-write-panel {
   display: grid;
   align-content: center;

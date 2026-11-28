@@ -1,4 +1,5 @@
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
+import { vocabularyPair } from './study-pairs.mjs';
 
 function writingExercise(front, back) {
   if (front.bullets || back.bullets) return null;
@@ -8,8 +9,8 @@ function writingExercise(front, back) {
     const meaning = back.verb ? front.term : back.term;
     return fields.length ? { prompt: verb.infinitive, hint: meaning, fields } : null;
   }
-  if (!front.term.trim() || !back.term.trim()) return null;
-  return { prompt: front.term, hint: front.exampleSentence, answer: back.term };
+  const pair = vocabularyPair(front, back);
+  return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back };
 }
 
 function makeVerbField(field, last) {
@@ -52,6 +53,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
   const modeSwitch = find('mode-switch');
   const cardsButton = find('mode-cards');
   const writeButton = find('mode-write');
+  const playButton = find('mode-play');
   const single = find('write-single');
   const verbGroup = find('write-verb');
   const verbFields = find('write-verb-fields');
@@ -86,13 +88,17 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
       currentCard = card;
       exercise = card && writingExercise(cardSideContent(card, 'front'), cardSideContent(card, 'back'));
     }
-    const active = Boolean(exercise && requested);
+    const canPlay = Boolean(exercise?.answer);
+    const mode = requested === 'play' && canPlay ? 'play' :
+      requested === 'write' && exercise ? 'write' : 'cards';
     modeSwitch.hidden = !exercise;
-    cardsButton.setAttribute('aria-pressed', String(!active));
-    writeButton.setAttribute('aria-pressed', String(active));
-    dialog.dataset.studyMode = active ? 'write' : 'cards';
-    panel.hidden = !active;
-    if (!active) return false;
+    playButton.hidden = !canPlay;
+    cardsButton.setAttribute('aria-pressed', String(mode === 'cards'));
+    writeButton.setAttribute('aria-pressed', String(mode === 'write'));
+    playButton.setAttribute('aria-pressed', String(mode === 'play'));
+    dialog.dataset.studyMode = mode;
+    panel.hidden = mode !== 'write';
+    if (panel.hidden) return mode;
 
     prompt.textContent = exercise.prompt;
     example.textContent = exercise.hint || '';
@@ -107,15 +113,16 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     }
     const focusTarget = panel.dataset.result ? submit : (rows[0]?.input ?? input);
     focusTarget.focus({ preventScroll: true });
-    return true;
+    return mode;
   }
 
   function hasAnswers() {
     return rows.length ? rows.every(item => item.input.value.trim()) : Boolean(input.value.trim());
   }
 
-  cardsButton.addEventListener('click', () => onMode(false));
-  writeButton.addEventListener('click', () => onMode(true));
+  cardsButton.addEventListener('click', () => onMode('cards'));
+  writeButton.addEventListener('click', () => onMode('write'));
+  playButton.addEventListener('click', () => onMode('play'));
   form.addEventListener('input', () => { submit.disabled = !hasAnswers(); });
   form.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
@@ -170,5 +177,5 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     submit.focus({ preventScroll: true });
   });
 
-  return { show, reset: () => show(null, false) };
+  return { show, reset: () => show(null, 'cards') };
 }

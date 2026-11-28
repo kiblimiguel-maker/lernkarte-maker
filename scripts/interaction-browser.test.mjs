@@ -63,9 +63,9 @@ async function startServer() {
   throw new Error(`Lokale Testvorschau ist nicht erreichbar: ${startup}`);
 }
 
-async function setup(browser, origin, viewport, reduced, cards = fixture.cards) {
+async function setup(browser, origin, viewport, reduced, cards = fixture.cards, library = fixture) {
   const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme: viewport.width < 800 ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const db = Object.fromEntries(Object.entries({ ...fixture, cards }).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
+  const db = Object.fromEntries(Object.entries({ ...library, cards }).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   await context.addInitScript(session => {
     localStorage.setItem('sb-interaction-fixture-auth-token', JSON.stringify(session));
@@ -125,7 +125,7 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards) 
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin);
   await page.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
-  return { page, context, errors, unexpected };
+  return { page, context, errors, unexpected, db };
 }
 
 async function verifyImportAndLogout(page) {
@@ -306,6 +306,10 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await page.locator('#missed-count').textContent(), '1');
     assert.equal(await page.locator('#study-complete').isVisible(), false, 'Auch die letzte Lösung ist vor dem Abschluss lesbar');
     assert.equal(await page.evaluate(() => document.querySelector('#study-dialog').scrollWidth > document.querySelector('#study-dialog').clientWidth), false);
+    await page.locator('#study-mode-play').click();
+    await page.locator('#study-pairs-board').waitFor();
+    await writing.click();
+    assert.match(await verdict.textContent(), /falsch/i, 'Die letzte Schreibantwort bleibt nach dem Spielen erhalten');
     await submit.click();
     assert.equal(await page.locator('#result-known').textContent(), '1');
     assert.equal(await page.locator('#result-missed').textContent(), '1');
@@ -319,7 +323,9 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
 
     await page.locator('[data-quick-study="extra"]').click();
     const modeSwitch = page.locator('#study-mode-switch');
+    const play = page.locator('#study-mode-play');
     assert.equal(await modeSwitch.isVisible(), false, 'Auch ein einzelner Antwortstichpunkt ist eine Lernzielkarte');
+    assert.equal(await play.isVisible(), false);
     assert.equal(await input.isVisible(), false);
     await card.click();
     await page.locator('#answer-yes').click();
@@ -329,6 +335,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await verdict.innerText(), 'Richtig');
     await submit.click();
     assert.equal(await modeSwitch.isVisible(), false, 'Lernzielkarten blenden die Moduswahl auch nach Schreiben aus');
+    assert.equal(await play.isVisible(), false);
     assert.equal(await input.isVisible(), false);
     await card.click();
     await page.locator('#answer-yes').click();
@@ -343,6 +350,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     const formAnswers = ['prends', 'tu prends', 'prend', 'nous prenons', 'prenez', 'ils prennent'];
     const participle = page.locator('#study-write-participle');
     assert.equal(await modeSwitch.isVisible(), true);
+    assert.equal(await play.isVisible(), false, 'Bei konjugierten Verben steht nur der Schreibmodus zur Wahl');
     assert.equal(await input.isVisible(), false);
     assert.equal(await verbFields.locator('input:visible').count(), 7, 'Sechs Präsensformen und Partizip sind gefragt');
     await checkVerbFieldPositions(page);
@@ -374,6 +382,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await submit.click();
 
     assert.equal(await modeSwitch.isVisible(), true, 'Eine vertauschte Verbtabelle bleibt als solche erkennbar');
+    assert.equal(await play.isVisible(), false);
     assert.equal(await verbFields.locator('input:visible').count(), 2, 'Bei falloir sind nur die vorhandene Form und das Partizip gefragt');
     await page.locator('#study-write-present-2').fill('il faut');
     await participle.fill('fallu');
@@ -388,6 +397,151 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log(`PASS written study ${engine} ${viewport.width}x${viewport.height}`);
+  } finally { await context.close(); }
+}
+
+async function checkPairColours(board, themesByWord) {
+  const tiles = await board.locator('button:visible').evaluateAll((buttons, expected) => {
+    const probe = document.createElement('span').style;
+    function rgb(value) { probe.color = value; return probe.color; }
+    return buttons.map(button => {
+      const word = button.textContent;
+      const face = window.WortwerkCardThemes.getTheme(expected[word])[button.dataset.side];
+      const style = getComputedStyle(button);
+      return { word, surface: style.backgroundColor, text: style.color, expectedSurface: rgb(face.surface), expectedText: rgb(face.text) };
+    });
+  }, themesByWord);
+  assert.ok(tiles.length > 0);
+  for (const tile of tiles) {
+    assert.ok(Object.hasOwn(themesByWord, tile.word), tile.word);
+    assert.equal(tile.surface, tile.expectedSurface, 'Kartenfarbe des Ursprungsstapels für ' + tile.word);
+    assert.equal(tile.text, tile.expectedText, 'Kontrastfarbe der Kartenseite für ' + tile.word);
+  }
+}
+
+async function verifyPairs(browser, origin, engine, viewport, reduced) {
+  const deckTheme = 'ultra-violet-soft-apricot';
+  const vocabulary = [{ ...fixture.cards[0], correctCount: 4, incorrectCount: 1 },
+    { ...fixture.cards[1], incorrectCount: 1 }, ...fixture.cards.slice(2, 10)];
+  const other = { ...fixture.cards[10], setId: 'extra', incorrectCount: 1 };
+  const { rows: [verb] } = parseFrenchVerbImport('nehmen | prendre | pren- | avoir | pris | je prends | tu prends | il prend | nous prenons | vous prenez | ils prennent');
+  const cards = [...vocabulary, other,
+    { id: 'goal', setId: 'vocab', position: 10, front: 'Zwei Farben nennen', back: '• Rot\n• Blau' },
+    { id: 'conjugation', setId: 'vocab', position: 11, front: verb.front, back: verb.back }
+  ];
+  const library = {
+    ...fixture,
+    sets: fixture.sets.map(set => set.id === 'vocab' ? { ...set, cardThemeId: deckTheme } : set),
+    folders: fixture.folders.map(folder => folder.kind === 'exam' ? { ...folder, examSetIds: ['vocab', 'extra'] } : folder)
+  };
+  const themesByWord = Object.fromEntries(vocabulary.flatMap(card => [[card.front, deckTheme], [card.back, deckTheme]]));
+  const { page, context, errors, unexpected, db } = await setup(browser, origin, viewport, reduced, cards, library);
+  try {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    const open = page.locator('[data-quick-study="vocab"]');
+    await open.click();
+    const play = page.locator('#study-mode-play');
+    const board = page.locator('#study-pairs-board');
+    const panel = page.locator('#study-pairs-panel');
+    const lives = page.locator('#study-pairs-lives');
+    const timer = page.locator('#study-pairs-time');
+    const round = page.locator('#study-pairs-round');
+    const restart = page.locator('#study-pairs-restart');
+    const choices = () => board.locator('button[data-side="front"]:visible').allTextContents();
+    const answers = new Map(vocabulary.map(card => [card.front, card.back]));
+    const tapWord = text => board.getByText(text, { exact: true }).click();
+    const solved = new Set();
+
+    if (viewport.width < 800) await play.tap();
+    else await play.press('Space');
+    await board.waitFor();
+    const first = await choices();
+    await checkPairColours(board, themesByWord);
+    assert.equal(first.length, 9);
+    assert.equal(await board.locator('button:visible').count(), 18, 'Neun offene Paare');
+    assert.deepEqual((await board.locator('button[data-side="back"]').allTextContents()).sort(), first.map(word => answers.get(word)).sort());
+    assert.equal(await lives.innerText(), '3');
+    assert.equal(await page.locator('#answer-yes').isVisible(), false);
+    assert.ok(await panel.evaluate(el => {
+      const dialog = el.closest('dialog');
+      return dialog.scrollWidth <= dialog.clientWidth + 1;
+    }), 'Auch ein volles Spielbrett passt in die Breite des Dialogs');
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowRight');
+    await tapWord(first[0]);
+    const selected = board.locator('[aria-pressed="true"]');
+    assert.equal(await selected.textContent(), first[0]);
+    assert.ok(await selected.evaluate(el => getComputedStyle(el).boxShadow.includes('inset')), 'Die Auswahl hat einen inneren Rand');
+    await checkPairColours(board, themesByWord);
+    await tapWord(answers.get(first[1]));
+    assert.equal(await board.locator('.is-wrong').evaluateAll(tiles =>
+      tiles.filter(el => getComputedStyle(el).borderTopStyle === 'dashed').length), 2, 'Beide falschen Kärtchen erhalten einen gestrichelten Rand');
+    assert.equal(await lives.innerText(), '2', 'Ein falsches Paar kostet genau ein Leben');
+    await page.locator('#study-mode-write').click();
+    await page.locator('#study-write-input').waitFor();
+    assert.equal(await panel.isVisible(), false);
+    await play.click();
+    assert.equal(await lives.innerText(), '2', 'Der Moduswechsel erhält die Partie');
+    assert.deepEqual(await choices(), first);
+
+    async function solveRound(words) {
+      for (const word of words) {
+        assert.ok(answers.has(word) && !solved.has(word), 'Jedes Vokabelpaar wird genau einmal gespielt');
+        await tapWord(word);
+        await tapWord(answers.get(word));
+        solved.add(word);
+      }
+    }
+    await solveRound(first);
+    await panel.getByText('Runde 2', { exact: true }).waitFor();
+    assert.equal(await board.locator('button:visible').count(), 2, 'Nur das letzte offene Paar wird neu ausgelegt');
+    assert.equal(await lives.innerText(), '2');
+    await page.waitForFunction(() => document.querySelector('#study-pairs-time').textContent !== '0:00');
+    await solveRound(await choices());
+    await page.locator('#study-pairs-panel[data-status="won"]').waitFor();
+    assert.equal(solved.size, vocabulary.length);
+    assert.equal(await restart.isVisible(), true);
+    if (viewport.width >= 800) {
+      const finishedAt = await timer.textContent();
+      await delay(1100);
+      assert.equal(await timer.textContent(), finishedAt, 'Die Zeit bleibt nach dem letzten Treffer stehen');
+    }
+
+    await restart.click();
+    assert.equal(await lives.innerText(), '3');
+    assert.equal(await round.innerText(), 'Runde 1');
+    const [a, b] = await choices();
+    for (const remaining of [2, 1, 0]) {
+      await tapWord(a);
+      await tapWord(answers.get(b));
+      assert.equal(await lives.textContent(), String(remaining));
+    }
+    await page.locator('#study-pairs-panel[data-status="lost"]').waitFor();
+    assert.equal(await restart.isVisible(), true);
+    await page.locator('#study-mode-cards').click();
+    assert.equal(await page.locator('#known-count').innerText(), '0');
+    assert.equal(await page.locator('#missed-count').innerText(), '0');
+    assert.match(await page.locator('.study-card-slot.is-active .study-front').innerText(), /Deutsch 0/);
+    await page.locator('#study-close').click();
+    await open.click();
+    await play.click();
+    assert.equal(await lives.innerText(), '3', 'Eine neue Lernsitzung beginnt mit allen Leben');
+    await page.locator('#study-close').click();
+    await page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
+    assert.equal(db.study_history.size, 0, 'Die Paarejagd erzeugt keinen bewerteten Lerndurchgang');
+    for (const card of vocabulary) assert.deepEqual(db.cards.get(card.id).data, card);
+    if (viewport.width <= 760) await page.locator('#navigation-toggle').click();
+    await page.locator('[data-view="tests"]').click();
+    await page.locator('[data-exam-open="exam"]').click();
+    await page.locator('[data-exam-practice]').click();
+    await play.click();
+    assert.equal(await board.locator('button:visible').count(), 4, 'Die Testrunde mischt zwei Stapel');
+    await checkPairColours(board, { ...themesByWord, [other.front]: 'ion-blue-drift-silver', [other.back]: 'ion-blue-drift-silver' });
+    await page.locator('#study-close').click();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log(`PASS pairs game ${engine} ${viewport.width}x${viewport.height}`);
   } finally { await context.close(); }
 }
 
@@ -606,6 +760,7 @@ try {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
         await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);
+        await verifyPairs(browser, server.origin, engine, viewport, reduced);
         await verifyStudy(browser, server.origin, engine, viewport, reduced);
       }
     } finally { await browser.close(); }

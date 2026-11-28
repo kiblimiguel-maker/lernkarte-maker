@@ -5,6 +5,8 @@ import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.m
 import { bindLibraryDrag } from './library-drag.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
+import { bindStudyPairs } from './study-pairs-view.mjs';
+import { vocabularyPair } from './study-pairs.mjs';
 import { createStudySpeech, frenchSpeechForms, frenchSpeechSide } from './study-speech.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShare, libraryShareUrl } from './library-sharing.mjs';
@@ -2011,13 +2013,28 @@ import './exam-view.css';
     nextButton.setAttribute('aria-label',nextLabel);
     nextButton.title=nextLabel;
     $('.study-step-label',nextButton).textContent=canFinish?'Abschliessen':'Weiter';
-    const wasWriting = studyDialog.dataset.studyMode === 'write';
-    const writing = studyWriting.show(card, Boolean(session.writingRequested));
+    const previousMode = studyDialog.dataset.studyMode;
+    const mode = studyWriting.show(card, session.requestedMode);
+    if (previousMode === 'play' && mode !== 'play') studyPairs.suspend();
+    if (mode === 'play' && previousMode !== 'play' && !studyPairs.resume()) {
+      const cards = session.isRetry || session.examId ? session.cards : (cardsBySet.get(session.setId) ?? session.cards);
+      const pairs = [];
+      const themesBySet = new Map([[card.setId, active.slot.dataset.cardTheme]]);
+      for (const item of cards) {
+        const pair = vocabularyPair(cardSideContent(item, 'front'), cardSideContent(item, 'back'));
+        if (!pair) continue;
+        if (!themesBySet.has(item.setId)) {
+          themesBySet.set(item.setId, cardThemes.resolveSetThemeId(setById(item.setId), activeCardThemeId));
+        }
+        pairs.push({ ...pair, themeId: themesBySet.get(item.setId) });
+      }
+      studyPairs.start(pairs);
+    }
     const lostStepFocus = (focused === previousButton || focused === nextButton) && focused.disabled;
-    if (!writing && (restoreCardFocus || lostStepFocus || (wasWriting && session.writingRequested))) {
+    if (mode === 'cards' && (restoreCardFocus || lostStepFocus || (previousMode === 'write' && session.requestedMode === 'write'))) {
       active.button.focus({preventScroll:true});
     }
-    syncStudySpeech(writing ? null : card);
+    syncStudySpeech(mode === 'cards' ? card : null);
     return nextCardId;
   }
   function animateStudyFlip(slot, from, to) {
@@ -2040,7 +2057,7 @@ import './exam-view.css';
     };
   }
   function flip(){
-    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode==='write')return;
+    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode!=='cards')return;
     const previousAngle=session.flipped?180:0;
     session.flipped=!session.flipped;
     const active=getSlot(activeSlotIndex);
@@ -2061,7 +2078,7 @@ import './exam-view.css';
   function showStudyCard(direction,rating=null){
     stopStudyTransition();
     const outgoing=getSlot(activeSlotIndex);
-    const animate=!session.writingRequested&&canAnimateStudy();
+    const animate=session.requestedMode!=='write'&&canAnimateStudy();
     const restoreCardFocus=outgoing.button===document.activeElement;
     session.flipped=false;
     activeSlotIndex=1-activeSlotIndex;
@@ -2112,7 +2129,7 @@ import './exam-view.css';
     return remaining?window.WortwerkModel.getNextStudyCardId(session):null;
   }
   function scoreCard(known){
-    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode==='write')return;
+    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode!=='cards')return;
     recordStudyRating(known);
     const nextCardId=nextAfterRating();
     if(nextCardId&&window.WortwerkModel.visitStudyCard(session,nextCardId)){
@@ -2158,7 +2175,8 @@ import './exam-view.css';
     if(!cards.length)return;
     const retryState=window.WortwerkModel.createStudySession(cards);
     studyWriting.reset();
-    session={...retryState,writingRequested:session.writingRequested,isRetry:true,id:id(),setId:session.setId,examId:session.examId,startedAt:new Date().toISOString(),flipped:false,missedCardIdsCopied:new Set(),missedSetPending:false};
+    studyPairs.stop();
+    session={...retryState,requestedMode:session.requestedMode,isRetry:true,id:id(),setId:session.setId,examId:session.examId,startedAt:new Date().toISOString(),flipped:false,missedCardIdsCopied:new Set(),missedSetPending:false};
     activeSlotIndex=0;
     $('#study-title').textContent=`Wiederholung · ${(session.examId?folder(session.examId):setById(session.setId))?.name||'Lernsession'}`;
     $('#study-complete').hidden=true;
@@ -2166,14 +2184,19 @@ import './exam-view.css';
     saveSessionProgress();
   }
   const studyDialog=$('#study-dialog');
+  const studyPairs=bindStudyPairs(studyDialog,cardThemes.applyTheme);
   const studyWriting=bindStudyWriting(studyDialog,{
     cardSideContent,
-    onMode(writing){
-      if(!session||!$('#study-complete').hidden||Boolean(session.writingRequested)===writing)return;
-      if(session.completionRecorded){finishStudy();return}
+    onMode(mode){
+      if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode===mode)return;
+      if(session.completionRecorded&&mode==='cards'){
+        studyPairs.suspend();
+        finishStudy();
+        return;
+      }
       stopStudyTransition(true);
       session.flipped=false;
-      session.writingRequested=writing;
+      session.requestedMode=mode;
       renderStudyCard();
     },
     onGrade(known){
@@ -2286,6 +2309,7 @@ import './exam-view.css';
     if(document.fullscreenElement===studyDialog)document.exitFullscreen().catch(()=>{});
     studyDialog.classList.remove('is-fullscreen');
     studyDialog.close();
+    studyPairs.stop();
     studyWriting.reset();
     session=null;
     cardThemes.applyTheme(activeCardThemeId);
@@ -2299,6 +2323,7 @@ import './exam-view.css';
     }
   }
   function clearStudyWorkspace(){
+    studyPairs.stop();
     studyWriting.reset();
     stopStudyTransition();
     syncStudySpeech();
@@ -2360,7 +2385,7 @@ import './exam-view.css';
     const action=studyKeyboardAction(event,{
       open:studyDialog.open,
       blocked:Boolean(document.querySelector('dialog[open]:not(#study-dialog)')),
-      canInteract:Boolean(session&&$('#study-complete').hidden&&session.currentCardId&&studyDialog.dataset.studyMode!=='write')
+      canInteract:Boolean(session&&$('#study-complete').hidden&&session.currentCardId&&studyDialog.dataset.studyMode==='cards')
     });
     if(!action)return;
     event.preventDefault();

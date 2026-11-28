@@ -1,0 +1,206 @@
+import { createPairGame, choosePairTile, advancePairRound } from './study-pairs.mjs';
+import './study-pairs.css';
+
+const roundDelay = 400;
+
+function clock(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+export function bindStudyPairs(dialog, applyCardTheme) {
+  const element = name => dialog.querySelector('#study-pairs-' + name);
+  const panel = element('panel');
+  const board = element('board');
+  const round = element('round');
+  const progress = element('progress');
+  const lives = element('lives');
+  const time = element('time');
+  const feedback = element('feedback');
+  const result = element('result');
+  const resultTitle = element('result-title');
+  const summary = element('summary');
+  const restart = element('restart');
+  let entries = [];
+  let game = null;
+  let elapsed = 0;
+  let activeSince = null;
+  let tick;
+  let roundTimer;
+  let wrongTimer;
+
+  function updateTime() {
+    time.textContent = clock(elapsed + (activeSince === null ? 0 : performance.now() - activeSince));
+  }
+
+  function freezeTime() {
+    if (activeSince !== null) elapsed += performance.now() - activeSince;
+    activeSince = null;
+    clearInterval(tick);
+    updateTime();
+  }
+
+  function refreshTimer() {
+    clearInterval(tick);
+    if (activeSince !== null && !document.hidden) {
+      updateTime();
+      tick = setInterval(updateTime, 1000);
+    }
+  }
+
+  function updateStats() {
+    panel.dataset.status = game.status;
+    round.textContent = 'Runde ' + game.round;
+    progress.textContent = game.matchedCount + ' / ' + game.totalPairs + (game.totalPairs === 1 ? ' Paar' : ' Paare');
+    lives.textContent = game.lives;
+  }
+
+  function announce(text, kind = '') {
+    feedback.textContent = text;
+    feedback.dataset.kind = kind;
+  }
+
+  function tileButton(tile) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pairs-tile';
+    button.dataset.id = tile.id;
+    button.dataset.side = tile.side;
+    if (tile.themeId && tile.themeId !== document.documentElement.dataset.cardTheme) {
+      applyCardTheme(tile.themeId, button);
+    }
+    button.textContent = tile.text;
+    button.setAttribute('aria-label', tile.text + (tile.side === 'front' ? ', Vorderseite' : ', Rückseite'));
+    button.setAttribute('aria-pressed', String(game.selectedId === tile.id));
+    if (tile.matched) markMatched(button);
+    return button;
+  }
+
+  function markMatched(button) {
+    button.disabled = true;
+    button.dataset.matched = 'true';
+    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('aria-hidden', 'true');
+  }
+
+  function showBoard(focus = true) {
+    feedback.hidden = false;
+    result.hidden = true;
+    board.hidden = false;
+    board.style.setProperty('--pairs-columns', Math.min(6, game.tiles.length));
+    board.style.setProperty('--pairs-mobile-columns', Math.min(3, game.tiles.length));
+    board.replaceChildren(...game.tiles.map(tileButton));
+    updateStats();
+    announce('Wähle ein Wort und seine Übersetzung.');
+    if (focus) {
+      const next = board.querySelector('[aria-pressed="true"]') ?? board.querySelector('button:enabled');
+      next?.focus({ preventScroll: true });
+    }
+  }
+
+  function showResult() {
+    freezeTime();
+    feedback.hidden = true;
+    board.hidden = true;
+    result.hidden = false;
+    const won = game.status === 'won';
+    resultTitle.textContent = won ? 'Alle Paare gefunden!' : 'Keine Leben mehr';
+    summary.textContent = game.matchedCount + ' von ' + game.totalPairs +
+      (game.totalPairs === 1 ? ' Paar' : ' Paaren') + ' in ' + clock(elapsed) + ' gefunden.';
+    resultTitle.focus({ preventScroll: true });
+  }
+
+  function suspend() {
+    clearTimeout(roundTimer);
+    clearTimeout(wrongTimer);
+    if (game) freezeTime();
+    panel.hidden = true;
+  }
+
+  function stop() {
+    suspend();
+    game = null;
+    entries = [];
+    elapsed = 0;
+    board.replaceChildren();
+    delete panel.dataset.status;
+  }
+
+  function resume() {
+    if (!game) return false;
+    if (!panel.hidden) return true;
+    panel.hidden = false;
+    if (game.status === 'won' || game.status === 'lost') {
+      showResult();
+    } else {
+      if (game.status === 'round-complete') advancePairRound(game);
+      activeSince = performance.now();
+      refreshTimer();
+      showBoard();
+    }
+    return true;
+  }
+
+  function start(pairs) {
+    stop();
+    if (!pairs.length) return;
+    entries = pairs;
+    game = createPairGame(entries);
+    resume();
+  }
+
+  board.addEventListener('click', event => {
+    const button = event.target.closest('button.pairs-tile');
+    if (!button || button.disabled || panel.hidden || game?.status !== 'playing') return;
+    const previous = board.querySelector('[aria-pressed="true"]');
+    const outcome = choosePairTile(game, button.dataset.id);
+    if (outcome === 'ignored') return;
+    clearTimeout(wrongTimer);
+    board.querySelectorAll('.is-wrong').forEach(tile => tile.classList.remove('is-wrong'));
+    previous?.setAttribute('aria-pressed', 'false');
+    if (outcome === 'selected' || outcome === 'deselected') {
+      button.setAttribute('aria-pressed', String(outcome === 'selected'));
+      announce(outcome === 'selected' ? 'Wähle das passende Gegenstück.' : 'Wähle ein Wort und seine Übersetzung.');
+      return;
+    }
+    updateStats();
+    if (outcome === 'unavailable') {
+      announce('Gültige Übersetzung. Versuche hier eine andere Zuordnung.');
+      return;
+    }
+    if (outcome === 'wrong') {
+      if (game.status === 'lost') { showResult(); return; }
+      previous.classList.add('is-wrong');
+      button.classList.add('is-wrong');
+      wrongTimer = setTimeout(() => {
+        previous.classList.remove('is-wrong');
+        button.classList.remove('is-wrong');
+      }, 450);
+      announce('Kein Paar. Noch ' + game.lives + ' Leben übrig.', 'wrong');
+      return;
+    }
+    const moveFocus = board.contains(document.activeElement);
+    markMatched(previous);
+    markMatched(button);
+    if (game.status === 'won') { showResult(); return; }
+    if (game.status === 'round-complete') {
+      announce('Runde ' + game.round + ' geschafft!', 'correct');
+      roundTimer = setTimeout(() => {
+        const stillOnBoard = board.contains(document.activeElement) || document.activeElement === document.body;
+        advancePairRound(game);
+        showBoard(moveFocus && stillOnBoard);
+      }, roundDelay);
+    } else {
+      announce('Paar gefunden!', 'correct');
+      if (moveFocus) {
+        const available = board.querySelectorAll('button:enabled');
+        const next = [...available].find(tile => button.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING);
+        (next ?? available[0])?.focus({ preventScroll: event.detail !== 0 });
+      }
+    }
+  });
+  restart.addEventListener('click', () => start(entries));
+  document.addEventListener('visibilitychange', refreshTimer);
+
+  return { start, stop, suspend, resume };
+}
