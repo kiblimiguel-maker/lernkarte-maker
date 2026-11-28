@@ -469,12 +469,31 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     }), 'Auch ein volles Spielbrett passt in die Breite des Dialogs');
     await page.keyboard.press('m');
     await page.keyboard.press('ArrowRight');
-    await tapWord(first[0]);
+    const firstTile = board.getByText(first[0], { exact: true });
+    const tileGeometry = () => firstTile.evaluate(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+    const initialGeometry = await tileGeometry();
+    const idleShadow = await firstTile.evaluate(el => getComputedStyle(el).boxShadow);
+    if (viewport.width < 800) await firstTile.tap();
+    else await firstTile.click();
     const selected = board.locator('[aria-pressed="true"]');
     assert.equal(await selected.textContent(), first[0]);
-    assert.ok(await selected.evaluate(el => getComputedStyle(el).boxShadow.includes('inset')), 'Die Auswahl hat einen inneren Rand');
+    await board.getByText(first[1], { exact: true }).focus();
+    assert.ok(await selected.evaluate(el => {
+      const style = getComputedStyle(el);
+      const shadows = style.boxShadow.replace(/\([^)]*\)/g, '').split(',');
+      return el !== document.activeElement && style.borderTopColor === style.color &&
+        shadows.some(layer => layer.includes('inset') && /0px 0px 0px (?:[4-9]|\d{2,})px/.test(layer)) &&
+        shadows.some(layer => !layer.includes('inset'));
+    }), 'Auch ohne Fokus behält die Auswahl eine kräftige, durchgehende Innenkontur und einen Aussenring');
+    assert.deepEqual(await tileGeometry(), initialGeometry, 'Die Auswahl verschiebt oder vergrössert die Karte nicht');
+    await firstTile.press('Space');
+    assert.equal(await selected.count(), 0, 'Erneutes Aktivieren wählt die Karte ab');
+    assert.equal(await firstTile.evaluate(el => getComputedStyle(el).boxShadow), idleShadow, 'Der Auswahlrahmen verschwindet beim Abwählen');
+    await firstTile.press('Enter');
+    assert.equal(await selected.textContent(), first[0], 'Enter markiert die Karte auch ohne Maus');
     await checkPairColours(board, themesByWord);
     await tapWord(answers.get(first[1]));
+    assert.equal(await selected.count(), 0, 'Nach einem falschen Paar ist keine Karte mehr ausgewählt');
     assert.equal(await board.locator('.is-wrong').evaluateAll(tiles =>
       tiles.filter(el => getComputedStyle(el).borderTopStyle === 'dashed').length), 2, 'Beide falschen Kärtchen erhalten einen gestrichelten Rand');
     assert.equal(await lives.innerText(), '2', 'Ein falsches Paar kostet genau ein Leben');
