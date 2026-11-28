@@ -4,6 +4,7 @@ import { getAnalytics } from './analytics.mjs';
 import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
+import { bindStudyWriting } from './study-writing-view.mjs';
 import { createStudySpeech, frenchSpeechForms, frenchSpeechSide } from './study-speech.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShare, libraryShareUrl } from './library-sharing.mjs';
@@ -1987,7 +1988,6 @@ import './exam-view.css';
     active.button.setAttribute('aria-label',describeCardSide(card,'front'));
     active.button.disabled=false;
     active.button.tabIndex=0;
-    if(restoreCardFocus)active.button.focus({preventScroll:true});
 
     inactive.button.disabled=true;
     inactive.button.tabIndex=-1;
@@ -2011,8 +2011,13 @@ import './exam-view.css';
     nextButton.setAttribute('aria-label',nextLabel);
     nextButton.title=nextLabel;
     $('.study-step-label',nextButton).textContent=canFinish?'Abschliessen':'Weiter';
-    if((focused===previousButton||focused===nextButton)&&focused.disabled)active.button.focus({preventScroll:true});
-    syncStudySpeech(card);
+    const wasWriting = studyDialog.dataset.studyMode === 'write';
+    const writing = studyWriting.show(card, Boolean(session.writingRequested));
+    const lostStepFocus = (focused === previousButton || focused === nextButton) && focused.disabled;
+    if (!writing && (restoreCardFocus || lostStepFocus || (wasWriting && session.writingRequested))) {
+      active.button.focus({preventScroll:true});
+    }
+    syncStudySpeech(writing ? null : card);
     return nextCardId;
   }
   function animateStudyFlip(slot, from, to) {
@@ -2035,7 +2040,7 @@ import './exam-view.css';
     };
   }
   function flip(){
-    if(!session||!$('#study-complete').hidden)return;
+    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode==='write')return;
     const previousAngle=session.flipped?180:0;
     session.flipped=!session.flipped;
     const active=getSlot(activeSlotIndex);
@@ -2056,7 +2061,7 @@ import './exam-view.css';
   function showStudyCard(direction,rating=null){
     stopStudyTransition();
     const outgoing=getSlot(activeSlotIndex);
-    const animate=canAnimateStudy();
+    const animate=!session.writingRequested&&canAnimateStudy();
     const restoreCardFocus=outgoing.button===document.activeElement;
     session.flipped=false;
     activeSlotIndex=1-activeSlotIndex;
@@ -2097,14 +2102,19 @@ import './exam-view.css';
     if(!session||!$('#study-complete').hidden||moveStudy(1))return;
     if(session.knownCount+session.missedCount===session.cards.length)finishStudy();
   }
-  function scoreCard(known){
-    if(!session||!$('#study-complete').hidden)return;
+  function recordStudyRating(known){
     const card=window.WortwerkModel.getStudyCard(session);
-    if(!card)return;
     window.WortwerkModel.updateCardAnswer(card,window.WortwerkModel.getStudyResult(session),known,new Date().toISOString());
     window.WortwerkModel.setStudyAnswer(session,card.id,known);
+  }
+  function nextAfterRating(){
     const remaining=session.shuffleRemainingCardIds.length>0||session.knownCount+session.missedCount<session.cards.length;
-    const nextCardId=remaining?window.WortwerkModel.getNextStudyCardId(session):null;
+    return remaining?window.WortwerkModel.getNextStudyCardId(session):null;
+  }
+  function scoreCard(known){
+    if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode==='write')return;
+    recordStudyRating(known);
+    const nextCardId=nextAfterRating();
     if(nextCardId&&window.WortwerkModel.visitStudyCard(session,nextCardId)){
       showStudyCard(known?1:-1,known);
       saveSessionProgress(true);
@@ -2113,13 +2123,17 @@ import './exam-view.css';
       finishStudy();
     }
   }
+  function completeCurrentStudyRound(){
+    const results=window.WortwerkModel.getStudyResults(session);
+    if(!session.completionRecorded)completeSession({id:session.id,setId:session.setId,startedAt:session.startedAt,isRetry:session.isRetry,cardIds:session.cards.map(card=>card.id),results});
+    return results;
+  }
   function finishStudy(){
     if(!session)return;
     stopStudyTransition(true);
     studySlots.forEach(stopStudyFlip);
     syncStudySpeech();
-    const results=window.WortwerkModel.getStudyResults(session);
-    if(!session.completionRecorded)completeSession({id:session.id,setId:session.setId,startedAt:session.startedAt,isRetry:session.isRetry,cardIds:session.cards.map(card=>card.id),results});
+    const results=completeCurrentStudyRound();
     const {known,missed,unrated,percentage}=window.WortwerkModel.summarizeResults(results);
     const evaluated=known+missed,circumference=2*Math.PI*42;
     const knownLength=evaluated?circumference*known/evaluated:0;
@@ -2143,7 +2157,8 @@ import './exam-view.css';
     const cards=session.cards.filter(card=>window.WortwerkModel.getStudyResult(session,card.id)===false);
     if(!cards.length)return;
     const retryState=window.WortwerkModel.createStudySession(cards);
-    session={...retryState,isRetry:true,id:id(),setId:session.setId,examId:session.examId,startedAt:new Date().toISOString(),flipped:false,missedCardIdsCopied:new Set(),missedSetPending:false};
+    studyWriting.reset();
+    session={...retryState,writingRequested:session.writingRequested,isRetry:true,id:id(),setId:session.setId,examId:session.examId,startedAt:new Date().toISOString(),flipped:false,missedCardIdsCopied:new Set(),missedSetPending:false};
     activeSlotIndex=0;
     $('#study-title').textContent=`Wiederholung · ${(session.examId?folder(session.examId):setById(session.setId))?.name||'Lernsession'}`;
     $('#study-complete').hidden=true;
@@ -2151,6 +2166,32 @@ import './exam-view.css';
     saveSessionProgress();
   }
   const studyDialog=$('#study-dialog');
+  const studyWriting=bindStudyWriting(studyDialog,{
+    cardSideContent,
+    onMode(writing){
+      if(!session||!$('#study-complete').hidden||Boolean(session.writingRequested)===writing)return;
+      if(session.completionRecorded){finishStudy();return}
+      stopStudyTransition(true);
+      session.flipped=false;
+      session.writingRequested=writing;
+      renderStudyCard();
+    },
+    onGrade(known){
+      recordStudyRating(known);
+      updateStudyScoreCounts();
+      $('#session-stat').textContent=known?'Diese Karte: gewusst':'Diese Karte: noch üben';
+      if(!nextAfterRating()){
+        completeCurrentStudyRound();
+        return true;
+      }
+      saveSessionProgress(true);
+      return false;
+    },
+    onContinue(){
+      if(session.completionRecorded){finishStudy();return}
+      nextStudyCard();
+    }
+  });
   const settingsDialog=$('#settings-dialog');
   function syncAppearanceOptions(){
     settingsDialog.querySelectorAll('input[name="app-appearance"]').forEach(input=>{input.checked=input.value===appAppearance.preference});
@@ -2245,6 +2286,7 @@ import './exam-view.css';
     if(document.fullscreenElement===studyDialog)document.exitFullscreen().catch(()=>{});
     studyDialog.classList.remove('is-fullscreen');
     studyDialog.close();
+    studyWriting.reset();
     session=null;
     cardThemes.applyTheme(activeCardThemeId);
     syncFullscreenButton();
@@ -2257,6 +2299,7 @@ import './exam-view.css';
     }
   }
   function clearStudyWorkspace(){
+    studyWriting.reset();
     stopStudyTransition();
     syncStudySpeech();
     speechFormList.replaceChildren();
@@ -2298,6 +2341,7 @@ import './exam-view.css';
   $('#study-card-0').onclick=flip;$('#study-card-1').onclick=flip;$('#answer-no').onclick=()=>scoreCard(false);$('#answer-yes').onclick=()=>scoreCard(true);$('#study-prev').onclick=()=>moveStudy(-1);$('#study-next').onclick=nextStudyCard;$('#study-close').onclick=endStudy;$('#finish-study').onclick=endStudy;$('#retry-missed').onclick=retryMissed;$('#create-missed-set').onclick=openMissedSetCreation;$('#create-missed-set-complete').onclick=openMissedSetCreation;$('#study-manage').onclick=endStudy;
   $('#shuffle-toggle').onclick=()=>{
     if(!session||!$('#study-complete').hidden)return;
+    if(session.completionRecorded){finishStudy();return}
     if(!window.WortwerkModel.shuffleStudyCards(session)){
       toast('Zum Mischen brauchst du mindestens zwei Karten.');
       return;
@@ -2316,7 +2360,7 @@ import './exam-view.css';
     const action=studyKeyboardAction(event,{
       open:studyDialog.open,
       blocked:Boolean(document.querySelector('dialog[open]:not(#study-dialog)')),
-      canInteract:Boolean(session&&$('#study-complete').hidden&&session.currentCardId)
+      canInteract:Boolean(session&&$('#study-complete').hidden&&session.currentCardId&&studyDialog.dataset.studyMode!=='write')
     });
     if(!action)return;
     event.preventDefault();

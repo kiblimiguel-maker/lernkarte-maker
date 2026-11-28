@@ -41,8 +41,10 @@ for (const button of ['study-close', 'answer-no', 'answer-yes', 'study-card-0'])
   assert.equal(action('ArrowLeft', { target: focusedButton }), 'previous');
 }
 
-const speechControl = { closest: selector => selector === '#study-speech-toolbar' ? {} : null };
+const speechControl = { closest: selector => selector.includes('#study-speech-toolbar') ? {} : null };
 assert.equal(action(' ', { target: speechControl }), null);
+const modeControl = { closest: selector => selector.includes('#study-mode-switch') ? {} : null };
+assert.equal(action(' ', { target: modeControl }), null);
 assert.equal(action('N', { target: speechControl }), 'missed');
 assert.equal(action('ArrowRight', { target: speechControl }), 'next');
 

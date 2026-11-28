@@ -62,9 +62,9 @@ async function startServer() {
   throw new Error(`Lokale Testvorschau ist nicht erreichbar: ${startup}`);
 }
 
-async function setup(browser, origin, viewport, reduced) {
+async function setup(browser, origin, viewport, reduced, cards = fixture.cards) {
   const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme: viewport.width < 800 ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const db = Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
+  const db = Object.fromEntries(Object.entries({ ...fixture, cards }).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   await context.addInitScript(session => {
     localStorage.setItem('sb-interaction-fixture-auth-token', JSON.stringify(session));
@@ -171,6 +171,134 @@ async function verifyImportAndLogout(page) {
   for (const id of ['sidebar-subjects', 'breadcrumbs', 'account-email', 'study-title', 'card-front-0', 'card-front-1', 'import-set']) {
     assert.equal(await page.locator('#' + id).textContent(), '', 'Kontowechsel leert ' + id);
   }
+}
+
+async function checkModeSwitchPosition(page) {
+  const layout = await page.locator('#study-mode-switch').evaluate(control => {
+    const dialog = control.closest('dialog');
+    const bounds = dialog.getBoundingClientRect();
+    const mode = control.getBoundingClientRect();
+    const neighbours = ['#study-close', '.study-heading', '#study-expand', '#shuffle-toggle'];
+    const overlaps = neighbours.filter(selector => {
+      const other = dialog.querySelector(selector).getBoundingClientRect();
+      return mode.left < other.right && mode.right > other.left && mode.top < other.bottom && mode.bottom > other.top;
+    });
+    return {
+      offset: mode.left + mode.width / 2 - (bounds.left + bounds.width / 2),
+      aboveProgress: mode.bottom <= dialog.querySelector('.study-progress').getBoundingClientRect().top + 1,
+      overlaps
+    };
+  });
+  assert.ok(Math.abs(layout.offset) <= 1, `Lernmodus weicht um ${layout.offset}px von der Dialogmitte ab`);
+  assert.equal(layout.aboveProgress, true, 'Der Umschalter bleibt oben im Kopfbereich');
+  assert.deepEqual(layout.overlaps, [], 'Der Umschalter überdeckt weder den Titel noch die Kopfaktionen');
+}
+
+async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
+  const cards = [
+    { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },
+    { id: 'noun', setId: 'vocab', position: 1, front: 'das Haus', back: 'la maison' },
+    { id: 'first', setId: 'extra', position: 0, front: 'rot', back: '• rouge' },
+    { id: 'goal', setId: 'extra', position: 1, front: 'Zwei Primärfarben nennen', back: '• Rot\n• Blau' },
+    { id: 'last', setId: 'extra', position: 2, front: 'grün', back: 'vert' }
+  ];
+  const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards);
+  try {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    await page.locator('[data-quick-edit="vocab"]').click();
+    await page.locator('#start-study').click();
+
+    await checkModeSwitchPosition(page);
+    await page.locator('#study-expand').click();
+    await page.locator('#study-expand[aria-pressed="true"]').waitFor();
+    await checkModeSwitchPosition(page);
+    await page.locator('#study-expand').click();
+    await page.locator('#study-expand[aria-pressed="false"]').waitFor();
+
+    const writing = page.locator('#study-mode-write');
+    const input = page.locator('#study-write-input');
+    const prompt = page.locator('#study-write-prompt');
+    const feedback = page.locator('#study-write-feedback');
+    const solution = page.locator('#study-write-solution');
+    const verdict = page.locator('#study-write-verdict');
+    const submit = page.locator('#study-write-submit');
+    if (viewport.width < 800) await writing.tap();
+    else await writing.press('Space');
+    assert.equal(await prompt.innerText(), 'kleiden');
+    assert.equal(await feedback.isVisible(), false);
+    assert.equal(await page.locator('#answer-yes').isVisible(), false);
+    await input.press('Enter');
+    assert.equal(await page.locator('#missed-count').textContent(), '0', 'Ein leeres Feld zählt nicht als Versuch');
+
+    await page.locator('#study-mode-cards').click();
+    const card = page.locator('.study-card-slot.is-active .study-card');
+    await card.click();
+    assert.equal(await card.getAttribute('aria-pressed'), 'true');
+    await writing.click();
+    assert.equal(await solution.isVisible(), false);
+    await input.fill('  VÊTIR  ');
+    const compositionAccepted = await input.evaluate(field => {
+      const key = new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true });
+      const accepted = field.dispatchEvent(key);
+      field.form.requestSubmit();
+      field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
+      return accepted;
+    });
+    assert.equal(compositionAccepted, true);
+    assert.equal(await feedback.isVisible(), false, 'Die Zeichenauswahl der Tastatur bewertet keine Antwort');
+    await page.keyboard.down('Enter');
+    await verdict.waitFor({ state: 'visible' });
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    assert.match(await verdict.textContent(), /richtig/i);
+    assert.match(await solution.innerText(), /vêtir/);
+    assert.equal(await prompt.innerText(), 'kleiden', 'Gehaltenes Enter lässt die Lösung sichtbar');
+    assert.equal(await page.locator('#known-count').textContent(), '1');
+
+    await page.keyboard.press('Enter');
+    assert.equal(await prompt.innerText(), 'das Haus');
+    assert.equal(await input.inputValue(), '');
+    assert.equal(await feedback.isVisible(), false);
+    await input.pressSequentially('m n');
+    assert.equal(await input.inputValue(), 'm n', 'Bewertungstasten schreiben ins Antwortfeld');
+    assert.equal(await page.locator('#missed-count').textContent(), '0');
+    if (viewport.width < 800) await submit.tap();
+    else await input.press('Enter');
+    await verdict.waitFor({ state: 'visible' });
+    assert.match(await verdict.textContent(), /falsch|nicht richtig|noch üben/i);
+    assert.match(await solution.innerText(), /la maison/);
+    assert.equal(await page.locator('#missed-count').textContent(), '1');
+    assert.equal(await page.locator('#study-complete').isVisible(), false, 'Auch die letzte Lösung ist vor dem Abschluss lesbar');
+    assert.equal(await page.evaluate(() => document.querySelector('#study-dialog').scrollWidth > document.querySelector('#study-dialog').clientWidth), false);
+    await submit.click();
+    assert.equal(await page.locator('#result-known').textContent(), '1');
+    assert.equal(await page.locator('#result-missed').textContent(), '1');
+    await page.locator('#finish-study').click();
+    await page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
+    await page.reload();
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    const tile = page.locator('[data-open-set="vocab"]');
+    assert.equal(await tile.getByRole('meter').getAttribute('aria-valuenow'), '50');
+
+    await page.locator('[data-quick-study="extra"]').click();
+    await writing.click();
+    await input.fill('rouge');
+    await input.press('Enter');
+    assert.equal(await verdict.innerText(), 'Richtig', 'Ein einzelner Stichpunkt lässt sich ohne Aufzählungszeichen eingeben');
+    await submit.click();
+    await page.locator('#study-write-note').waitFor({state:'visible'});
+    assert.equal(await input.isVisible(), false);
+    await card.click();
+    await page.locator('#answer-yes').click();
+    await input.waitFor({state:'visible'});
+    assert.equal(await prompt.innerText(), 'grün', 'Nach der mehrteiligen Karte geht es im Schreibmodus weiter');
+    await page.locator('#study-close').click();
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log(`PASS written study ${engine} ${viewport.width}x${viewport.height}`);
+  } finally { await context.close(); }
 }
 
 async function verifyStudy(browser, origin, engine, viewport, reduced) {
@@ -383,10 +511,11 @@ try {
     const launch = engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {};
     const browser = await playwright[engine].launch(launch);
     try {
-      const screens = { desktop: [{ width: 1366, height: 768 }, false], phone: [{ width: 390, height: 740 }, false], compact: [{ width: 320, height: 568 }, true] };
+      const screens = { desktop: [{ width: 1418, height: 697 }, false], phone: [{ width: 390, height: 740 }, false], compact: [{ width: 320, height: 568 }, true] };
       for (const name of (process.env.QA_SCREENS || 'desktop,phone,compact').split(',')) {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
+        await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);
         await verifyStudy(browser, server.origin, engine, viewport, reduced);
       }
     } finally { await browser.close(); }
