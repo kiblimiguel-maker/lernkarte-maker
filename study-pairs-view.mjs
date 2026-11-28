@@ -12,6 +12,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
   const element = name => dialog.querySelector('#study-pairs-' + name);
   const panel = element('panel');
   const board = element('board');
+  const selectionMark = element('selection-mark').content;
   const round = element('round');
   const progress = element('progress');
   const lives = element('lives');
@@ -60,6 +61,11 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     feedback.dataset.kind = kind;
   }
 
+  function announceChoice(button) {
+    if (button) announce('Finde die Übersetzung zu «' + button.textContent + '».', 'selected');
+    else announce('Wähle ein Wort und seine Übersetzung.');
+  }
+
   function tileButton(tile) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -70,6 +76,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
       applyCardTheme(tile.themeId, button);
     }
     button.textContent = tile.text;
+    button.append(selectionMark.cloneNode(true));
     button.setAttribute('aria-label', tile.text + (tile.side === 'front' ? ', Vorderseite' : ', Rückseite'));
     button.setAttribute('aria-pressed', String(game.selectedId === tile.id));
     if (tile.matched) markMatched(button);
@@ -91,9 +98,10 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     board.style.setProperty('--pairs-mobile-columns', Math.min(3, game.tiles.length));
     board.replaceChildren(...game.tiles.map(tileButton));
     updateStats();
-    announce('Wähle ein Wort und seine Übersetzung.');
+    const selected = board.querySelector('[aria-pressed="true"]');
+    announceChoice(selected);
     if (focus) {
-      const next = board.querySelector('[aria-pressed="true"]') ?? board.querySelector('button:enabled');
+      const next = selected ?? board.querySelector('button:enabled');
       next?.focus({ preventScroll: true });
     }
   }
@@ -160,7 +168,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     previous?.setAttribute('aria-pressed', 'false');
     if (outcome === 'selected' || outcome === 'deselected') {
       button.setAttribute('aria-pressed', String(outcome === 'selected'));
-      announce(outcome === 'selected' ? 'Wähle das passende Gegenstück.' : 'Wähle ein Wort und seine Übersetzung.');
+      announceChoice(outcome === 'selected' ? button : null);
       return;
     }
     updateStats();

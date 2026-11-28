@@ -408,7 +408,9 @@ async function checkPairColours(board, themesByWord) {
       const word = button.textContent;
       const face = window.WortwerkCardThemes.getTheme(expected[word])[button.dataset.side];
       const style = getComputedStyle(button);
-      return { word, surface: style.backgroundColor, text: style.color, expectedSurface: rgb(face.surface), expectedText: rgb(face.text) };
+      const selected = button.getAttribute('aria-pressed') === 'true';
+      return { word, surface: style.backgroundColor, text: style.color,
+        expectedSurface: rgb(selected ? face.text : face.surface), expectedText: rgb(selected ? face.surface : face.text) };
     });
   }, themesByWord);
   assert.ok(tiles.length > 0);
@@ -469,7 +471,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     }), 'Auch ein volles Spielbrett passt in die Breite des Dialogs');
     await page.keyboard.press('m');
     await page.keyboard.press('ArrowRight');
-    const firstTile = board.getByText(first[0], { exact: true });
+    const firstTile = board.getByRole('button', { name: first[0] + ', Vorderseite', exact: true });
     const tileGeometry = () => firstTile.evaluate(el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
     const initialGeometry = await tileGeometry();
     const idleShadow = await firstTile.evaluate(el => getComputedStyle(el).boxShadow);
@@ -477,23 +479,34 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     else await firstTile.click();
     const selected = board.locator('[aria-pressed="true"]');
     assert.equal(await selected.textContent(), first[0]);
-    await board.getByText(first[1], { exact: true }).focus();
-    assert.ok(await selected.evaluate(el => {
-      const style = getComputedStyle(el);
-      const shadows = style.boxShadow.replace(/\([^)]*\)/g, '').split(',');
-      return el !== document.activeElement && style.borderTopColor === style.color &&
-        shadows.some(layer => layer.includes('inset') && /0px 0px 0px (?:[4-9]|\d{2,})px/.test(layer)) &&
-        shadows.some(layer => !layer.includes('inset'));
-    }), 'Auch ohne Fokus behält die Auswahl eine kräftige, durchgehende Innenkontur und einen Aussenring');
+    await board.getByRole('button', { name: first[1] + ', Vorderseite', exact: true }).focus();
+    const marks = board.locator('.pairs-selection-mark:visible');
+    const feedback = page.locator('#study-pairs-feedback');
+    assert.equal(await marks.count(), 1, 'Genau eine Karte trägt die sichtbare Eckmarkierung');
+    assert.ok(await selected.locator('.pairs-selection-mark').evaluate(mark =>
+      (mark.matches('svg') || mark.querySelector('svg')) && mark.closest('[aria-hidden="true"]') !== null));
+    assert.ok(await selected.evaluate(el => el !== document.activeElement), 'Die Markierung bleibt bei Fokuswechsel erhalten');
+    assert.ok((await feedback.innerText()).includes(first[0]), 'Die Rückmeldung nennt das ausgewählte Wort');
+    await checkPairColours(board, themesByWord);
     assert.deepEqual(await tileGeometry(), initialGeometry, 'Die Auswahl verschiebt oder vergrössert die Karte nicht');
     await firstTile.press('Space');
     assert.equal(await selected.count(), 0, 'Erneutes Aktivieren wählt die Karte ab');
+    assert.equal(await marks.count(), 0);
+    await checkPairColours(board, themesByWord);
     assert.equal(await firstTile.evaluate(el => getComputedStyle(el).boxShadow), idleShadow, 'Der Auswahlrahmen verschwindet beim Abwählen');
     await firstTile.press('Enter');
     assert.equal(await selected.textContent(), first[0], 'Enter markiert die Karte auch ohne Maus');
+    await page.locator('#study-mode-write').click();
+    await page.locator('#study-write-input').waitFor();
+    assert.equal(await panel.isVisible(), false);
+    await play.click();
+    assert.equal(await selected.textContent(), first[0]);
+    assert.equal(await marks.count(), 1, 'Die wiederaufgenommene Partie kennzeichnet die Auswahl');
+    assert.ok((await feedback.innerText()).includes(first[0]), 'Auch nach der Rückkehr ist klar, welches Wort ausgewählt ist');
     await checkPairColours(board, themesByWord);
     await tapWord(answers.get(first[1]));
     assert.equal(await selected.count(), 0, 'Nach einem falschen Paar ist keine Karte mehr ausgewählt');
+    assert.equal(await marks.count(), 0);
     assert.equal(await board.locator('.is-wrong').evaluateAll(tiles =>
       tiles.filter(el => getComputedStyle(el).borderTopStyle === 'dashed').length), 2, 'Beide falschen Kärtchen erhalten einen gestrichelten Rand');
     assert.equal(await lives.innerText(), '2', 'Ein falsches Paar kostet genau ein Leben');
@@ -509,6 +522,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
         assert.ok(answers.has(word) && !solved.has(word), 'Jedes Vokabelpaar wird genau einmal gespielt');
         await tapWord(word);
         await tapWord(answers.get(word));
+        assert.equal(await marks.count(), 0, 'Nach einem Treffer verschwindet die Markierung');
         solved.add(word);
       }
     }
