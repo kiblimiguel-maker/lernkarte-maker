@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { matchWrittenAnswer } from './study-writing.mjs';
+import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
+import { frenchVerbExample, parseFrenchVerbImport, parseFrenchVerbSide } from './french-verbs.mjs';
 
 for (const [input, expected] of [
   ['  UNE\u00a0 route ', 'une route'],
@@ -33,4 +34,49 @@ for (const [input, expected] of [
   ['undefined', undefined],
 ]) assert.equal(matchWrittenAnswer(input, expected), false, String(input));
 
-console.log('Written answers checked for typography, accents, articles, annotations and alternatives.');
+function exercise(line) {
+  const { rows, errors } = parseFrenchVerbImport(line);
+  assert.deepEqual(errors, []);
+  return verbWritingFields(parseFrenchVerbSide(rows[0].back));
+}
+
+const courir = exercise(frenchVerbExample);
+assert.deepEqual(courir.map(field => field.key), ['present-0', 'present-1', 'present-2', 'present-3', 'present-4', 'present-5', 'participle']);
+assert.equal(courir[5].label, 'ils / elles');
+assert.equal(courir[5].solution, 'ils / elles courent');
+for (const answer of ['courent', 'ils courent', 'elles courent', 'ILS/ELLES courent', 'ils / elles courent']) {
+  assert.equal(courir[5].matches(answer), true, answer);
+}
+for (const answer of [null, '', 'ils', 'il court', 'il courent', 'nous courent', 'ils courent vite']) {
+  assert.equal(courir[5].matches(answer), false, String(answer));
+}
+assert.equal(courir[2].matches('on court'), true);
+assert.equal(courir[6].label, 'Participe passé');
+assert.equal(courir[6].solution, 'couru');
+assert.equal(courir[6].matches('couru'), true);
+assert.equal(courir[6].matches('avoir couru'), false);
+
+const aimer = exercise('lieben | aimer | aim- | avoir | aimé | j’aime | tu aimes | il aime | nous aimons | vous aimez | ils aiment');
+assert.equal(aimer[0].solution, 'j’aime');
+assert.equal(aimer[0].matches(" J'AIME "), true);
+assert.equal(aimer[0].matches('je aime'), false);
+assert.equal(aimer[0].matches('j’ aime'), false);
+assert.equal(aimer[6].matches('aime'), false);
+assert.equal(aimer[6].matches('aime\u0301'), true);
+
+const reflexive = exercise('sich anziehen | s’habiller | habill- | être | habillé | je m’habille | tu t’habilles | elle s’habille | nous nous habillons | vous vous habillez | elles s’habillent');
+assert.equal(reflexive[0].matches("m'habille"), true);
+assert.equal(reflexive[0].matches("je m'habille"), true);
+assert.equal(reflexive[0].matches('habille'), false);
+assert.equal(reflexive[3].matches('nous habillons'), true);
+assert.equal(reflexive[3].matches('nous nous habillons'), true);
+assert.equal(reflexive[3].matches('habillons'), false);
+
+const weather = exercise('regnen | pleuvoir | pleuv- | avoir | — | — | — | il pleut | — | — | —');
+assert.deepEqual(weather.map(field => field.key), ['present-2']);
+assert.equal(weather[0].label, 'il');
+assert.equal(weather[0].matches('il pleut'), true);
+assert.equal(weather[0].matches('elle pleut'), false);
+assert.deepEqual(verbWritingFields(null), []);
+
+console.log('Written answers checked for vocabulary, all saved present forms, participles, reflexives, elisions and incomplete tables.');

@@ -7,6 +7,7 @@
  * Browser binaries must already be installed. No dependency is downloaded here.
  */
 import assert from 'node:assert/strict';
+import { parseFrenchVerbImport } from '../french-verbs.mjs';
 import { applyFixtureCardChanges } from './card-write-fixture.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -194,13 +195,47 @@ async function checkModeSwitchPosition(page) {
   assert.deepEqual(layout.overlaps, [], 'Der Umschalter überdeckt weder den Titel noch die Kopfaktionen');
 }
 
+async function checkVerbFieldPositions(page) {
+  const { present, participle, prompt, fits } = await page.locator('#study-write-panel').evaluate(panel => {
+    const bounds = id => panel.querySelector('#study-write-' + id).getBoundingClientRect().toJSON();
+    const present = Array.from({ length: 6 }, (_, index) => bounds('present-' + index));
+    const participle = bounds('participle');
+    const dialog = panel.closest('dialog');
+    const frame = dialog.getBoundingClientRect();
+    return {
+      present, participle, prompt: bounds('prompt'),
+      fits: dialog.scrollWidth <= dialog.clientWidth + 1 &&
+        [...present, participle].every(field => field.width > 0 && field.left >= frame.left - 1 && field.right <= frame.right + 1)
+    };
+  });
+  assert.ok(fits, 'Alle Verbformen passen ohne horizontales Scrollen in das Lernfenster');
+  assert.ok(prompt.left < participle.left && prompt.bottom <= present[0].top && participle.bottom <= present[3].top,
+    'Infinitiv und Participe passé stehen über Singular und Plural');
+  assert.ok(Math.abs(participle.left - present[3].left) <= 1, 'Das Participe passé steht oben rechts über nous');
+  for (let person = 0; person < 3; person++) {
+    const singular = present[person];
+    const plural = present[person + 3];
+    assert.ok(singular.right <= plural.left && Math.abs(singular.top - plural.top) <= 1, 'Singular und Plural derselben Person stehen nebeneinander');
+    if (person > 0) assert.ok(singular.top >= present[person - 1].bottom, 'Die drei Personen folgen von oben nach unten');
+  }
+}
+
 async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
+  const verbs = parseFrenchVerbImport([
+    'nehmen | prendre | pren- | avoir | pris | je prends | tu prends | il / elle / on prend | nous prenons | vous prenez | ils / elles prennent',
+    'man muss | falloir | fall- | avoir | fallu | — | — | il faut | — | — | —'
+  ].join('\n'));
+  assert.deepEqual(verbs.errors, []);
+  const [fullVerb, partialVerb] = verbs.rows;
   const cards = [
     { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },
     { id: 'noun', setId: 'vocab', position: 1, front: 'das Haus', back: 'la maison' },
     { id: 'first', setId: 'extra', position: 0, front: 'rot', back: '• rouge' },
-    { id: 'goal', setId: 'extra', position: 1, front: 'Zwei Primärfarben nennen', back: '• Rot\n• Blau' },
-    { id: 'last', setId: 'extra', position: 2, front: 'grün', back: 'vert' }
+    { id: 'plain', setId: 'extra', position: 1, front: 'rot', back: 'rouge' },
+    { id: 'goal', setId: 'extra', position: 2, front: 'Zwei Primärfarben nennen', back: '• Rot\n• Blau' },
+    { id: 'last', setId: 'extra', position: 3, front: 'grün', back: 'vert' },
+    { id: 'full-verb', setId: 'extra', position: 4, front: fullVerb.front, back: fullVerb.back },
+    { id: 'swapped-verb', setId: 'extra', position: 5, front: partialVerb.back, back: partialVerb.front }
   ];
   const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards);
   try {
@@ -283,18 +318,73 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await tile.getByRole('meter').getAttribute('aria-valuenow'), '50');
 
     await page.locator('[data-quick-study="extra"]').click();
+    const modeSwitch = page.locator('#study-mode-switch');
+    assert.equal(await modeSwitch.isVisible(), false, 'Auch ein einzelner Antwortstichpunkt ist eine Lernzielkarte');
+    assert.equal(await input.isVisible(), false);
+    await card.click();
+    await page.locator('#answer-yes').click();
     await writing.click();
     await input.fill('rouge');
     await input.press('Enter');
-    assert.equal(await verdict.innerText(), 'Richtig', 'Ein einzelner Stichpunkt lässt sich ohne Aufzählungszeichen eingeben');
+    assert.equal(await verdict.innerText(), 'Richtig');
     await submit.click();
-    await page.locator('#study-write-note').waitFor({state:'visible'});
+    assert.equal(await modeSwitch.isVisible(), false, 'Lernzielkarten blenden die Moduswahl auch nach Schreiben aus');
     assert.equal(await input.isVisible(), false);
     await card.click();
     await page.locator('#answer-yes').click();
     await input.waitFor({state:'visible'});
-    assert.equal(await prompt.innerText(), 'grün', 'Nach der mehrteiligen Karte geht es im Schreibmodus weiter');
-    await page.locator('#study-close').click();
+    assert.equal(await modeSwitch.isVisible(), true);
+    assert.equal(await prompt.innerText(), 'grün', 'Nach der Lernzielkarte geht es im Schreibmodus weiter');
+    await input.fill('vert');
+    await input.press('Enter');
+    await submit.click();
+
+    const verbFields = page.locator('#study-write-verb-fields');
+    const formAnswers = ['prends', 'tu prends', 'prend', 'nous prenons', 'prenez', 'ils prennent'];
+    const participle = page.locator('#study-write-participle');
+    assert.equal(await modeSwitch.isVisible(), true);
+    assert.equal(await input.isVisible(), false);
+    assert.equal(await verbFields.locator('input:visible').count(), 7, 'Sechs Präsensformen und Partizip sind gefragt');
+    await checkVerbFieldPositions(page);
+    const firstPerson = page.locator('#study-write-present-0');
+    assert.ok(await firstPerson.evaluate(el => el === document.activeElement), 'Die Eingabe beginnt bei je');
+    for (const suffix of ['present-1', 'present-2', 'present-3', 'present-4', 'present-5', 'participle']) {
+      await page.keyboard.press('Tab');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'study-write-' + suffix,
+        'Tab folgt der Konjugationsreihenfolge bis zum Participe passé');
+    }
+    await firstPerson.focus();
+    for (const [index, answer] of formAnswers.entries()) {
+      const field = page.locator(`#study-write-present-${index}`);
+      assert.ok(await field.evaluate(el => el === document.activeElement), 'Enter führt zur nächsten Person');
+      await field.fill(answer);
+      await field.press('Enter');
+    }
+    assert.ok(await participle.evaluate(el => el === document.activeElement));
+    assert.equal(await feedback.isVisible(), false, 'Die sechs Präsensformen alleine ergeben keine Bewertung');
+    await participle.fill('prendu');
+    await participle.press('Enter');
+    assert.match(await verdict.innerText(), /falsch|nicht richtig|noch üben/i);
+    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 6);
+    const missedField = verbFields.locator('.study-verb-field[data-result="incorrect"]');
+    assert.equal(await missedField.count(), 1);
+    assert.match(await missedField.locator('.study-verb-feedback').innerText(), /\bpris\b/u);
+    assert.equal(await page.locator('#known-count').innerText(), '4');
+    assert.equal(await page.locator('#missed-count').innerText(), '1', 'Die ganze Verbtabelle zählt als eine Karte');
+    await submit.click();
+
+    assert.equal(await modeSwitch.isVisible(), true, 'Eine vertauschte Verbtabelle bleibt als solche erkennbar');
+    assert.equal(await verbFields.locator('input:visible').count(), 2, 'Bei falloir sind nur die vorhandene Form und das Partizip gefragt');
+    await page.locator('#study-write-present-2').fill('il faut');
+    await participle.fill('fallu');
+    await submit.click();
+    assert.match(await verdict.innerText(), /richtig/i);
+    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 2);
+    assert.equal(await page.locator('#known-count').innerText(), '5');
+    await submit.click();
+    assert.equal(await page.locator('#result-known').innerText(), '5');
+    assert.equal(await page.locator('#result-missed').innerText(), '1');
+    await page.locator('#finish-study').click();
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log(`PASS written study ${engine} ${viewport.width}x${viewport.height}`);

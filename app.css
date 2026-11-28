@@ -780,7 +780,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   background: var(--surface);
   color: var(--text);
 }
-.study-write-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.study-top:has(.study-mode-switch[hidden]) { grid-template-columns: minmax(0, 1fr) auto; }
 @media (hover: hover) {
   .study-mode-switch button:not([aria-pressed="true"]):hover { color: var(--text); background: var(--surface-hover); }
 }
@@ -843,11 +843,17 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .study-write-content { width: min(100%, 32rem); min-width: 0; }
 #study-write-prompt { margin: 0; font-size: clamp(23px, 4vw, 36px); line-height: 1.18; letter-spacing: -.025em; overflow-wrap: anywhere; white-space: pre-line; }
 #study-write-example { margin: var(--space-2) 0 0; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
-#study-write-form { margin-top: clamp(16px, 4vh, 32px); }
+#study-write-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3) var(--space-2);
+  margin-top: clamp(16px, 4vh, 32px);
+}
 #study-write-form label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
-.study-write-entry { display: flex; gap: var(--space-2); }
-#study-write-input {
-  flex: 1;
+#study-write-form input {
+  display: block;
+  width: 100%;
   min-width: 0;
   min-height: var(--control-size);
   padding: 9px 12px;
@@ -857,6 +863,37 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   color: var(--text);
   font-size: 16px;
 }
+#study-write-submit { grid-column: 2; }
+#study-write-verb { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0; margin: 0; }
+#study-write-form:has(#study-write-verb:not([hidden])) { margin-top: 0; }
+#study-write-verb-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "verb participle"
+    "je nous"
+    "tu vous"
+    "il ils";
+  align-items: start;
+  column-gap: var(--space-4);
+}
+#study-write-verb-fields > #study-write-heading { grid-area: verb; align-self: center; }
+.study-verb-tense { display: none; }
+#study-write-verb-fields:has([data-form^="present-"]) .study-verb-tense { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+#study-write-verb-fields:not(:has([data-form="participle"])) > #study-write-heading { grid-column: 1 / -1; }
+.study-verb-field { min-width: 0; margin-top: var(--space-3); }
+.study-verb-field[data-form="present-0"] { grid-area: je; }
+.study-verb-field[data-form="present-1"] { grid-area: tu; }
+.study-verb-field[data-form="present-2"] { grid-area: il; }
+.study-verb-field[data-form="present-3"] { grid-area: nous; }
+.study-verb-field[data-form="present-4"] { grid-area: vous; }
+.study-verb-field[data-form="present-5"] { grid-area: ils; }
+.study-verb-field[data-form="participle"] { grid-area: participle; margin-top: 0; }
+.study-verb-field[data-result="correct"] { --field-result: var(--success); }
+.study-verb-field[data-result="incorrect"] { --field-result: var(--danger); }
+#study-write-verb input[readonly] { border-color: var(--field-result, var(--control-border)); }
+.study-verb-feedback { display: block; margin-top: 4px; color: var(--field-result, var(--muted)); font-size: 13px; overflow-wrap: anywhere; }
+.study-verb-feedback:empty { display: none; }
 .study-write-feedback {
   margin-top: var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -1375,7 +1412,6 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
   .study-top { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
   .study-mode-switch { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
   .study-top-actions { grid-area: 1 / 2; }
-  .study-write-note { grid-row: 3; }
 }
 
 @media (max-width: 640px) {
