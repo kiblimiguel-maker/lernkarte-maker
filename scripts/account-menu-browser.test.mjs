@@ -60,18 +60,18 @@ async function startServer() {
   throw new Error(`Lokale Testvorschau ist nicht erreichbar: ${startup}`);
 }
 
-async function setup(browser, origin, viewport, reduced, colorScheme, sharedDatabase) {
+async function setup(browser, origin, viewport, reduced, colorScheme, sharedDatabase, signedIn = true) {
   const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const db = sharedDatabase ?? Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   await context.addInitScript(session => {
-    if (!sessionStorage.getItem('test-bootstrap-complete')) {
+    if (session && !sessionStorage.getItem('test-bootstrap-complete')) {
       localStorage.setItem('sb-interaction-fixture-auth-token', JSON.stringify(session));
       sessionStorage.setItem('test-bootstrap-complete', '1');
     }
     localStorage.setItem('wortwerk-donation-reminder-enabled-v1', 'false');
     localStorage.setItem('lernkarten-appearance-v1', 'system');
-  }, session);
+  }, signedIn ? session : null);
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin === origin) return route.continue();
@@ -108,8 +108,80 @@ async function setup(browser, origin, viewport, reduced, colorScheme, sharedData
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin, { waitUntil: 'commit' });
-  await page.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
+  if (signedIn) await page.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
+  else await page.locator('#auth-screen').waitFor();
   return { page, context, errors, unexpected, db };
+}
+
+async function verifySignIn(browser, origin, engine, mobile) {
+  const viewport = mobile ? {width:390,height:740} : {width:1366,height:768};
+  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, mobile, mobile?'light':'dark', undefined, false);
+  const google = page.locator('#google-sign-in'), card = page.locator('#auth-preview-toggle');
+  const error = page.locator('#auth-error');
+  try {
+    const front = card.locator('.auth-preview-face:first-child'), back = card.locator('.auth-preview-answer');
+    await front.waitFor();
+    assert.equal(await back.isVisible(), false);
+    if (mobile) await card.tap();
+    else { await card.focus(); await page.keyboard.press('Space'); }
+    assert.equal(await card.getAttribute('aria-label'), 'Frage zeigen');
+    assert.match(await page.locator('#auth-preview-status').textContent(), /le souvenir/);
+    await back.waitFor();
+    await front.waitFor({state:'hidden'});
+    if (mobile) assert.equal(await back.evaluate(el=>getComputedStyle(el).transitionDuration), '0s');
+    await card.press('Enter');
+    assert.equal(await card.getAttribute('aria-label'), 'Antwort zeigen');
+    await front.waitFor();
+
+    await page.goto(origin+'/?error=access_denied&error_description=User+denied+access');
+    await error.getByText(/Anmeldung abgebrochen/).waitFor();
+    assert.equal(new URL(page.url()).search, '');
+    await page.evaluate(async () => {
+      const {supabase} = await import('/supabaseClient.js');
+      const signIn = supabase.auth.signInWithOAuth.bind(supabase.auth);
+      window.restoreSignIn = () => {supabase.auth.signInWithOAuth = signIn;};
+      supabase.auth.signInWithOAuth = () => new Promise(resolve=>{
+        window.failSignIn = () => resolve({data:null,error:new Error('Fixture offline')});
+      });
+    });
+    await google.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await google.getAttribute('aria-busy'), 'true');
+    assert.equal(await google.isDisabled(), true);
+    await page.evaluate(() => window.failSignIn());
+    await error.getByText(/Verbindung/).waitFor();
+    assert.equal(await google.getAttribute('aria-describedby'), 'auth-error');
+    assert.equal(await google.isEnabled(), true);
+
+    await google.click();
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})));
+    await error.getByText(/Anmeldung abgebrochen/).waitFor();
+    assert.equal(await google.isEnabled(), true);
+    await page.evaluate(() => {window.failSignIn();window.restoreSignIn();});
+    await google.click();
+    await page.waitForURL(backend+'/auth/v1/authorize?*');
+    assert.equal(new URL(page.url()).searchParams.get('provider'), 'google');
+    await page.route(backend+'/auth/v1/token?grant_type=pkce', route => {
+      assert.equal(route.request().postDataJSON().auth_code,'fixture-code');
+      assert.ok(route.request().postDataJSON().code_verifier);
+      return route.fulfill(json(session));
+    });
+    let resume;
+    const hold = new Promise(resolve=>{resume=resolve;});
+    await page.route(backend+'/rest/v1/subjects*', async route => {await hold;await route.fallback();});
+    try {
+      await page.goto(origin+'/?code=fixture-code', {waitUntil:'domcontentloaded'});
+      await page.locator('#boot-screen.auth-confirmed').getByText(/Angemeldet/).waitFor();
+    } finally { resume(); }
+    await page.locator('#app-shell.auth-arrival').waitFor();
+    await page.getByRole('heading', {name:'Bibliothek',exact:true}).waitFor();
+    await page.reload();
+    await page.getByRole('heading', {name:'Bibliothek',exact:true}).waitFor();
+    assert.equal(await page.locator('.auth-arrival').count(), 0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS sign-in',engine,mobile?'touch/reduced':'desktop/keyboard','Google callback, busy, cancel, retry, confirmation and session restoration');
+  } finally {await context.close();}
 }
 
 async function verifyAccountMenu(browser, origin, engine, viewport, reduced, colorScheme) {
@@ -420,6 +492,11 @@ try {
     const launch = engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {};
     const browser = await playwright[engine].launch(launch);
     try {
+      if (!process.env.QA_ACCOUNT_SCENARIOS || process.env.QA_ACCOUNT_SCENARIOS === 'signin') {
+        await verifySignIn(browser, server.origin, engine, false);
+        await verifySignIn(browser, server.origin, engine, true);
+        if (process.env.QA_ACCOUNT_SCENARIOS === 'signin') continue;
+      }
       await verifyConcurrentEditing(browser, server.origin, engine);
       if (process.env.QA_ACCOUNT_SCENARIOS === 'conflicts') continue;
       for (const [width, height, scheme] of [[1366, 768, 'light'], [390, 740, 'dark']]) {

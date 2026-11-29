@@ -92,8 +92,6 @@ body[data-consent-banner] .main-area { padding-bottom: calc(var(--consent-banner
   box-shadow: none;
   animation: none;
 }
-#auth-screen:has(.consent-banner:not([hidden])) { grid-template-rows: 1fr auto; row-gap: 20px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-.auth-screen:has(.consent-banner:not([hidden])) .auth-footer { position: static; }
 @media (min-width: 681px) {
   .auth-login:has(.consent-banner:not([hidden])) .auth-preview { border-bottom-right-radius: 0; }
 }

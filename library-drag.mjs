@@ -73,6 +73,9 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   }
 
   function scroll(state, hit) {
+    // A stationary long press picks up the tile without moving the view under the finger.
+    if (state.x === state.startX && state.y === state.startY) return false;
+    if (hit?.closest('#go-back.drop-allowed')) return false;
     const bar = state.bar?.contains(hit) ? state.bar : null;
     if (bar) {
       const rect = bar.getBoundingClientRect();

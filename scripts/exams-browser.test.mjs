@@ -76,6 +76,7 @@ async function setup(browser, origin, viewport, reduced, colorScheme) {
   const db = Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   let failFolderWrite = false, failOrganisationWrite = false;
+  let pendingOrganisationWrite;
   await context.addInitScript(({session,storageKey}) => {
     localStorage.setItem(storageKey, JSON.stringify(session));
     localStorage.setItem('wortwerk-donation-reminder-enabled-v1', 'false');
@@ -90,6 +91,7 @@ async function setup(browser, origin, viewport, reduced, colorScheme) {
     if (request.method() === 'OPTIONS') return route.fulfill(json(null));
     if (url.pathname === '/auth/v1/user') return route.fulfill(json(user));
     if (url.pathname === '/rest/v1/rpc/organise_library') {
+      if (pendingOrganisationWrite) await pendingOrganisationWrite;
       if(failOrganisationWrite){failOrganisationWrite=false;return route.fulfill({...json({message:'Isolated move failure'}),status:500});}
       const {p_changes}=request.postDataJSON();
       for(const [table,changes] of Object.entries(p_changes))for(const change of changes){const current=db[table].get(change.id);const row={...current,data:{...current.data,...change}};if(change.subjectId)row.subject_id=change.subjectId;if(table==='sets')row.folder_id=change.folderId||null;db[table].set(row.id,row);}
@@ -131,10 +133,15 @@ async function setup(browser, origin, viewport, reduced, colorScheme) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(origin);
   await page.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
-  return { page, context, errors, unexpected, db, rejectFolderOnce:()=>{failFolderWrite=true;}, rejectOrganisationOnce:()=>{failOrganisationWrite=true;} };
+  const pauseOrganisationWrites = () => {
+    let resume;
+    pendingOrganisationWrite = new Promise(resolve => {resume=resolve;});
+    return () => {pendingOrganisationWrite=null;resume();};
+  };
+  return { page, context, errors, unexpected, db, rejectFolderOnce:()=>{failFolderWrite=true;}, rejectOrganisationOnce:()=>{failOrganisationWrite=true;}, pauseOrganisationWrites };
 }
 
-async function dragToTile(page,context,source,target,touch,fraction=.5) {
+async function dragToTile(page,context,source,target,touch,fraction=.5,{beforeRelease,cancel=false}={}) {
   await source.scrollIntoViewIfNeeded();
   const point=async (element,at)=>{
     const box=await element.boundingBox();
@@ -148,9 +155,19 @@ async function dragToTile(page,context,source,target,touch,fraction=.5) {
       const send=(type,point)=>device.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
       await send('touchStart',start);
       await page.locator('body.is-organising').waitFor();
+      if (await target.getAttribute('id') === 'go-back') {
+        const center = await point(target, fraction);
+        const reachable = await target.evaluate((button, {x, y}) => button.contains(document.elementFromPoint(x, y)), center);
+        if (!reachable) {
+          // Hold the finger at the upper edge until the arrow clears the sticky header.
+          await send('touchMove', {x: center.x, y: 3});
+          await page.waitForFunction(() => window.scrollY === 0);
+        }
+      }
       await send('touchMove',await point(target,fraction));
       await target.and(page.locator('.drop-over')).waitFor();
-      await send('touchEnd');
+      await beforeRelease?.();
+      await send(cancel?'touchCancel':'touchEnd');
     }finally{await device.detach();}
   }else{
     await page.mouse.move(start.x,start.y);
@@ -160,6 +177,8 @@ async function dragToTile(page,context,source,target,touch,fraction=.5) {
     const end=await point(target,fraction);
     await page.mouse.move(end.x,end.y,{steps:4});
     await target.and(page.locator('.drop-over')).waitFor();
+    await beforeRelease?.();
+    if(cancel)await page.keyboard.press('Escape');
     await page.mouse.up();
   }
 }
@@ -281,6 +300,78 @@ async function verifyFolderDrop(browser, origin, engine, touch) {
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log('PASS folder drop and reload', engine, touch ? 'touch' : 'mouse/sidebar');
+  } finally { await context.close(); }
+}
+
+async function verifyBackDrop(browser, origin, engine, touch) {
+  const viewport = touch ? {width:390,height:844} : {width:1366,height:768};
+  const {page, context, db, errors, unexpected, rejectOrganisationOnce, pauseOrganisationWrites} = await setup(browser, origin, viewport, touch, 'dark');
+  const tile = (type, id) => page.locator(`#content [data-open-${type}="${id}"]`);
+  const heading = name => page.locator('#content').getByRole('heading', {name, exact:true, level:1});
+  const back = page.locator('#go-back');
+  const ready = () => page.waitForFunction(() => !document.querySelector('#content').inert && !document.querySelector('.library-drag-ghost, body.is-organising'));
+  const openUnit = async () => {
+    await tile('subject','fr').click();
+    await tile('folder','unit').click();
+  };
+  try {
+    db.folders.set('week',toRow({id:'week',subjectId:'fr',parentId:'unit',name:'Woche',position:0}));
+    db.folders.set('lesson',toRow({id:'lesson',subjectId:'fr',parentId:'week',name:'Lektion',position:0}));
+    db.sets.set('nested',toRow({id:'nested',subjectId:'fr',folderId:'lesson',name:'Begriffe',position:0}));
+    await page.reload();
+    await openUnit();
+    const deck = tile('set','vocab').locator('h2');
+    await dragToTile(page,context,deck,back,touch,.5,{cancel:true});
+    await ready();
+    assert.equal(await heading('Unterricht').count(),1);
+    assert.equal(db.sets.get('vocab').folder_id,'unit');
+
+    rejectOrganisationOnce();
+    await dragToTile(page,context,deck,back,touch);
+    await page.getByText('Die Verschiebung konnte nicht gespeichert werden.',{exact:false}).waitFor();
+    await ready();
+    assert.equal(await heading('Unterricht').count(),1);
+    assert.equal(await deck.count(),1);
+    assert.equal(db.sets.get('vocab').folder_id,'unit');
+
+    const releaseSave = pauseOrganisationWrites();
+    try {
+      await dragToTile(page,context,deck,back,touch,.5,{beforeRelease:async()=>{
+        // Normal folder targets spring open after a short hover. The back arrow must wait for release.
+        await delay(950);
+        assert.equal(await heading('Unterricht').count(),1);
+        assert.equal(await back.and(page.locator('.drop-over')).count(),1);
+        assert.match(await page.locator('.library-drag-status').textContent(),/Loslassen.*Französisch/);
+        assert.equal(db.sets.get('vocab').folder_id,'unit');
+      }});
+      await heading('Französisch').waitFor({timeout:3000});
+      assert.equal(await deck.count(),1,'The moved deck is visible in the parent while saving.');
+    } finally { releaseSave(); }
+    await ready();
+    assert.equal(db.sets.get('vocab').folder_id,null);
+    assert.equal(db.cards.get('card-home').set_id,'vocab');
+
+    await tile('folder','unit').click();
+    await tile('folder','week').click();
+    await dragToTile(page,context,tile('folder','lesson').locator('h3'),back,touch);
+    await heading('Unterricht').waitFor();
+    await ready();
+    assert.equal(db.folders.get('lesson').data.parentId,'unit');
+    assert.equal(db.sets.get('nested').folder_id,'lesson');
+
+    await page.reload();
+    await tile('subject','fr').click();
+    assert.equal(await deck.count(),1);
+    await tile('folder','unit').click();
+    assert.equal(await deck.count(),0);
+    await tile('folder','week').click();
+    assert.equal(await tile('folder','lesson').count(),0);
+    await back.click();
+    await tile('folder','lesson').click();
+    assert.equal(await tile('set','nested').count(),1);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(unexpected,[]);
+    console.log('PASS drop on Back', engine, touch?'touch/reduced motion':'mouse');
   } finally { await context.close(); }
 }
 
@@ -510,6 +601,8 @@ try{
       if(engine==='chromium')await verifyExamOrder(browser,server.origin,engine,true);
       await verifyFolderDrop(browser,server.origin,engine,false);
       if(engine==='chromium')await verifyFolderDrop(browser,server.origin,engine,true);
+      await verifyBackDrop(browser,server.origin,engine,false);
+      if(engine==='chromium')await verifyBackDrop(browser,server.origin,engine,true);
       for(const [viewport,reduced,colorScheme] of process.env.QA_SMOKE?profiles.slice(0,2):profiles)await verifyExams(browser,server.origin,engine,viewport,reduced,colorScheme);}
     finally{await browser.close();}
   }

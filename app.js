@@ -898,12 +898,14 @@ import './exam-view.css';
     const move=moveContext.destinations.get($('#move-destination').value);
     moveDialog.close();performLibraryMove(move);
   });
-  function performLibraryMove(options,visual,landing,origin){
+  function performLibraryMove(options,{visual,landing,origin,showParent=false}={}){
     const item=libraryItem(options.type,options.id);if(!item){visual?.finish(null);return Promise.resolve(false)}
     const destination=options.folderId?folder(options.folderId)?.name:subject(options.subjectId||item.subjectId)?.name;
     return persistOrganisation(()=>{
       const changed=libraryModel.moveLibraryItem(data,options);
-      if(changed&&activeSet===options.id&&options.type==='set'){
+      if(changed&&showParent){
+        selectDragDestination(options);
+      }else if(changed&&activeSet===options.id&&options.type==='set'){
         activeSubject=options.subjectId||item.subjectId;
         activeFolder=options.folderId;
       }
@@ -993,13 +995,19 @@ import './exam-view.css';
     const move=destinationMove(source,element);
     if(!move)return null;
     const label=(move.folderId?folder(move.folderId):subject(move.subjectId))?.name;
+    if(element.id==='go-back'){
+      return {element,move,showParent:true,label:`Loslassen, um in „${label}“ abzulegen`};
+    }
     const alreadyHere=activeSubject===move.subjectId&&activeFolder===move.folderId;
     return {element,move,open:!alreadyHere,key:JSON.stringify([move.subjectId,move.folderId]),label:`In „${label}“ verschieben`};
   }
+  function selectDragDestination({subjectId,folderId}){
+    activeSubject=subjectId;activeFolder=folderId;activeSet=null;librarySorting=false;
+    expandedSidebarSubjects.add(activeSubject);
+  }
   function navigateDrag(source,{move}){
     if(source.owner!==data)return false;
-    activeSubject=move.subjectId;activeFolder=move.folderId;activeSet=null;librarySorting=false;
-    expandedSidebarSubjects.add(activeSubject);
+    selectDragDestination(move);
     render();
     return true;
   }
@@ -1015,20 +1023,24 @@ import './exam-view.css';
     navigate:navigateDrag,cancelNavigation:cancelDragNavigation,
     drop(source,target,visual){
       if(source.owner!==data){visual.finish(null);return}
-      const {move,element}=target;
+      const {move,element,showParent}=target;
       if(source.examId){
         if(view==='tests' && activeExamId===source.examId)void reorderExamSet(source.examId,move,visual);
         else visual.finish(null);
         return;
       }
       const landing=()=>{
-        const moved=dragTile(source.type,source.id);if(moved)return moved;
+        const moved=dragTile(source.type,source.id);
+        if(moved){
+          if(showParent)moved.scrollIntoView({block:'nearest',behavior:'instant'});
+          return moved;
+        }
         if(element.isConnected&&element.getClientRects().length)return element;
         const destination=[...document.querySelectorAll('[data-drop-folder]')].filter(item=>item.getClientRects().length&&item.dataset.dropSubject===move.subjectId&&item.dataset.dropFolder===(move.folderId||''));
         return destination.find(item=>item.classList.contains('folder-card'))||destination.find(item=>item.closest('#content'))||destination[0];
       };
       if(source.type==='subject')reorderItem(move.type,move.id,move.targetId,move.placement,visual,landing);
-      else performLibraryMove(move,visual,landing,source.origin);
+      else performLibraryMove(move,{visual,landing,origin:source.origin,showParent});
     }
   });
 

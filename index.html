@@ -49,7 +49,7 @@
         </button>
         <p class="auth-error" id="auth-error" role="alert" hidden></p>
         <button id="auth-retry" type="button" class="quiet-button auth-retry" hidden>App neu laden</button>
-        <div class="auth-loading" id="auth-loading" role="status" aria-live="polite"><span class="loading-mark"></span><span id="auth-loading-label">Verbindung wird geprüft …</span></div>
+        <span class="sr-only" id="auth-sign-in-status" role="status"></span>
       </div>
       <section class="auth-preview" aria-labelledby="auth-preview-title">
         <div class="auth-preview-heading">
@@ -58,16 +58,18 @@
         </div>
         <div class="auth-preview-stack">
           <button class="auth-preview-toggle" id="auth-preview-toggle" type="button" aria-label="Antwort zeigen" aria-describedby="auth-preview-status">
-            <span class="auth-preview-card" aria-hidden="true">
-              <span class="auth-preview-face">
-                <small>Deutsch</small>
-                <strong>die Erinnerung</strong>
-                <span class="auth-preview-action"><span class="auth-preview-action-label">Antwort zeigen</span><span class="auth-preview-icon">↻</span></span>
-              </span>
-              <span class="auth-preview-face auth-preview-answer">
-                <small>Französisch</small>
-                <strong lang="fr">le souvenir</strong>
-                <span class="auth-preview-action"><span class="auth-preview-action-label">Frage zeigen</span><span class="auth-preview-icon">↻</span></span>
+            <span class="auth-preview-tilt" aria-hidden="true">
+              <span class="auth-preview-card">
+                <span class="auth-preview-face">
+                  <small>Deutsch</small>
+                  <strong>die Erinnerung</strong>
+                  <span class="auth-preview-action"><span class="auth-preview-action-label">Antwort zeigen</span><svg class="auth-preview-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 8.3a6.4 6.4 0 1 0-.7 5.1M16.5 3.8v4.8h-4.8"/></svg></span>
+                </span>
+                <span class="auth-preview-face auth-preview-answer">
+                  <small>Französisch</small>
+                  <strong lang="fr">le souvenir</strong>
+                  <span class="auth-preview-action"><span class="auth-preview-action-label">Frage zeigen</span><svg class="auth-preview-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 8.3a6.4 6.4 0 1 0-.7 5.1M16.5 3.8v4.8h-4.8"/></svg></span>
+                </span>
               </span>
             </span>
           </button>

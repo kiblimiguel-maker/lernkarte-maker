@@ -20,7 +20,7 @@ const appShell = document.querySelector('#app-shell');
 const googleButton = document.querySelector('#google-sign-in');
 const authError = document.querySelector('#auth-error');
 const authRetry = document.querySelector('#auth-retry');
-const authLoading = document.querySelector('#auth-loading');
+const signInStatus = document.querySelector('#auth-sign-in-status');
 const accountEmail = document.querySelector('#account-email');
 const signOutButton = document.querySelector('#sign-out');
 const switchAccountButton = document.querySelector('#account-switch');
@@ -34,7 +34,9 @@ if (showAccountDeletion) {
 
 
 let authEventObserved = false;
-let signingIn = false;
+let signingIn = null;
+let googleCallback = new URLSearchParams(window.location.search).has('code');
+let welcomeUserId = null;
 let signingOut = false;
 let switchingAccount = false;
 let reloadingApp = false;
@@ -156,7 +158,16 @@ authRetry.addEventListener('click', () => window.location.reload());
 function setError(message = '') {
   authError.textContent = message;
   authError.hidden = !message;
+  if (message) googleButton.setAttribute('aria-describedby', authError.id);
+  else googleButton.removeAttribute('aria-describedby');
   authRetry.hidden = true;
+}
+
+function updateGoogleButton() {
+  googleButton.disabled = !isSupabaseConfigured || Boolean(signingIn);
+  googleButton.setAttribute('aria-busy', String(Boolean(signingIn)));
+  googleButton.querySelector('span').textContent = signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden';
+  signInStatus.textContent = signingIn ? 'Die Google-Anmeldung wird geöffnet.' : '';
 }
 
 function updateAccountActions() {
@@ -183,13 +194,14 @@ accountMenu.addEventListener('focusout', event => {
 function readOAuthError() {
   const query = new URLSearchParams(window.location.search);
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const error = query.get('error_description') || query.get('error') || hash.get('error_description') || hash.get('error');
-  if (!error) return '';
+  const error = query.get('error_description') || query.get('error') || hash.get('error_description') || hash.get('error') || query.get('error_code') || hash.get('error_code');
+  // After Supabase finishes a successful PKCE exchange it removes the single-use code.
+  if (!error && !(googleCallback && query.has('code'))) return '';
 
-  const normalized = error.toLowerCase();
+  const denied = [query.get('error'), hash.get('error'), query.get('error_code'), hash.get('error_code')].includes('access_denied');
   const description = query.get('error_description') || hash.get('error_description') || error;
   const codeExchangeFailed = /unable to exchange external code:/i.test(description);
-  const message = normalized.includes('access_denied') || normalized.includes('cancel')
+  const message = denied || /access_denied|cancel/i.test(description)
     ? 'Anmeldung abgebrochen. Du kannst es erneut versuchen.'
     : codeExchangeFailed
       ? 'Die App konnte die Anmeldung bei Google nicht bestätigen. Versuche es erneut oder wende dich über «Kontakt» an den Support.'
@@ -213,6 +225,8 @@ async function applyRestoredSession(session) {
 function showSignedOut(message = '') {
   if (accountUserId) privacyActions?.accountChanged();
   accountUserId = null;
+  welcomeUserId = null;
+  appShell.classList.remove('auth-arrival');
   accountEmail.textContent = '';
   void analytics.updateAudience(null);
   analytics.suspend();
@@ -221,10 +235,7 @@ function showSignedOut(message = '') {
   bootScreen.hidden = true;
   appShell.hidden = true;
   authScreen.hidden = false;
-  authLoading.hidden = true;
-  googleButton.disabled = !isSupabaseConfigured || signingIn;
-  googleButton.setAttribute('aria-busy', String(signingIn));
-  googleButton.querySelector('span').textContent = signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden';
+  updateGoogleButton();
   const notice = message || (!isSupabaseConfigured
     ? 'Die Anmeldung ist noch nicht eingerichtet. Bei Fragen erreichst du uns über «Kontakt».'
     : '');
@@ -261,13 +272,19 @@ const lifecycle = createAuthLifecycle({
   },
   showLoading() {
     sharedLibrary.setAuth('loading', { id: accountUserId });
+    const welcome = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
+    bootScreen.classList.toggle('auth-confirmed', welcome);
+    bootScreen.querySelector('.auth-loading > span:last-child').textContent = welcome
+      ? 'Angemeldet. Deine Bibliothek wird geöffnet …'
+      : 'Dein Lernraum wird geöffnet …';
     authScreen.hidden = true;
-    authLoading.hidden = true;
     bootScreen.hidden = false;
     appShell.hidden = true;
   },
   showSignedIn() {
     bootScreen.hidden = true;
+    appShell.classList.toggle('auth-arrival', Boolean(welcomeUserId) && welcomeUserId === accountUserId);
+    welcomeUserId = null;
     appShell.hidden = false;
     authScreen.hidden = true;
     sharedLibrary.setAuth('ready', { id: accountUserId });
@@ -286,7 +303,9 @@ const lifecycle = createAuthLifecycle({
 });
 
 function applySession(session, message = '') {
-  signingIn = false;
+  if (session?.user && !message && (signingIn || googleCallback)) welcomeUserId = session.user.id;
+  googleCallback = false;
+  signingIn = null;
   return lifecycle.apply(session, message);
 }
 
@@ -294,30 +313,51 @@ googleButton.addEventListener('click', startGoogleSignIn);
 async function startGoogleSignIn() {
   if (!supabase || signingIn) return;
   if (!rememberShareForSignIn()) {
-    sharedLibrary.setAuth('signed-out', { message: 'Der Link kann bei der Anmeldung nicht gespeichert werden. Schliesse die Vorschau, melde dich an und öffne den Link erneut.' });
+    const message = 'Der Link kann bei der Anmeldung nicht gespeichert werden. Schliesse die Vorschau, melde dich an und öffne den Link erneut.';
+    setError(message);
+    sharedLibrary.setAuth('signed-out', { message });
     return;
   }
-  signingIn = true;
+  const attempt = {};
+  signingIn = attempt;
   setError('');
-  googleButton.disabled = true;
-  googleButton.setAttribute('aria-busy', 'true');
-  googleButton.querySelector('span').textContent = 'Weiter zu Google …';
+  updateGoogleButton();
   sharedLibrary.setAuth('signing-in');
 
   try {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo }
+      options: { redirectTo, skipBrowserRedirect: true }
     });
-    if (error) throw error;
+    if (signingIn !== attempt) return;
+    if (error || !data?.url) throw error || new Error('OAuth URL missing');
+    window.location.assign(data.url);
   } catch {
+    if (signingIn !== attempt) return;
     forgetShareForSignIn();
-    signingIn = false;
+    signingIn = null;
     showSignedOut('Anmeldung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.');
+    if (!document.querySelector('dialog[open]')) googleButton.focus({ preventScroll: true });
     console.error('Google OAuth konnte nicht gestartet werden.');
   }
 }
+
+// Back navigation can restore the exact page that left for Google, busy button included.
+window.addEventListener('pageshow', async event => {
+  if (!event.persisted || !signingIn) return;
+  const attempt = signingIn;
+  try {
+    const session = await currentPrivacySession();
+    if (signingIn !== attempt) return;
+    if (session) { void applySession(session); return; }
+    forgetShareForSignIn();
+    void applySession(null, 'Anmeldung abgebrochen. Du kannst es erneut versuchen.');
+  } catch {
+    if (signingIn !== attempt) return;
+    void applySession(null, 'Anmeldung konnte nicht geprüft werden. Versuche es erneut.');
+  }
+});
 
 switchAccountButton.addEventListener('click', async () => {
   if (!supabase || switchingAccount || signingOut || signingIn || !accountUserId || appShell.hidden) return;
