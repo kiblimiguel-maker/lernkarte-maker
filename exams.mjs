@@ -104,29 +104,29 @@ export function reorderedExamSetIds(sets, id, targetId, placement) {
 export function planExamSubjectChange(library, examId, subjectId, libraryModel, timestamp) {
   const fail = error => ({ value: null, changed: false, error });
   const exam = records(library?.folders).find(item => item.id === examId);
-  if (!isExam(exam)) return fail('Dieser Test ist nicht mehr vorhanden. Bitte öffne ihn erneut.');
-  if (!records(library?.subjects).some(item => item.id === subjectId)) return fail('Wähle ein vorhandenes Fach aus.');
+  if (!isExam(exam)) return fail('Dieser Test ist nicht mehr verfügbar. Lade die Testübersicht neu.');
+  if (!records(library?.subjects).some(item => item.id === subjectId)) return fail('Wähle ein Fach aus.');
   if (exam.subjectId === subjectId) return { value: library, changed: false, error: null };
   if (typeof libraryModel?.canMoveLibraryItem !== 'function' || typeof libraryModel?.moveLibraryItem !== 'function') {
-    return fail('Das Fach kann gerade nicht gewechselt werden. Bitte lade die App neu.');
+    return fail('Fachwechsel fehlgeschlagen. Lade die App neu.');
   }
   const options = { type: 'folder', id: examId, subjectId, folderId: null, timestamp };
   if (!libraryModel.canMoveLibraryItem(library, options)) {
-    return fail('Die Testunterlagen können nicht sicher in dieses Fach verschoben werden. Bitte lade deine Bibliothek neu.');
+    return fail('Die Testunterlagen konnten nicht verschoben werden. Lade deine Bibliothek neu.');
   }
   const cloneRecords = collection => (Array.isArray(collection) ? collection : []).map(item =>
     item && typeof item === 'object' && !Array.isArray(item) ? { ...item } : item);
   const value = { ...library, folders: cloneRecords(library.folders), sets: cloneRecords(library.sets) };
-  if (!libraryModel.moveLibraryItem(value, options)) return fail('Das Fach konnte nicht gewechselt werden. Bitte versuche es erneut.');
+  if (!libraryModel.moveLibraryItem(value, options)) return fail('Fachwechsel fehlgeschlagen. Versuche es erneut.');
   return { value, changed: true, error: null };
 }
 
 export function validateExamInput(input, library) {
   const fail = error => ({ value: null, error });
-  if (!input || typeof input !== 'object') return fail('Bitte ergänze die Angaben zum Test.');
+  if (!input || typeof input !== 'object') return fail('Ergänze die Angaben zum Test.');
   const name = text(input.name), subjectId = text(input.subjectId), examDate = text(input.examDate);
   if (!name || name.length > 100) return fail('Gib einen Testnamen mit höchstens 100 Zeichen ein.');
-  if (!records(library?.subjects).some(subject => subject.id === subjectId)) return fail('Wähle ein vorhandenes Fach aus.');
+  if (!records(library?.subjects).some(subject => subject.id === subjectId)) return fail('Wähle ein Fach aus.');
   if (calendarDay(examDate) === null) return fail('Gib ein gültiges Datum für den Test ein.');
   if (input.examNotes != null && typeof input.examNotes !== 'string') return fail('Gib deine Notizen als Text ein.');
   const examNotes = text(input.examNotes);
@@ -153,7 +153,7 @@ export function validateExamInput(input, library) {
   const sets = new Set(records(library?.sets).map(set => set.id));
   const examSetIds = [];
   for (const id of input.examSetIds || []) {
-    if (typeof id !== 'string' || !sets.has(id)) return fail('Ein ausgewählter Lernstapel ist nicht mehr in deiner Bibliothek vorhanden. Bitte wähle ihn erneut aus.');
+    if (typeof id !== 'string' || !sets.has(id)) return fail('Ein ausgewählter Stapel ist nicht mehr verfügbar. Prüfe deine Auswahl.');
     if (!examSetIds.includes(id)) examSetIds.push(id);
   }
   return { value: { name, subjectId, parentId: null, kind: 'exam', examDate, examNotes, examLinks, examSetIds }, error: null };

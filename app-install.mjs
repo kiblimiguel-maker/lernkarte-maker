@@ -24,10 +24,10 @@ export function bindAppInstall({ win = window, doc = document } = {}) {
     button.setAttribute('aria-busy', String(prompting));
     help.hidden = installed;
     description.textContent = isStandalone()
-      ? 'Du verwendest die App bereits in einem eigenen Fenster.'
+      ? 'Die App läuft bereits in einem eigenen Fenster.'
       : installedHere
-        ? 'Die App wurde auf diesem Gerät hinzugefügt. Öffne sie über ihr neues Symbol.'
-        : 'Füge die App kostenlos zu deinem Home-Bildschirm, Dock oder Startmenü hinzu. Zum Anmelden und Laden deiner Bibliothek brauchst du eine Internetverbindung.';
+        ? 'Öffne die App über das neue Symbol auf deinem Gerät.'
+        : 'Öffne die App direkt vom Home-Bildschirm, Dock oder Startmenü. Für die Anmeldung und deine Bibliothek brauchst du Internet.';
   }
 
   function offer(event) {
@@ -51,12 +51,12 @@ export function bindAppInstall({ win = window, doc = document } = {}) {
       const choice = response || await prompt.userChoice;
       if (!installedHere) {
         status.textContent = choice?.outcome === 'accepted'
-          ? 'Dein Gerät übernimmt die Installation.'
-          : 'Du kannst die App später über das Browser-Menü hinzufügen.';
+          ? 'Die App wird installiert.'
+          : 'Du kannst die App später im Browsermenü installieren.';
       }
     } catch {
       if (!installedHere) {
-        status.textContent = 'Die Installation konnte nicht geöffnet werden. Verwende die Anleitung für dein Gerät.';
+        status.textContent = 'Die Installation konnte nicht gestartet werden. Folge der Anleitung für dein Gerät.';
         help.open = true;
       }
     } finally {
@@ -69,7 +69,7 @@ export function bindAppInstall({ win = window, doc = document } = {}) {
   function installed() {
     installedHere = true;
     offeredPrompt = null;
-    status.textContent = 'App erfolgreich hinzugefügt.';
+    status.textContent = 'App installiert.';
     render();
   }
 

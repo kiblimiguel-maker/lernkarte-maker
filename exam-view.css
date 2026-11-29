@@ -109,7 +109,10 @@
 .exam-link-editor label { display: grid; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; }
 .exam-form-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 12px; line-height: 1.5; }
 #exam-title:focus { outline: none; }
-@media (hover: hover) { .exam-set-choice:hover { background: var(--surface-hover); } }
+@media (hover: hover) { .exam-set-choice:hover:not(:has(:checked)) { background: var(--surface-hover); } }
+@media (prefers-reduced-motion: no-preference) {
+  .exam-set-choice { transition: background-color var(--interaction-duration) ease-out; }
+}
 @media (max-width: 480px) {
   .exam-form-grid { grid-template-columns: 1fr; gap: 0; }
   .exam-link-editor { grid-template-columns: minmax(0, 1fr) 44px; }

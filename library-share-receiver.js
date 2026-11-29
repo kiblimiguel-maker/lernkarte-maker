@@ -43,8 +43,8 @@ export function createLibraryShareReceiver({ signIn }) {
       ...(isExam && formatExamDateInput(preview.examDate) ? [`Test am ${formatExamDateInput(preview.examDate)}`] : [])
     ].join(' · ') : '';
     description.textContent = isExam && preview.snapshot === true
-      ? 'Du erhältst eine eigenständige Kopie des Tests mit Datum, Notizen, Links und Lernkarten. Wähle dein Zielfach; der Test übernimmt dessen Farbe. Das Löschen des Originals ändert deine Kopie und diesen Link nicht.'
-      : 'Du erhältst eine private, eigenständige Kopie in deiner Bibliothek.';
+      ? 'Deine Kopie enthält Datum, Notizen, Links und Lernkarten. Wähle dein Fach. Der Test übernimmt dessen Farbe. Auch nach dem Löschen des Originals bleiben deine Kopie und der Link erhalten.'
+      : 'Du erhältst eine eigene, private Kopie.';
     description.hidden = !preview || Boolean(result);
     if(report){report.hidden=!preview;report.disabled=busy;}
     destination.hidden = !preview || Boolean(result) || authState !== 'ready';
@@ -67,16 +67,16 @@ export function createLibraryShareReceiver({ signIn }) {
       action.hidden = true;
     } else if (result) {
       status.textContent = result.missing
-        ? 'Du hast diesen Inhalt bereits hinzugefügt und die Kopie später gelöscht.'
+        ? 'Du hast deine Kopie dieses Inhalts bereits gelöscht.'
         : result.status === 'already_imported'
           ? 'Bereits in deiner Bibliothek.'
-          : `${label} erfolgreich hinzugefügt.`;
+          : `${label} hinzugefügt.`;
       action.hidden = Boolean(result.missing);
       action.textContent = busy ? 'Bibliothek wird geladen …' : `${label} öffnen`;
     } else if (authState === 'ready') {
-      action.textContent = busy ? 'Wird hinzugefügt …' : 'Zur eigenen Bibliothek hinzufügen';
+      action.textContent = busy ? 'Wird hinzugefügt …' : 'Zur Bibliothek hinzufügen';
     } else if (authState === 'signed-out') {
-      status.textContent = 'Melde dich mit Google an, um diesen Inhalt deiner Bibliothek hinzuzufügen.';
+      status.textContent = 'Melde dich mit Google an, um eine Kopie zu speichern.';
       action.textContent = 'Mit Google anmelden';
     } else if (authState === 'app-error') {
       action.textContent = 'App neu laden';
@@ -186,7 +186,7 @@ export function createLibraryShareReceiver({ signIn }) {
       if (!current()) return;
       actionMessage = failure?.code === 'SHARE_LIBRARY_NOT_READY'
         ? failure.message
-        : 'Der Inhalt konnte nicht hinzugefügt werden. Prüfe deine Verbindung und versuche es erneut.';
+        : 'Kopieren fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.';
     } finally {
       if (current()) {
         busy = false;

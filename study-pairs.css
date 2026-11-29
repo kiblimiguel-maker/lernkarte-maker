@@ -136,7 +136,16 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .pairs-tile { transition: transform var(--motion-press) var(--motion-ease-out), opacity var(--interaction-duration) ease-out; }
-  .pairs-tile:enabled:active, .pairs-tile[data-matched="true"] { transform: scale(.98); }
+  .pairs-tile:enabled:active { transform: scale(.98); }
+  .pairs-tile[data-matched="true"] { transform: scale(.95); }
+  .pairs-tile[aria-pressed="true"] > .pairs-selection-mark {
+    animation: pairs-mark-in var(--interaction-duration) var(--motion-ease-out);
+  }
+  .pairs-result:not([hidden]) { animation: feedback-in var(--motion-dialog) var(--motion-ease-out); }
+}
+@keyframes pairs-mark-in {
+  from { transform: scale(.8); }
+  to { transform: scale(1); }
 }
 @media (max-width: 640px) {
   .pairs-board { grid-template-columns: repeat(var(--pairs-mobile-columns), minmax(0, 1fr)); gap: 6px; }

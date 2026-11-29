@@ -128,8 +128,8 @@ export function createPrivacyActions({
       const result = await requestAccountDeletion(current);
       if (ticket !== version) return;
       available = result.available === true;
-      if (!available) status.textContent = 'Die Kontolöschung ist auf dem Server noch nicht eingerichtet. Wende dich an den Datenschutzkontakt.';
-      else if (fromResume) status.textContent = 'Gib die Bestätigung für die Löschung nochmals ein.';
+      if (!available) status.textContent = 'Die automatische Löschung ist noch nicht verfügbar. Du kannst sie unter «Kontakt» per E-Mail anfragen.';
+      else if (fromResume) status.textContent = 'Gib den Bestätigungstext nochmals ein.';
       else status.textContent = 'Vor der Löschung kann eine erneute Anmeldung erforderlich sein.';
     } catch (failure) {
       if (ticket !== version) return;
@@ -169,7 +169,7 @@ export function createPrivacyActions({
     try {
       const current = await getSession();
       if (ticket !== version) return;
-      if (current?.user.id !== owner) throw new Error('Das aktive Konto hat sich geändert. Öffne diese Funktion erneut.');
+      if (current?.user.id !== owner) throw new Error('Das aktive Konto hat gewechselt. Öffne die Kontolöschung erneut.');
       const savedOwner = await flush();
       if (ticket !== version) return;
       if (savedOwner !== owner) throw new Error('Speichere zuerst deine offenen Änderungen und versuche es erneut.');

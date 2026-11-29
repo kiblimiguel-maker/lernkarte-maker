@@ -204,14 +204,13 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
 
     const share = reporting ? reportLink(win.location.hash, config) : '';
     body.innerHTML = reporting
-      ? `<p class="legal-intro">Beschreibe in der E-Mail, welchen freigegebenen Lerninhalt wir prüfen sollen und warum.</p>${share ? `<p>Dieser Freigabelink wird im E-Mail-Entwurf ergänzt. Du kannst ihn vor dem Senden entfernen.</p><p>${esc(share)}</p>` : '<p>Füge deiner Nachricht den betreffenden Freigabelink bei, wenn du ihn hast.</p>'}`
-      : `<p class="legal-intro">Wähle ein Thema für deine Nachricht an Lernkarten Maker.</p>
-        <label class="field-label" for="legal-contact-category">Thema</label>
+      ? `<p class="legal-intro">Welchen geteilten Inhalt sollen wir prüfen und warum?</p>${share ? `<p>Dein E-Mail-Entwurf enthält diesen Freigabelink. Du kannst ihn vor dem Senden entfernen.</p><p>${esc(share)}</p>` : '<p>Füge deiner Nachricht den betreffenden Freigabelink bei, wenn du ihn hast.</p>'}`
+      : `<label class="field-label" for="legal-contact-category">Thema deiner Nachricht</label>
         <select id="legal-contact-category">${contactCategories.map(category => `<option>${esc(category)}</option>`).join('')}</select>`;
     body.insertAdjacentHTML('beforeend', `
       <p class="legal-contact-address"><a class="legal-mail"></a></p>
       <p class="field-hint" data-contact-hint></p>
-      <p class="field-hint">«E-Mail vorbereiten» öffnet dein E-Mail-Programm. Du prüfst und versendest die Nachricht selbst.</p>`);
+      <p class="field-hint">Dein E-Mail-Programm öffnet einen Entwurf. Du prüfst und versendest ihn selbst.</p>`);
     setFooter(`${closeButton}<a class="quiet-button" data-contact-send>E-Mail vorbereiten</a>`);
 
     const categorySelect = body.querySelector('#legal-contact-category');
@@ -228,7 +227,7 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
       action.href = contactMailto(address, category, message, config);
       hint.textContent = requestingPrivacy
         ? 'Beschreibe zunächst dein Anliegen. Sende keine Passwörter, Zugangscodes oder Ausweiskopien per E-Mail. Falls nötig klären wir mit dir, wie wir deine Identität sicher prüfen können.'
-        : 'Beschränke die Nachricht auf Angaben, die für dein Anliegen nötig sind.';
+        : 'Nenne nur die Angaben, die wir für dein Anliegen brauchen.';
     };
     categorySelect?.addEventListener('change', updateEmail);
     updateEmail();

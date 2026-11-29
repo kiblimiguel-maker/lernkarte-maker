@@ -216,7 +216,7 @@ import './exam-view.css';
       option.classList.toggle('is-selected',selected);
       option.querySelector('.card-theme-selected-label').textContent=selected?'Ausgewählt':'';
     });
-    if(!result.persisted)toast('Farbschema übernommen. Die dauerhafte Speicherung ist in diesem Browser nicht verfügbar.');render();
+    if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');render();
   }
   let renderedLocation = '';
   function render(){
@@ -263,7 +263,7 @@ import './exam-view.css';
     }
   }
   function renderLibraryLoadError(){
-    $('#content').innerHTML='<section class="empty-state"><h2>Deine Bibliothek konnte nicht geladen werden.</h2><p>Bitte prüfe deine Verbindung und versuche es erneut.</p><button type="button" class="quiet-button" id="retry-library-load">Erneut laden</button></section>';
+    $('#content').innerHTML='<section class="empty-state"><h2>Bibliothek konnte nicht geladen werden</h2><p>Prüfe deine Internetverbindung und lade die Bibliothek erneut.</p><button type="button" class="quiet-button" id="retry-library-load">Erneut laden</button></section>';
     $('#retry-library-load').onclick=window.WortwerkReloadLibrary;
   }
   function syncLibraryInteractivity(){
@@ -367,7 +367,7 @@ import './exam-view.css';
   }
   const examDialog=document.createElement('dialog');
   examDialog.id='exam-dialog';examDialog.className='dialog wide';examDialog.setAttribute('aria-labelledby','exam-form-title');
-  examDialog.innerHTML='<form id="exam-form"><div class="dialog-head"><div><div class="eyebrow">DEINE TESTVORBEREITUNG</div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
+  examDialog.innerHTML='<form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
   document.body.append(examDialog);
   function examLinkFields(link={id:id(),title:'',url:''}){
     return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label>Titel <span class="optional-label">(optional)</span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen">×</button></div>`;
@@ -376,7 +376,7 @@ import './exam-view.css';
     const ids=new Set(selected),current=folder(examContext?.id);
     const contained=new Set(isExam(current)?examSets(data,{...current,examSetIds:[]}).map(set=>set.id):[]);
     const sets=data.sets.filter(set=>set.subjectId===subjectId||ids.has(set.id)||contained.has(set.id));
-    $('#exam-set-choices').innerHTML=sets.length?sets.map(set=>`<label class="exam-set-choice"><input type="checkbox" name="examSetIds" value="${esc(set.id)}" ${ids.has(set.id)||contained.has(set.id)?'checked':''} ${contained.has(set.id)?'disabled':''}><span><strong>${esc(set.name)}</strong><small>${contained.has(set.id)?'In diesem Test gespeichert':esc(`${subject(set.subjectId)?.name||'Fach'} · ${folder(set.folderId)?.name||'Direkt im Fach'}`)} · ${countSetCards(set.id)} Karten</small></span></label>`).join(''):'<p class="field-hint">In diesem Fach gibt es noch keine Lernstapel. Du kannst nach dem Speichern direkt einen erstellen.</p>';
+    $('#exam-set-choices').innerHTML=sets.length?sets.map(set=>`<label class="exam-set-choice"><input type="checkbox" name="examSetIds" value="${esc(set.id)}" ${ids.has(set.id)||contained.has(set.id)?'checked':''} ${contained.has(set.id)?'disabled':''}><span><strong>${esc(set.name)}</strong><small>${contained.has(set.id)?'In diesem Test gespeichert':esc(`${subject(set.subjectId)?.name||'Fach'} · ${folder(set.folderId)?.name||'Direkt im Fach'}`)} · ${countSetCards(set.id)} Karten</small></span></label>`).join(''):'<p class="field-hint">Hier gibt es noch keine Lernstapel. Nach dem Speichern kannst du einen anlegen.</p>';
   }
   function openExamForm(key=null,materials=false){
     if(examSaving||libraryLoading||recoveryAwaitingChoice)return;
@@ -388,7 +388,7 @@ import './exam-view.css';
     $('#exam-error').hidden=true;$('#exam-error').textContent='';
     const subjects=data.subjects.map(entry=>`<option value="${esc(entry.id)}" ${entry.id===subjectId?'selected':''}>${esc(entry.name)}</option>`).join('');
     examDateInput?.dispose();
-    $('#exam-form-fields').innerHTML=`<label class="field-label" for="exam-name">Name des Tests</label><input id="exam-name" name="name" maxlength="100" required value="${esc(item?.name||'')}" placeholder="z. B. Verben und Zeiten"><div class="exam-form-grid"><div><label class="field-label" for="exam-subject">Fach</label><select id="exam-subject" required>${subjects}</select></div><div><label class="field-label" for="exam-date">Testdatum</label><div class="exam-date-control"><input id="exam-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="16" required aria-describedby="exam-date-hint" placeholder="TT.MM.JJJJ" value="${esc(formatExamDateInput(item?.examDate||''))}"><label class="exam-date-calendar" title="Datum im Kalender auswählen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg><input id="exam-date-picker" type="date" aria-label="Datum im Kalender auswählen" value="${esc(item?.examDate||'')}"></label></div><p class="field-hint" id="exam-date-hint">Datum eintippen oder im Kalender auswählen.</p></div></div><section id="exam-material-fields" class="exam-form-materials"><h3>Lernunterlagen</h3><fieldset class="exam-choice-fieldset"><legend class="field-label">Lernstapel für diesen Test</legend><p class="field-hint">Wähle passende Stapel aus. Beim Fachwechsel ziehen im Test gespeicherte Stapel mit; verknüpfte Stapel bleiben an ihrem bisherigen Ort.</p><div id="exam-set-choices" class="exam-set-choices"></div></fieldset><label class="field-label" for="exam-notes">Notizen & Lernziele <span class="optional-label">(optional)</span></label><textarea id="exam-notes" rows="5" maxlength="20000" placeholder="Welche Themen und Lernziele gehören zum Test?">${esc(item?.examNotes||'')}</textarea><div class="exam-form-links-heading"><h3>Links zu Unterlagen</h3><button type="button" class="quiet-button" id="exam-add-link">＋ Link hinzufügen</button></div><div id="exam-link-fields">${(Array.isArray(item?.examLinks)?item.examLinks:[]).map(examLinkFields).join('')}</div></section>`;
+    $('#exam-form-fields').innerHTML=`<label class="field-label" for="exam-name">Name des Tests</label><input id="exam-name" name="name" maxlength="100" required value="${esc(item?.name||'')}" placeholder="z. B. Verben und Zeiten"><div class="exam-form-grid"><div><label class="field-label" for="exam-subject">Fach</label><select id="exam-subject" required>${subjects}</select></div><div><label class="field-label" for="exam-date">Testdatum</label><div class="exam-date-control"><input id="exam-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="16" required aria-describedby="exam-date-hint" placeholder="TT.MM.JJJJ" value="${esc(formatExamDateInput(item?.examDate||''))}"><label class="exam-date-calendar" title="Datum im Kalender auswählen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg><input id="exam-date-picker" type="date" aria-label="Datum im Kalender auswählen" value="${esc(item?.examDate||'')}"></label></div><p class="field-hint" id="exam-date-hint">Datum eintippen oder im Kalender wählen.</p></div></div><section id="exam-material-fields" class="exam-form-materials"><h3>Lernunterlagen</h3><fieldset class="exam-choice-fieldset"><legend class="field-label">Lernstapel für diesen Test</legend><p class="field-hint">Beim Fachwechsel ziehen Stapel aus dem Test mit. Verknüpfte Stapel bleiben an ihrem Platz.</p><div id="exam-set-choices" class="exam-set-choices"></div></fieldset><label class="field-label" for="exam-notes">Notizen & Lernziele <span class="optional-label">(optional)</span></label><textarea id="exam-notes" rows="5" maxlength="20000" placeholder="Welche Themen und Lernziele gehören zum Test?">${esc(item?.examNotes||'')}</textarea><div class="exam-form-links-heading"><h3>Links zu Unterlagen</h3><button type="button" class="quiet-button" id="exam-add-link">＋ Link hinzufügen</button></div><div id="exam-link-fields">${(Array.isArray(item?.examLinks)?item.examLinks:[]).map(examLinkFields).join('')}</div></section>`;
     renderExamSetChoices(subjectId,item?.examSetIds||[]);
     examDateInput=bindExamDateInput(examDialog);
     $('#exam-subject').onchange=event=>renderExamSetChoices(event.target.value,[...$('#exam-set-choices').querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value));
@@ -424,7 +424,7 @@ import './exam-view.css';
       metadataAttempt=true;data.folders=current?data.folders.map(item=>item.id===key?record:item):[...data.folders,record];
       await save();if(data!==owner)return;examContext.subjectMoved=false;examDialog.close();openExam(key);toast('Test gespeichert.','success');
     }
-    catch(error){if(data!==owner)return;data.folders=previous;if(metadataAttempt)window.WortwerkRepository.stagePendingRecovery?.(data);$('#exam-error').textContent=moved?'Das Fach wurde gewechselt. Die weiteren Änderungen konnten nicht gespeichert werden. Deine Eingaben bleiben erhalten; bitte versuche es erneut.':error?.code==='40001'?'Die Ablage wurde auf einem anderen Gerät geändert. Schliesse den Dialog und lade deine Bibliothek neu.':'Der Test konnte nicht gespeichert werden. Deine Eingaben bleiben geöffnet. Bitte versuche es erneut.';$('#exam-error').hidden=false}
+    catch(error){if(data!==owner)return;data.folders=previous;if(metadataAttempt)window.WortwerkRepository.stagePendingRecovery?.(data);$('#exam-error').textContent=moved?'Das Fach wurde gewechselt. Die übrigen Änderungen sind noch offen. Versuche erneut zu speichern.':error?.code==='40001'?'Die Ablage wurde auf einem anderen Gerät geändert. Schliesse den Dialog und lade deine Bibliothek neu.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.';$('#exam-error').hidden=false}
     finally{
       if(data===owner){
         examSaving=false;$('#exam-form').inert=false;$('#exam-form').removeAttribute('aria-busy');
@@ -453,7 +453,7 @@ import './exam-view.css';
     data.sets=data.sets.map(set=>set.folderId===key?{...set,folderId:parentId,position:setPosition++}:set);
     examSaving=true;syncLibraryInteractivity();
     try{await save();if(data!==owner)return;if(activeExamId===key){activeExamId=null;activeSubject=null;activeSet=null;activeFolder=null}if(examReturnId===key)examReturnId=null;render();toast('Test entfernt. Lernstapel bleiben erhalten.','success')}
-    catch{if(data!==owner)return;data.folders=previousFolders;data.sets=previousSets;window.WortwerkRepository.stagePendingRecovery?.(data);toast('Der Test konnte nicht entfernt werden. Bitte versuche es erneut.','error')}
+    catch{if(data!==owner)return;data.folders=previousFolders;data.sets=previousSets;window.WortwerkRepository.stagePendingRecovery?.(data);toast('Test konnte nicht gelöscht werden. Versuche es erneut.','error')}
     finally{if(data===owner){examSaving=false;syncLibraryInteractivity()}}
   }
 
@@ -505,15 +505,15 @@ import './exam-view.css';
         ? donationPayment?.status==='paid'
           ? `<div class="donation-result is-success" role="status"><strong>Vielen Dank für deine Spende!</strong><span>Deine Spende über ${esc(formatDonationAmount(donationPayment.amountCents))} hilft dabei, Lernkarten Maker weiterzuentwickeln.</span></div>`
           : donationPayment?.status==='pending'
-            ? '<div class="donation-result" role="status">Stripe verarbeitet die Spende noch. Der bestätigte Betrag erscheint hier, sobald Stripe die Zahlung bestätigt hat.</div>'
+            ? '<div class="donation-result" role="status">Stripe verarbeitet die Spende noch. Der Betrag erscheint hier nach der Bestätigung.</div>'
             : donationPayment?.status==='unavailable'
-              ? '<div class="donation-result" role="status">Der Zahlungsstatus ist gerade nicht erreichbar. Eine Spende wird erst nach Bestätigung durch Stripe angezeigt.</div>'
+              ? '<div class="donation-result" role="status">Der Zahlungsstatus ist gerade nicht verfügbar. Der Betrag erscheint nach der Bestätigung durch Stripe.</div>'
             : donationPayment?.status==='failed'||donationPayment?.status==='expired'
-              ? '<div class="donation-result is-neutral" role="status">Die Zahlung wurde nicht abgeschlossen. Es wurde keine Spende bestätigt.</div>'
-              : '<div class="donation-result" role="status" aria-live="polite">Zahlungsstatus wird sicher bei Stripe geprüft …</div>'
+              ? '<div class="donation-result is-neutral" role="status">Die Zahlung wurde nicht abgeschlossen.</div>'
+              : '<div class="donation-result" role="status" aria-live="polite">Zahlungsstatus wird bei Stripe geprüft …</div>'
         : '';
     const selected=donationAmountCents;
-    $('#content').innerHTML=`<section class="donation-page" aria-labelledby="donation-title"><div class="donation-heading"><div class="eyebrow">FREIWILLIG UND EINMALIG</div><h1 class="page-title" id="donation-title">Lernkarten Maker unterstützen</h1><p class="page-subtitle">Lernkarten Maker ist kostenlos und soll es auch bleiben. Wenn dir die App gefällt, hilft deine freiwillige Spende dabei, sie weiterzuentwickeln.</p></div><div class="donation-layout"><section class="donation-panel" aria-labelledby="donation-amount-title"><h2 id="donation-amount-title">Eine Spende geben</h2><p class="donation-panel-copy">Wähle einen Betrag. Jede Zahlung ist einmalig; es gibt keine Abos und keine zusätzlichen Funktionen durch eine Spende.</p><fieldset class="donation-amount-group"><legend class="field-label">Vorgeschlagener Betrag</legend><div class="donation-amount-options">${DONATION_PRESETS_CENTS.map(cents=>`<button class="donation-amount-option${selected===cents?' is-selected':''}" type="button" data-donation-amount="${cents}" aria-pressed="${selected===cents}">${esc(formatDonationAmount(cents))}</button>`).join('')}</div></fieldset><label class="field-label donation-custom-label" for="donation-custom-amount">Oder eigener Betrag</label><div class="donation-custom-input"><span aria-hidden="true">CHF</span><input id="donation-custom-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12.50" aria-describedby="donation-custom-hint"></div><p class="field-hint" id="donation-custom-hint">Mindestens CHF 0.50. Das Stripe-Limit liegt bei CHF 999’999.99.</p><button class="primary-button donation-submit" id="donation-submit" type="button" disabled aria-busy="${donationCheckoutAvailable===null}" >${donationCheckoutAvailable===true?`Sicher spenden · ${esc(formatDonationAmount(selected))}`:donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Zahlungsanbindung wird geprüft …'}</button><p class="donation-setup-note donation-result is-neutral" id="donation-setup-note" role="status" aria-live="polite" hidden></p><p class="donation-assurance">Die Zahlung wird sicher über Stripe abgewickelt. Lernkarten Maker speichert keine Karten- oder Zahlungsdaten. Die App bleibt vollständig kostenlos.</p>${resultMarkup}${donationReturn?.type==='success'&&['pending','unavailable'].includes(donationPayment?.status)?'<button class="text-button donation-recheck" id="donation-recheck" type="button">Zahlungsstatus erneut prüfen</button>':''}<p class="donation-error" id="donation-error" role="alert" hidden></p></section><aside class="donation-note"><div class="donation-note-mark" aria-hidden="true">♡</div><h2>Freiwillig. Einmalig. Für alle kostenlos.</h2><p>Jede Unterstützung hilft. Vielen Dank! Du kannst Lernkarten Maker auch ohne Spende vollständig nutzen.</p><button class="text-button" type="button" id="donation-library">Weiter zur App</button></aside></div></section>`;
+    $('#content').innerHTML=`<section class="donation-page" aria-labelledby="donation-title"><div class="donation-heading"><div class="eyebrow">FREIWILLIG UND EINMALIG</div><h1 class="page-title" id="donation-title">Lernkarten Maker unterstützen</h1><p class="page-subtitle">Mit deiner Spende unterstützt du die Weiterentwicklung von Lernkarten Maker.</p></div><div class="donation-layout"><section class="donation-panel" aria-labelledby="donation-amount-title"><h2 id="donation-amount-title">Eine Spende geben</h2><p class="donation-panel-copy">Wähle einen Betrag für deine einmalige Spende.</p><fieldset class="donation-amount-group"><legend class="field-label">Vorgeschlagener Betrag</legend><div class="donation-amount-options">${DONATION_PRESETS_CENTS.map(cents=>`<button class="donation-amount-option${selected===cents?' is-selected':''}" type="button" data-donation-amount="${cents}" aria-pressed="${selected===cents}">${esc(formatDonationAmount(cents))}</button>`).join('')}</div></fieldset><label class="field-label donation-custom-label" for="donation-custom-amount">Oder eigener Betrag</label><div class="donation-custom-input"><span aria-hidden="true">CHF</span><input id="donation-custom-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12.50" aria-describedby="donation-custom-hint"></div><p class="field-hint" id="donation-custom-hint">CHF 0.50 bis CHF 999’999.99</p><button class="primary-button donation-submit" id="donation-submit" type="button" disabled aria-busy="${donationCheckoutAvailable===null}" >${donationCheckoutAvailable===true?`Sicher spenden · ${esc(formatDonationAmount(selected))}`:donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Spendenfunktion wird geprüft …'}</button><p class="donation-setup-note donation-result is-neutral" id="donation-setup-note" role="status" aria-live="polite" hidden></p><p class="donation-assurance">Stripe verarbeitet die Zahlung. Lernkarten Maker speichert keine Kartennummern.</p>${resultMarkup}${donationReturn?.type==='success'&&['pending','unavailable'].includes(donationPayment?.status)?'<button class="text-button donation-recheck" id="donation-recheck" type="button">Zahlungsstatus erneut prüfen</button>':''}<p class="donation-error" id="donation-error" role="alert" hidden></p></section><aside class="donation-note"><div class="donation-note-mark" aria-hidden="true">♡</div><h2>Kostenlos lernen</h2><p>Alle Lernfunktionen stehen dir kostenlos zur Verfügung.</p><button class="text-button" type="button" id="donation-library">Weiter zur App</button></aside></div></section>`;
     document.querySelectorAll('[data-donation-amount]').forEach(button=>button.addEventListener('click',()=>{
       donationAmountCents=Number(button.dataset.donationAmount);donationCheckoutRequestId=null;
       const custom=$('#donation-custom-amount');if(custom)custom.value='';
@@ -538,7 +538,7 @@ import './exam-view.css';
     markDonationWelcomeShown();
     const welcome=document.createElement('section');
     welcome.className='donation-welcome';welcome.setAttribute('aria-labelledby','donation-welcome-title');
-    welcome.innerHTML=`<div class="donation-welcome-copy"><h2 id="donation-welcome-title">Gemeinsam weiterlernen.</h2><p>Lernkarten Maker bleibt kostenlos. Mit einer freiwilligen Spende hilfst du bei der Weiterentwicklung.</p></div><div class="donation-welcome-actions"><button type="button" class="quiet-button" data-donation-welcome="donate">Jetzt spenden</button><button type="button" class="text-button" data-donation-welcome="continue">Nicht jetzt</button></div><button type="button" class="icon-button donation-welcome-close" data-donation-welcome="continue" aria-label="Begrüssung schliessen" title="Schliessen">×</button>`;
+    welcome.innerHTML=`<div class="donation-welcome-copy"><h2 id="donation-welcome-title">Lernkarten Maker unterstützen</h2><p>Lernkarten Maker bleibt kostenlos. Mit einer freiwilligen Spende hilfst du bei der Weiterentwicklung.</p></div><div class="donation-welcome-actions"><button type="button" class="quiet-button" data-donation-welcome="donate">Jetzt spenden</button><button type="button" class="text-button" data-donation-welcome="continue">Nicht jetzt</button></div><button type="button" class="icon-button donation-welcome-close" data-donation-welcome="continue" aria-label="Begrüssung schliessen" title="Schliessen">×</button>`;
     const heading=$('#content .page-heading');if(heading)heading.after(welcome);else $('#content').prepend(welcome);
     welcome.querySelectorAll('[data-donation-welcome]').forEach(button=>button.addEventListener('click',()=>{
       donationGreetingDismissed=true;
@@ -554,9 +554,9 @@ import './exam-view.css';
     const retry=donationReadinessFailed&&!donationReadinessRequest;
     button.disabled=donationSubmitting||!(retry||valid&&available);
     button.setAttribute('aria-busy',String(donationSubmitting||Boolean(donationReadinessRequest)));
-    button.textContent=donationSubmitting?'Weiter zu Stripe …':retry?'Zahlungsanbindung erneut prüfen':!available?(donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Zahlungsanbindung wird geprüft …'):valid?`Sicher spenden · ${formatDonationAmount(donationAmountCents)}`:'Betrag ab CHF 0.50 eingeben';
+    button.textContent=donationSubmitting?'Weiter zu Stripe …':retry?'Erneut prüfen':!available?(donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Spendenfunktion wird geprüft …'):valid?`Sicher spenden · ${formatDonationAmount(donationAmountCents)}`:'Betrag ab CHF 0.50 eingeben';
     const note=$('#donation-setup-note');
-    if(note){note.hidden=available;note.textContent=retry?'Die Zahlungsanbindung ist gerade nicht erreichbar.':donationCheckoutAvailable===false?'Spenden sind derzeit noch nicht verfügbar, weil die sichere Zahlungsanbindung eingerichtet wird. Lernkarten Maker bleibt vollständig kostenlos.':'Die Verfügbarkeit der sicheren Zahlungsanbindung wird geprüft …'}
+    if(note){note.hidden=available;note.textContent=retry?'Die Zahlungsanbindung ist gerade nicht erreichbar.':donationCheckoutAvailable===false?'Spenden sind derzeit nicht möglich.':'Spendenfunktion wird geprüft …'}
   }
   function checkDonationReadiness(){
     if(donationCheckoutAvailable!==null)return Promise.resolve(donationCheckoutAvailable);
@@ -596,7 +596,7 @@ import './exam-view.css';
       const response=await fetch('/api/support-checkout',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${session.access_token}`},body:JSON.stringify({amountCents,requestId})});
       const payload=await response.json().catch(()=>({}));
       if(!current())return;
-      if(!response.ok)throw new Error(payload.error||'Der Checkout konnte gerade nicht gestartet werden. Bitte versuche es später erneut.');
+      if(!response.ok)throw new Error(payload.error||'Die Zahlung konnte nicht gestartet werden. Versuche es später erneut.');
       if(typeof payload.url!=='string')throw new Error('Stripe konnte keine Checkout-Adresse zurückgeben. Bitte versuche es später erneut.');
       const checkoutUrl=new URL(payload.url);
       if(checkoutUrl.origin!=='https://checkout.stripe.com')throw new Error('Stripe hat keine gültige Checkout-Adresse zurückgegeben.');
@@ -604,7 +604,7 @@ import './exam-view.css';
       redirecting=true;
     }catch(cause){
       const message=current()&&$('#donation-error');
-      if(message){message.textContent=cause.message||'Der Checkout konnte gerade nicht gestartet werden. Bitte versuche es später erneut.';message.hidden=false;}
+      if(message){message.textContent=cause.message||'Die Zahlung konnte nicht gestartet werden. Versuche es später erneut.';message.hidden=false;}
     }finally{
       if(!redirecting&&owner===workspaceAccountVersion){donationSubmitting=false;updateDonationButton()}
     }
@@ -766,8 +766,8 @@ import './exam-view.css';
     shareContext={kind,itemId,name:item.name,owner:data,opener};
     $('#share-title').textContent=kind==='exam'?'Test teilen':kind==='folder'?'Ordner teilen':'Lernstapel teilen';
     $('#share-item-name').textContent=item.name;
-    $('#share-explanation').textContent=kind==='exam'?'Der Link enthält eine feste Kopie dieses Tests mit Datum, Notizen, Links und allen zugeordneten Lernstapeln. Er bleibt beim Löschen des Originals erhalten. Empfänger wählen ihr eigenes Fach. Spätere Änderungen brauchen einen neuen Link.':kind==='folder'
-      ? 'Wer den Link hat, sieht eine Vorschau und kann den Ordner samt Unterordnern und Lernstapeln in die eigene Bibliothek kopieren.'
+    $('#share-explanation').textContent=kind==='exam'?'Du teilst eine feste Kopie mit Datum, Notizen, Links und allen Lernstapeln des Tests. Wer sie übernimmt, wählt ein Fach. Der Link bleibt nach dem Löschen des Tests gültig. Für Änderungen brauchst du einen neuen Link.':kind==='folder'
+      ? 'Wer den Link hat, sieht eine Vorschau und kann den Ordner mit allen Unterordnern und Lernstapeln kopieren.'
       : 'Wer den Link hat, sieht eine Vorschau und kann den Lernstapel in die eigene Bibliothek kopieren.';
     shareUrlField.value='';
     $('#share-link-field').hidden=true;
@@ -1242,14 +1242,14 @@ import './exam-view.css';
     const count=found.subjects.length+found.folders.length+found.sets.length+found.cards.length;
     $('.library-search-summary').textContent=`${count<found.total?`${count} von `:''}${found.total} Treffer`;
     const group=(entries,type,label)=>entries.length?`<section class="library-search-group"><h2>${label}<span class="count-label">${entries.length}</span></h2>${entries.map(({item,path})=>`<button type="button" class="library-search-result" data-open-${type}="${esc(item.id)}"><span class="library-search-result-icon" style="--dot:${safeColor(item.color)}" aria-hidden="true">${type==='folder'?(isExam(item)?examIcon():folderSymbol()):type==='subject'?'▤':'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="6" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'}</span><span class="library-search-result-copy"><strong>${esc(item.name)}</strong><small>${esc(path)}</small></span><span class="library-search-result-kind">${type==='set'?`${countSetCards(item.id)} ${countSetCards(item.id)===1?'Karte':'Karten'}`:type==='subject'?'Fach':isExam(item)?'Test':'Ordner'}</span><span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
-    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards)+(!found.total?'<div class="library-search-empty"><h2>Keine passenden Inhalte</h2><p>Versuche einen anderen Begriff, Namen oder Ablageort.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
+    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards)+(!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
     $('#library-search-more')?.addEventListener('click',()=>{librarySearchLimit+=100;refreshLibrarySearch()});
     bindSubjectCards(results);bindFolderCards(results);bindSetCards(results);
   }
   function renderLibrary(){
     activeSubject=null;activeFolder=null;activeSet=null;
     const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,subjectColors[index%subjectColors.length])}">${subjectCardContents(item,icons[index%icons.length])}${sortControls('subject',item)}</article>`).join('');
-    $('#content').innerHTML=`<div class="page-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">Deine Fächer, Ordner und Lernstapel.</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject">＋ Fach anlegen</button><button class="primary-button" id="home-create-set">＋ Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer <span class="count-label">${data.subjects.length}</span></h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie an eine neue Stelle. Du kannst auch die Pfeile verwenden.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Dein Lernraum ist noch leer','Lege ein Fach an, um deine Lernstapel zu organisieren.')}`;
+    $('#content').innerHTML=`<div class="page-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">Deine Fächer, Ordner und Lernstapel.</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject">＋ Fach anlegen</button><button class="primary-button" id="home-create-set">＋ Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer <span class="count-label">${data.subjects.length}</span></h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
     $('#home-add-subject')?.addEventListener('click',()=>openEntity('subject'));
     $('#home-create-set')?.addEventListener('click',()=>openEntity('set'));
     bindSubjectCards();bindSetCards();
@@ -1321,7 +1321,7 @@ import './exam-view.css';
     const cardCount=subjectSets(item.id).reduce((sum,set)=>sum+countSetCards(set.id),0);
     const folderSection=folders.length?`<div class="folder-grid">${folders.map(folderCard).join('')}</div>`:'';
     const looseSection=looseSets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${looseSets.length}</span></h2></div><div class="set-grid">${looseSets.map(setCard).join('')}</div></section>`:'';
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${subjectSets(item.id).length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder">＋ Ordner anlegen</button><button class="primary-button" id="subject-new-set">＋ Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Ordner sind optional. Lege sie an, wenn du deine Lernstapel weiter gliedern möchtest.</p>'}</section>${looseSection}`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${subjectSets(item.id).length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder">＋ Ordner anlegen</button><button class="primary-button" id="subject-new-set">＋ Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSubject=null;activeFolder=null;render()};$('#edit-subject').onclick=()=>editEntity('subject',item.id);$('#delete-subject').onclick=()=>deleteSubject(item.id);$('#add-folder').onclick=()=>openEntity('folder');$('#subject-new-set').onclick=()=>openEntity('set');
     bindFolderCards();bindSetCards();bindSubjectCards();
   }
@@ -1408,7 +1408,7 @@ import './exam-view.css';
         </label>
         ${field('participle','Partizip Perfekt',verb.participle,false)}
       </div>
-      <div class="field-hint">Schreibe die Präsensformen mit ihrem Pronomen. Wenn der Stamm fehlt, wird er nach Möglichkeit aus der nous-Form ergänzt.</div>
+      <div class="field-hint">Gib jede Präsensform mit Pronomen ein. Fehlt der Imparfait-Stamm, leitet ihn die App wenn möglich aus der nous-Form ab.</div>
       <div class="verb-edit-grid verb-edit-forms">
         ${verb.forms.map(({pronoun,separator,form},index)=>field(`form-${index}`,frenchVerbFormLabels[index],pronoun+separator+form,false)).join('')}
       </div>
@@ -1437,18 +1437,18 @@ import './exam-view.css';
       const subjectId=entity?.subjectId||contextSubject;
       const subjectChoice=!entity?`<label class="field-label" for="f-subject">Fach <span class="optional-label">(optional)</span></label><select id="f-subject" name="subjectId"><option value="">${data.subjects.length?'Standardfach':'Fach wird bei Bedarf angelegt'}</option>${data.subjects.map(item=>`<option value="${esc(item.id)}" ${item.id===contextSubject?'selected':''}>${esc(item.name)}</option>`).join('')}</select>`:'';
       const folderId=entity?entity.folderId||'':(formContext?.defaultFolderId&&folder(formContext.defaultFolderId)?.subjectId===subjectId?formContext.defaultFolderId:activeFolder&&folder(activeFolder)?.subjectId===subjectId?activeFolder:'');
-      fields=subjectChoice+input('name',`Name des Lernstapels <span class="optional-label">(optional)</span>`,entity?.name,window.WortwerkModel.nextSetName(data.sets,subjectId||'__default__',folderId||null),Boolean(entity))+`<div class="field-hint">Ohne Namen vergeben wir automatisch den nächsten freien „Lernstapel“-Namen.</div><label class="field-label" for="f-folder">Ordner <span class="optional-label">(optional)</span></label><select id="f-folder" name="folderId"><option value="">${subjectFolders(subjectId).length?'Kein Ordner':'Ohne Ordner'}</option>${subjectFolders(subjectId).map(f=>`<option value="${esc(f.id)}" ${folderId===f.id?'selected':''}>${esc(folderLabel(f))}</option>`).join('')}</select><div class="field-hint">Der Lernstapel wird im ausgewählten Fach gespeichert. Ein Ordner ist optional.</div>`
+      fields=subjectChoice+input('name',entity?'Name des Lernstapels':'Name des Lernstapels <span class="optional-label">(optional)</span>',entity?.name,window.WortwerkModel.nextSetName(data.sets,subjectId||'__default__',folderId||null),Boolean(entity))+`${entity?'':'<div class="field-hint">Ohne Eingabe erhält der Stapel automatisch einen Namen.</div>'}<label class="field-label" for="f-folder">Ordner <span class="optional-label">(optional)</span></label><select id="f-folder" name="folderId"><option value="">${subjectFolders(subjectId).length?'Kein Ordner':'Ohne Ordner'}</option>${subjectFolders(subjectId).map(f=>`<option value="${esc(f.id)}" ${folderId===f.id?'selected':''}>${esc(folderLabel(f))}</option>`).join('')}</select><div class="field-hint">Ohne Ordner liegt der Stapel direkt im Fach.</div>`
     }
     if(type==='set'){
       const speechSide=entity?.frenchSpeechSide||(formContext?.copyCards?.length?setById(session?.setId)?.frenchSpeechSide:null)||'auto';
       const speechOptions=[['auto','Automatisch'],['back','Rückseite'],['front','Vorderseite'],['off','Aus']];
-      fields+=`<label class="field-label" for="f-french-speech">Französische Aussprache</label><select id="f-french-speech" name="frenchSpeechSide" aria-describedby="f-french-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speechSide===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-french-speech-hint">Automatisch nutzt die Rückseite in Französisch-Lernstapeln und die französische Seite bei Verbkarten.</p>`;
+      fields+=`<label class="field-label" for="f-french-speech">Französische Aussprache</label><select id="f-french-speech" name="frenchSpeechSide" aria-describedby="f-french-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speechSide===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-french-speech-hint">«Automatisch» liest bei Französisch-Stapeln die Rückseite vor, bei Verbkarten die französische Seite.</p>`;
       fields+=setDesignFields(entity?.cardThemeId||'');
     }
     if(type==='card'){
       fields=cardSideFields(entity,'front','Vorderseite','Begriff, Frage oder Wort')+
         cardSideFields(entity,'back','Rückseite','Übersetzung, Antwort oder Erklärung')+
-        '<div class="field-hint">Für eine Liste beginne jeden Stichpunkt auf einer neuen Zeile mit «•».</div>';
+        '<div class="field-hint">Beginne jeden Stichpunkt auf einer neuen Zeile mit «•».</div>';
     }
     $('#form-fields').innerHTML=fields;if(type==='subject'||type==='folder')bindColourPicker();if(type==='subject')bindSubjectAppearance();if(type==='set'){bindSetSubject();bindSetDesign()}$('#form-submit').onclick=e=>{e.preventDefault();submitEntity()};$('#entity-form').onsubmit=e=>{e.preventDefault();submitEntity()}}
   function bindSetSubject(){const selector=$('#f-subject');if(!selector)return;selector.addEventListener('change',()=>{$('#f-folder').innerHTML=`<option value="">Ohne Ordner</option>${subjectFolders(selector.value).map(item=>`<option value="${esc(item.id)}">${esc(folderLabel(item))}</option>`).join('')}`})}
@@ -1534,7 +1534,7 @@ import './exam-view.css';
     if(awaitSave){
       entitySaving=true;form.inert=true;form.setAttribute('aria-busy','true');const submitLabel=$('#form-submit').textContent;$('#form-submit').textContent='Wird gespeichert …';
       try{await save();if(data!==owner)return;if(creationEvent)trackSuccessful(activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();render();toast(successNotice||'Änderungen gespeichert.','success');}
-      catch(error){if(data!==owner)return;Object.assign(data,snapshot);if(error?.code!=='40001')window.WortwerkRepository.stagePendingRecovery?.(data);activeSubject=previousLocation.activeSubject;activeFolder=previousLocation.activeFolder;activeSet=previousLocation.activeSet;view=previousLocation.view;examReturnId=previousLocation.examReturnId;toast(error?.code==='40001'?'Die Ablage wurde zwischenzeitlich geändert. Schliess den Dialog und lade den aktuellen Stand über den Hinweis oben.':'Speichern fehlgeschlagen. Deine Eingaben bleiben geöffnet. Bitte erneut versuchen.');}
+      catch(error){if(data!==owner)return;Object.assign(data,snapshot);if(error?.code!=='40001')window.WortwerkRepository.stagePendingRecovery?.(data);activeSubject=previousLocation.activeSubject;activeFolder=previousLocation.activeFolder;activeSet=previousLocation.activeSet;view=previousLocation.view;examReturnId=previousLocation.examReturnId;toast(error?.code==='40001'?'Die Ablage hat sich geändert. Schliesse den Dialog und lade die Bibliothek über den Hinweis oben neu.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.');}
       finally{if(data===owner){entitySaving=false;form.inert=false;form.removeAttribute('aria-busy');$('#form-submit').textContent=submitLabel;}}
     }else{const pending=save();if(creationEvent)trackSaved(pending,owner,activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();if(!keepStudyView)render();if(successNotice)toast(successNotice)}
   }
@@ -1542,9 +1542,9 @@ import './exam-view.css';
   function moveCard(key,direction){if(!window.WortwerkModel.moveCardInOrder(setCards(activeSet),key,direction,new Date().toISOString()))return;save();render()}
   function editCard(key){const c=data.cards.find(x=>x.id===key);if(!c)return;formContext={type:'card',key};fillForm('card',c);openFormDialog($('#form-dialog'))}
   function deleteCard(key){const card=data.cards.find(c=>c.id===key);if(!card||!confirm('Diese Lernkarte dauerhaft löschen?'))return;data.cards=data.cards.filter(c=>c.id!==key);save();render()}
-  function deleteSubject(key){const s=subject(key);if(!s||!confirm(`„${s.name}“ mit allen Ordnern, Sets und Karten löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
+  function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Lernstapeln und Karten löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
   function deleteFolder(key){const f=folder(key);if(!f||!confirm(`Ordner „${f.name}“ löschen? Lernstapel und Unterordner bleiben erhalten und werden eine Ebene nach oben verschoben.`))return;data.folders=data.folders.filter(x=>x.id!==key);data.sets.forEach(s=>{if(s.folderId===key){s.folderId=f.parentId||null;s.position=window.WortwerkModel.nextLibraryPosition(data,'set',s)}});data.folders.forEach(child=>{if(child.parentId===key){child.parentId=f.parentId||null;child.position=window.WortwerkModel.nextLibraryPosition(data,'folder',child)}});if(activeFolder===key)activeFolder=f.parentId||null;refreshLibraryOrder();save();render();toast('Ordner gelöscht')}
-  function deleteSet(key){const s=setById(key);if(!s||!confirm(`„${s.name}“ und alle zugehörigen Karten löschen?`))return;data.sets=data.sets.filter(x=>x.id!==key);data.cards=data.cards.filter(c=>c.setId!==key);data.recent=data.recent.filter(r=>r.setId!==key);delete data.studySessions[key];data.studyHistory=data.studyHistory.filter(entry=>entry.setId!==key);activeSet=null;save();render();toast('Set gelöscht')}
+  function deleteSet(key){const s=setById(key);if(!s||!confirm(`„${s.name}“ und alle zugehörigen Karten löschen?`))return;data.sets=data.sets.filter(x=>x.id!==key);data.cards=data.cards.filter(c=>c.setId!==key);data.recent=data.recent.filter(r=>r.setId!==key);delete data.studySessions[key];data.studyHistory=data.studyHistory.filter(entry=>entry.setId!==key);activeSet=null;save();render();toast('Lernstapel gelöscht')}
   function swapSetSides(key){const item=setById(key),cards=setCards(key);if(!item)return;if(!cards.length){toast('In diesem Lernstapel gibt es keine Karten.');return}if(session?.setId===key){toast('Beende zuerst die laufende Lerneinheit, damit die Karten konsistent bleiben.');return}if(!confirm(`Vorder- und Rückseiten aller ${cards.length} Karten im Lernstapel „${item.name}“ vertauschen?`))return;const count=window.WortwerkModel.swapSetCardSides(data.cards,key,new Date().toISOString());if(!count)return;
     if(item.frenchSpeechSide!=='off'){
       const owner=subject(item.subjectId);
@@ -1694,7 +1694,7 @@ import './exam-view.css';
     preview.innerHTML=(importRows.length||importErrors.length)?`
       <div class="preview-head"><span>IMPORT-VORSCHAU</span><span>${importRows.length} Karten · ${importErrors.length} Fehler</span></div>
       ${errors}
-      ${importErrors.length>100?'<p class="field-hint">Die ersten 100 Fehler werden angezeigt. Korrigiere die Eingaben oben und prüfe erneut.</p>':''}
+      ${importErrors.length>100?'<p class="field-hint">Die Vorschau zeigt die ersten 100 Fehler. Korrigiere den Text und wähle «Import prüfen».</p>':''}
       ${rows}
       ${importRows.length>importPreviewLimit?`<p class="field-hint">${importPreviewLimit} von ${importRows.length} Karten angezeigt. Alle gültigen Karten werden übernommen.</p><button type="button" class="quiet-button" id="import-preview-more">Weitere 100 anzeigen</button>`:''}`:'';
     $('#import-preview-more')?.addEventListener('click',()=>{importPreviewLimit+=100;renderImportPreview()});
@@ -1939,8 +1939,8 @@ import './exam-view.css';
       if(window.WortwerkModel.getStudyResult(session,cardId)===false)available--;
     }
     const button=$('#create-missed-set'),resultButton=$('#create-missed-set-complete');
-    const label=available?`Lernstapel aus ${available} falschen Karten erstellen`:totalMissed?'Lernstapel erstellt':'Lernstapel aus falschen Karten erstellen';
-    const title=available?'Bisher falsch bewertete Karten in einen eigenen Lernstapel kopieren':totalMissed?'Alle bisher falschen Karten wurden bereits kopiert':'Bewerte zuerst eine Karte als Nicht gewusst';
+    const label=available?`Übungsstapel erstellen (${available} ${available===1?'Karte':'Karten'})`:totalMissed?'Übungsstapel erstellt':'Übungsstapel erstellen';
+    const title=available?'Karten mit «Nicht gewusst» in einen neuen Stapel kopieren':totalMissed?'Alle Karten mit «Nicht gewusst» wurden kopiert':'Bewerte zuerst eine Karte mit «Nicht gewusst».';
     for(const control of [button,resultButton]){
       control.disabled=!available||session.missedSetPending;
       control.textContent=label;
@@ -1948,7 +1948,7 @@ import './exam-view.css';
     }
     resultButton.hidden=totalMissed===0;
   }
-  function openMissedSetCreation(){if(!session||session.missedSetPending)return;const cards=getUncopiedMissedCards();if(!cards.length){toast('Bewerte zuerst Karten als „Nicht gewusst“.');return}const originalSet=setById(session.setId);session.missedSetPending=true;studySpeech.stop();speechForms.open=false;formContext={type:'set',defaultSubjectId:originalSet?.subjectId||activeSubject||data.subjects[0]?.id||'',defaultFolderId:originalSet?.folderId||null,copyCards:cards.slice(),sourceSessionId:session.id};fillForm('set');$('#form-submit').textContent='Lernstapel erstellen';openFormDialog($('#form-dialog'));$('#f-name').focus();updateMissedSetActions()}
+  function openMissedSetCreation(){if(!session||session.missedSetPending)return;const cards=getUncopiedMissedCards();if(!cards.length){toast('Bewerte zuerst eine Karte mit «Nicht gewusst».');return}const originalSet=setById(session.setId);session.missedSetPending=true;studySpeech.stop();speechForms.open=false;formContext={type:'set',defaultSubjectId:originalSet?.subjectId||activeSubject||data.subjects[0]?.id||'',defaultFolderId:originalSet?.folderId||null,copyCards:cards.slice(),sourceSessionId:session.id};fillForm('set');$('#form-submit').textContent='Lernstapel erstellen';openFormDialog($('#form-dialog'));$('#f-name').focus();updateMissedSetActions()}
   function setStudySlotCard(slot,card){
     if(slot.card===card)return;
     populateStudyCard(slot,card);
@@ -2224,7 +2224,7 @@ import './exam-view.css';
     const input=event.target.closest('input[name="app-appearance"]');
     if(!input?.checked)return;
     const result=appAppearance.setPreference(input.value);
-    if(!result.persisted)toast('Die Darstellung wurde geändert, konnte aber in diesem Browser nicht gespeichert werden.');
+    if(!result.persisted)toast('Die Darstellung gilt für diesen Besuch. Der Browser konnte sie nicht speichern.');
   });
   $('#card-theme-open').onclick=()=>{closeNavigation();analytics.track('feature_used',{feature:'settings'});syncAppearanceOptions();renderCardThemeOptions();$('#donation-reminder-enabled').checked=isDonationReminderEnabled();openFormDialog(settingsDialog)};
   $('#donation-reminder-enabled').addEventListener('change',event=>{
@@ -2353,7 +2353,7 @@ import './exam-view.css';
     $('#answer-no').setAttribute('aria-label','Nicht gewusst');
     for(const selector of ['#create-missed-set','#create-missed-set-complete']){
       const control=$(selector);
-      control.textContent='Lernstapel aus falschen Karten erstellen';
+      control.textContent='Übungsstapel erstellen';
       control.disabled=true;
       control.removeAttribute('title');
     }
@@ -2469,7 +2469,7 @@ import './exam-view.css';
     }
     recoveryAwaitingChoice=true;syncLibraryInteractivity();unsavedChanges=true;saveFailed=true;showSaveStatus('Lokaler Stand nicht synchronisiert',true);
     const notice=document.createElement('aside');notice.id='recovery-notice';notice.className='recovery-notice';notice.setAttribute('aria-label','Nicht synchronisierte Änderungen');
-    notice.innerHTML='<h2>Ein lokaler Lernstand wartet auf dich.</h2><p>Ein früherer Speichervorgang wurde nicht abgeschlossen. Du kannst ausstehende Änderungen wiederherstellen. Lokale Löschungen werden nicht nachgeholt.</p><p role="alert" data-recovery-error hidden></p><button type="button" class="primary-button" data-recover>Lokalen Stand wiederherstellen</button><button type="button" class="quiet-button" data-recovery-backup hidden>Lokalen Stand herunterladen</button><button type="button" class="quiet-button" data-keep-server>Serverstand behalten</button>';
+    notice.innerHTML='<h2>Ungespeicherte Änderungen</h2><p>Du kannst die Änderungen auf diesem Gerät wiederherstellen. Lokale Löschungen werden dabei übersprungen.</p><p role="alert" data-recovery-error hidden></p><button type="button" class="primary-button" data-recover>Lokalen Stand wiederherstellen</button><button type="button" class="quiet-button" data-recovery-backup hidden>Lokalen Stand herunterladen</button><button type="button" class="quiet-button" data-keep-server>Serverstand behalten</button>';
     if(recovery.inMemoryOnly)notice.querySelector('p').append(' Diese Sicherung bleibt verfügbar, solange dieser Tab offen ist.');
     $('#content').before(notice);
     const download=notice.querySelector('[data-recovery-backup]');
@@ -2484,7 +2484,7 @@ import './exam-view.css';
       const conflicts=error?.cardConflicts;
       if(!conflicts?.length || conflicts.length!==error.conflictCount)return false;
       notice.querySelector('h2').textContent='Welche Kartenfassung möchtest du behalten?';
-      notice.querySelector('p').textContent='Diese Lernkarten wurden auf zwei Geräten bearbeitet. Wähle für jede Karte die gewünschte Fassung.';
+      notice.querySelector('p').textContent='Diese Karten wurden auf zwei Geräten bearbeitet. Wähle für jede Karte eine Fassung.';
       for(const {local} of conflicts)choices.delete(local.id);
       restore.textContent='Auswahl speichern';
       restore.disabled=true;
@@ -2525,7 +2525,7 @@ import './exam-view.css';
           ?recovery.changes
             ?'Ein Teil dieser Inhalte wurde zwischenzeitlich auf einem anderen Gerät geändert oder gelöscht. Dein lokaler Stand ist weiterhin gesichert und kann heruntergeladen werden.'
             :'Der älteren Sicherung fehlt ein Vergleichsstand. Du kannst sie herunterladen und mit dem aktuellen Stand abgleichen.'
-          :'Der lokale Stand konnte nicht geöffnet werden. Du kannst die Sicherung herunterladen.';
+          :'Die lokale Sicherung lässt sich nicht öffnen. Du kannst sie herunterladen.';
         warning.hidden=false;download.hidden=false;return;
       }finally{
         restore.disabled=needsSelection;keep.disabled=false;versions.inert=false;

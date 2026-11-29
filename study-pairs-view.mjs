@@ -62,7 +62,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
   }
 
   function announceChoice(button) {
-    if (button) announce('Finde die Übersetzung zu «' + button.textContent + '».', 'selected');
+    if (button) announce('Was passt zu «' + button.textContent + '»?', 'selected');
     else announce('Wähle ein Wort und seine Übersetzung.');
   }
 
@@ -113,8 +113,10 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     result.hidden = false;
     const won = game.status === 'won';
     resultTitle.textContent = won ? 'Alle Paare gefunden!' : 'Keine Leben mehr';
-    summary.textContent = game.matchedCount + ' von ' + game.totalPairs +
-      (game.totalPairs === 1 ? ' Paar' : ' Paaren') + ' in ' + clock(elapsed) + ' gefunden.';
+    const pairCount = game.totalPairs + (game.totalPairs === 1 ? ' Paar' : ' Paare');
+    summary.textContent = won
+      ? pairCount + ' in ' + clock(elapsed)
+      : game.matchedCount + ' / ' + pairCount + ' · ' + clock(elapsed);
     resultTitle.focus({ preventScroll: true });
   }
 
@@ -173,7 +175,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     }
     updateStats();
     if (outcome === 'unavailable') {
-      announce('Gültige Übersetzung. Versuche hier eine andere Zuordnung.');
+      announce('Das passt auch. Suche ein anderes Paar.');
       return;
     }
     if (outcome === 'wrong') {
@@ -184,7 +186,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
         previous.classList.remove('is-wrong');
         button.classList.remove('is-wrong');
       }, 450);
-      announce('Kein Paar. Noch ' + game.lives + ' Leben übrig.', 'wrong');
+      announce('Kein Paar. Noch ' + game.lives + ' Leben.', 'wrong');
       return;
     }
     const moveFocus = board.contains(document.activeElement);

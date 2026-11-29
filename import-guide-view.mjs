@@ -29,7 +29,7 @@ function promptPanel(format, index, theme, cardSideMarkup) {
         <p>${purpose}</p>
       </div>
       <figure class="guide-result">
-        <figcaption class="guide-result-caption">So sieht die fertige Karte aus</figcaption>
+        <figcaption class="guide-result-caption">Kartenvorschau</figcaption>
         <div class="guide-card-pair">
           ${previewCard(card, 'front', theme, cardSideMarkup)}
           ${previewCard(card, 'back', theme, cardSideMarkup)}
@@ -64,17 +64,17 @@ export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, l
   const formats = [
     {
       id: 'learning-goals', label: 'Lernziele & Stichpunkte', short: 'Für Schulfächer',
-      purpose: 'Aus deinen Lernzielen und Notizen entstehen Karten mit dem Lernziel vorne und kurzen Antwortpunkten hinten.',
+      purpose: 'Vorne steht das Lernziel. Hinten findest du die Antwort in Stichpunkten.',
       source: learningGoalExample.source, card: learningGoalExample, prompt: learningGoalPrompt,
     },
     {
       id: 'vocabulary', label: 'Französische Vokabeln', short: 'Wörter und Beispielsätze', compact: 'Vokabeln',
-      purpose: 'Aus einer Vokabelliste entstehen Karten mit deutscher Bedeutung vorne, französischer Übersetzung hinten und einem Beispielsatz pro Seite.',
+      purpose: 'Vorne steht der deutsche Begriff, hinten die französische Übersetzung. Beide Seiten zeigen einen Beispielsatz.',
       source: vocabulary, card: { front, back }, prompt: frenchImportPrompt,
     },
     {
       id: 'french-verbs', label: 'Französische Verben', short: 'Konjugation im Präsens', compact: 'Verben',
-      purpose: 'Aus einer Verbliste entstehen Karten mit deutscher Bedeutung vorne und Konjugation, Imparfait-Stamm, Hilfsverb und Partizip hinten.',
+      purpose: 'Vorne steht die deutsche Bedeutung. Hinten stehen die Präsensformen, der Imparfait-Stamm, das Hilfsverb und das Partizip.',
       source: frenchVerbExample, card: parseFrenchVerbImport(frenchVerbExample).rows[0], prompt: frenchVerbPrompt,
     },
   ];
@@ -83,11 +83,11 @@ export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, l
       <header class="page-heading">
         <div>
           <h1 class="page-title" id="guide-title" tabindex="-1">Anleitung</h1>
-          <p class="page-subtitle">Erstelle Lernkarten aus Notizen, Lernzielen oder Französischlisten.</p>
+          <p class="page-subtitle">Erstelle Lernkarten aus deinen Notizen oder Vokabellisten.</p>
         </div>
       </header>
       <section class="guide-section" aria-labelledby="guide-format-title">
-        <h2 id="guide-format-title">Welchen Kartentyp brauchst du?</h2>
+        <h2 id="guide-format-title">Kartentyp wählen</h2>
         <div class="guide-tabs" role="tablist" aria-labelledby="guide-format-title">
           ${formats.map(({ id, label, short, compact }, index) => `
             <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
@@ -99,11 +99,11 @@ export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, l
         ${formats.map((format, index) => promptPanel(format, index, theme, cardSideMarkup)).join('')}
       </section>
       <section class="guide-section guide-workflow" aria-labelledby="guide-workflow-title">
-        <h2 id="guide-workflow-title">So kommen die Karten in deinen Lernstapel</h2>
+        <h2 id="guide-workflow-title">Karten importieren</h2>
         <ol class="guide-steps">
-          <li><strong>Prompt und Material senden</strong><span>Kopiere den Prompt und sende ihn zusammen mit deinen Notizen oder deiner Liste an die KI deiner Wahl.</span></li>
-          <li><strong>Antwort einfügen</strong><span>Öffne deinen Lernstapel, wähle <b>Karten importieren</b> und füge den Antworttext ein.</span></li>
-          <li><strong>Vorschau prüfen</strong><span>Wähle <b>Import prüfen</b>, korrigiere die Vorschläge bei Bedarf und klicke auf <b>Lernkarten erstellen</b>.</span></li>
+          <li><strong>Prompt und Material senden</strong><span>Kopiere den Prompt und sende ihn mit deinen Unterlagen an die KI deiner Wahl.</span></li>
+          <li><strong>Antwort einfügen</strong><span>Öffne <b>Karten importieren</b> in deinem Stapel und füge die Antwort ein.</span></li>
+          <li><strong>Vorschau prüfen</strong><span>Wähle <b>Import prüfen</b>. Korrigiere die Vorschau bei Bedarf und wähle <b>Lernkarten erstellen</b>.</span></li>
         </ol>
       </section>
       <section class="guide-section guide-reference" aria-labelledby="guide-reference-title">
@@ -112,16 +112,16 @@ export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, l
           <summary>Karten selbst schreiben</summary>
           <p>Schreibe eine Karte pro Zeile. Das erste Gleichheitszeichen trennt Vorder- und Rückseite.</p>
           <pre class="guide-example"><code>Vorderseite ((Beispielsatz vorne)) = Rückseite ((Beispielsatz hinten))</code></pre>
-          <p>Abschnitte in doppelten Klammern erscheinen kleiner unter dem Begriff. Bei Lernzielen setzt du vor jeden Antwortpunkt ein <code>•</code>. Der Beispieltext oben zeigt die genaue Schreibweise.</p>
+          <p>Text in doppelten Klammern erscheint als Beispielsatz. Bei Lernzielen beginnt jeder Stichpunkt mit <code>•</code>.</p>
         </details>
         <details class="guide-disclosure">
-          <summary>Französische Genusangaben</summary>
+          <summary>Geschlecht französischer Nomen</summary>
           <p><code>(m)</code> steht für maskulin, <code>(f)</code> für feminin. <code>(m pl)</code> und <code>(f pl)</code> kennzeichnen die Mehrzahl. Bei <code>le</code>, <code>la</code>, <code>un</code> und <code>une</code> genügt der Artikel.</p>
         </details>
         <details class="guide-disclosure">
           <summary>Französische Aussprache anhören</summary>
           <p>Wähle auf der französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Bei Konjugationskarten kannst du unter <strong>Verbformen</strong> einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
-          <p>Unter <strong>Lernstapel bearbeiten</strong> kannst du die Seite für die Aussprache wählen. Fehlt eine lokale französische Stimme, kannst du sie in den Bedienungshilfen deines Geräts aktivieren.</p>
+          <p>Unter <strong>Lernstapel bearbeiten</strong> wählst du die Seite für die Aussprache. Fehlt eine französische Stimme, lade sie in den Spracheinstellungen deines Geräts.</p>
         </details>
       </section>
     </section>`;
@@ -167,7 +167,7 @@ export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
         if (!prompt.isConnected || panel.hidden) return;
         prompt.focus();
         prompt.select();
-        status.textContent = 'Der Prompt ist markiert. Du kannst ihn jetzt kopieren.';
+        status.textContent = 'Prompt markiert. Wähle «Kopieren».';
       }
     });
     panel.querySelector('[data-guide-import]').addEventListener('click', event => {

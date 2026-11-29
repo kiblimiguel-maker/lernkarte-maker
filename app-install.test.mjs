@@ -56,17 +56,17 @@ click(page.button);
 await tick();
 assert.equal(page.button.hidden, true);
 assert.equal(page.help.open, true);
-assert.match(page.status.textContent, /nicht geöffnet/);
+assert.match(page.status.textContent, /nicht gestartet/);
 
 const legacyPrompt = page.offer(async () => undefined);
 legacyPrompt.userChoice = Promise.resolve({ outcome: 'accepted' });
 click(page.button);
 await tick();
-assert.match(page.status.textContent, /übernimmt/);
+assert.equal(page.status.textContent, 'Die App wird installiert.');
 page.win.dispatchEvent(new Event('appinstalled'));
 assert.equal(page.button.hidden, true);
 assert.equal(page.help.hidden, true);
-assert.match(page.status.textContent, /erfolgreich/);
+assert.equal(page.status.textContent, 'App installiert.');
 page.dispose();
 
 for (const setup of [{ standalone: true }, { iosStandalone: true }]) {

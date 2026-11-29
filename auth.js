@@ -190,10 +190,10 @@ function readOAuthError() {
   const description = query.get('error_description') || hash.get('error_description') || error;
   const codeExchangeFailed = /unable to exchange external code:/i.test(description);
   const message = normalized.includes('access_denied') || normalized.includes('cancel')
-    ? 'Die Anmeldung wurde abgebrochen. Du kannst es jederzeit erneut versuchen.'
+    ? 'Anmeldung abgebrochen. Du kannst es erneut versuchen.'
     : codeExchangeFailed
-      ? 'Google hat die Anmeldung zurückgegeben, aber Supabase konnte den kurzlebigen Code nicht gegen Tokens tauschen. Prüfe in Supabase, ob Google-Client-ID und Client-Secret aus demselben Google-Webclient stammen.'
-      : 'Google/Supabase konnte die Anmeldung nicht abschliessen. Bitte prüfe die OAuth-Einstellungen und versuche es erneut.';
+      ? 'Die App konnte die Anmeldung bei Google nicht bestätigen. Versuche es erneut oder wende dich über «Kontakt» an den Support.'
+      : 'Die Anmeldung mit Google ist fehlgeschlagen. Versuche es erneut.';
   const callbackKeys = ['code', 'error', 'error_description', 'error_code', 'state', 'sb_flow_id', 'access_token', 'refresh_token', 'token_type', 'expires_in', 'expires_at'];
   const url = new URL(window.location.href);
   callbackKeys.forEach(key => url.searchParams.delete(key));
@@ -226,7 +226,7 @@ function showSignedOut(message = '') {
   googleButton.setAttribute('aria-busy', String(signingIn));
   googleButton.querySelector('span').textContent = signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden';
   const notice = message || (!isSupabaseConfigured
-    ? 'Die Anmeldung ist noch nicht konfiguriert. Bitte ergänze die Supabase-Umgebungsvariablen.'
+    ? 'Die Anmeldung ist noch nicht eingerichtet. Bei Fragen erreichst du uns über «Kontakt».'
     : '');
   setError(notice);
   sharedLibrary.setAuth('signed-out', { message: notice });
@@ -278,7 +278,7 @@ const lifecycle = createAuthLifecycle({
   onError() {
     console.error('Lernkarten-App konnte nicht geladen werden.');
     if (reloadingApp) return;
-    const message = 'Die Lernkarten-App konnte nicht geladen werden. Lade die App neu, um es erneut zu versuchen.';
+    const message = 'Die App konnte nicht geladen werden. Lade die Seite neu.';
     showSignedOut(message);
     sharedLibrary.setAuth('app-error', { message });
     authRetry.hidden = false;
@@ -294,7 +294,7 @@ googleButton.addEventListener('click', startGoogleSignIn);
 async function startGoogleSignIn() {
   if (!supabase || signingIn) return;
   if (!rememberShareForSignIn()) {
-    sharedLibrary.setAuth('signed-out', { message: 'Dieser Browser kann den Link während der Anmeldung nicht merken. Schliesse die Vorschau, melde dich an und öffne den Link erneut.' });
+    sharedLibrary.setAuth('signed-out', { message: 'Der Link kann bei der Anmeldung nicht gespeichert werden. Schliesse die Vorschau, melde dich an und öffne den Link erneut.' });
     return;
   }
   signingIn = true;
@@ -314,7 +314,7 @@ async function startGoogleSignIn() {
   } catch {
     forgetShareForSignIn();
     signingIn = false;
-    showSignedOut('Die Anmeldung konnte nicht gestartet werden. Bitte prüfe deine Verbindung und versuche es erneut.');
+    showSignedOut('Anmeldung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.');
     console.error('Google OAuth konnte nicht gestartet werden.');
   }
 }
@@ -351,8 +351,8 @@ switchAccountButton.addEventListener('click', async () => {
     failed = true;
     forgetShareForSignIn();
     setAccountError(prepared
-      ? 'Der Kontowechsel konnte nicht gestartet werden. Du bist weiterhin mit deinem bisherigen Konto angemeldet. Bitte versuche es erneut.'
-      : 'Deine Änderungen sind noch nicht vollständig gespeichert. Bitte prüfe die Verbindung und speichere sie, bevor du das Konto wechselst.');
+      ? 'Kontowechsel fehlgeschlagen. Du bist weiterhin mit deinem bisherigen Konto angemeldet.'
+      : 'Deine Änderungen sind noch nicht vollständig gespeichert. Prüfe die Verbindung und speichere vor dem Kontowechsel erneut.');
   } finally {
     switchingAccount = false;
     appShell.inert = wasInert;
@@ -380,7 +380,7 @@ signOutButton.addEventListener('click', async () => {
     if (error) throw error;
   } catch {
     console.error('Abmeldung fehlgeschlagen.');
-    window.alert('Die Abmeldung ist fehlgeschlagen. Bitte versuche es erneut.');
+    window.alert('Abmeldung fehlgeschlagen. Versuche es erneut.');
   } finally {
     signingOut = false;
     appShell.inert = wasInert;

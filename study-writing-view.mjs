@@ -157,12 +157,14 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
         const answer = document.createElement('span');
         answer.lang = 'fr';
         answer.textContent = item.field.solution;
-        item.result.replaceChildren(matches ? 'Richtig · ' : 'Falsch · ', answer);
+        item.result.replaceChildren(matches ? 'Richtig · ' : 'Gesucht war ', answer);
         item.result.hidden = false;
         item.input.setAttribute('aria-describedby', item.result.id);
       }
       correct = right === rows.length;
-      verdict.textContent = (correct ? 'Richtig' : 'Falsch') + ' · ' + right + ' von ' + rows.length + (rows.length === 1 ? ' Form' : ' Formen') + ' richtig';
+      verdict.textContent = rows.length === 1
+        ? (correct ? 'Richtig' : 'Falsch')
+        : right + ' von ' + rows.length + ' Formen richtig';
     } else {
       correct = matchWrittenAnswer(input.value, exercise.answer);
       input.readOnly = true;

@@ -195,6 +195,19 @@ async function checkModeSwitchPosition(page) {
   assert.deepEqual(layout.overlaps, [], 'Der Umschalter überdeckt weder den Titel noch die Kopfaktionen');
 }
 
+async function checkModeIndicator(page, reduced) {
+  await page.waitForFunction(reduce => {
+    const group = document.querySelector('#study-mode-switch');
+    const indicator = getComputedStyle(group, '::before');
+    if (reduce) return indicator.content === 'none' || indicator.content === 'normal';
+    const first = group.querySelector('button').getBoundingClientRect();
+    const active = group.querySelector('[aria-pressed="true"]').getBoundingClientRect();
+    const offset = indicator.transform === 'none' ? 0 : new DOMMatrix(indicator.transform).m41;
+    return Math.abs(first.left + offset - active.left) < 1 &&
+      Math.abs(parseFloat(indicator.width) - active.width) < 1;
+  }, reduced);
+}
+
 async function checkVerbFieldPositions(page) {
   const { present, participle, prompt, fits } = await page.locator('#study-write-panel').evaluate(panel => {
     const bounds = id => panel.querySelector('#study-write-' + id).getBoundingClientRect().toJSON();
@@ -260,6 +273,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     const submit = page.locator('#study-write-submit');
     if (viewport.width < 800) await writing.tap();
     else await writing.press('Space');
+    await checkModeIndicator(page, reduced);
     assert.equal(await prompt.innerText(), 'kleiden');
     assert.equal(await feedback.isVisible(), false);
     assert.equal(await page.locator('#answer-yes').isVisible(), false);
@@ -308,6 +322,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await page.evaluate(() => document.querySelector('#study-dialog').scrollWidth > document.querySelector('#study-dialog').clientWidth), false);
     await page.locator('#study-mode-play').click();
     await page.locator('#study-pairs-board').waitFor();
+    await checkModeIndicator(page, reduced);
     await writing.click();
     assert.match(await verdict.textContent(), /falsch/i, 'Die letzte Schreibantwort bleibt nach dem Spielen erhalten');
     await submit.click();
@@ -372,7 +387,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await feedback.isVisible(), false, 'Die sechs Präsensformen alleine ergeben keine Bewertung');
     await participle.fill('prendu');
     await participle.press('Enter');
-    assert.match(await verdict.innerText(), /falsch|nicht richtig|noch üben/i);
+    assert.equal(await verdict.innerText(), '6 von 7 Formen richtig');
     assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 6);
     const missedField = verbFields.locator('.study-verb-field[data-result="incorrect"]');
     assert.equal(await missedField.count(), 1);
@@ -483,6 +498,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     const marks = board.locator('.pairs-selection-mark:visible');
     const feedback = page.locator('#study-pairs-feedback');
     assert.equal(await marks.count(), 1, 'Genau eine Karte trägt die sichtbare Eckmarkierung');
+    assert.equal(await marks.evaluate(mark => getComputedStyle(mark).animationName), reduced ? 'none' : 'pairs-mark-in');
     assert.ok(await selected.locator('.pairs-selection-mark').evaluate(mark =>
       (mark.matches('svg') || mark.querySelector('svg')) && mark.closest('[aria-hidden="true"]') !== null));
     assert.ok(await selected.evaluate(el => el !== document.activeElement), 'Die Markierung bleibt bei Fokuswechsel erhalten');
@@ -535,6 +551,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     await page.locator('#study-pairs-panel[data-status="won"]').waitFor();
     assert.equal(solved.size, vocabulary.length);
     assert.equal(await restart.isVisible(), true);
+    assert.equal(await page.locator('#study-pairs-result').evaluate(el => getComputedStyle(el).animationName), reduced ? 'none' : 'feedback-in');
     if (viewport.width >= 800) {
       const finishedAt = await timer.textContent();
       await delay(1100);
