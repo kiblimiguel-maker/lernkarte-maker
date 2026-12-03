@@ -56,6 +56,13 @@ const twoSubjects = { ...library, cards: [
   { id:'three', setId:'science-set', front:'Gewand', back:'vêtement' },
   { id:'orphan', setId:'deleted', front:'vêtir', back:'' }
 ] };
+const spellingCard = { id:'spelling', setId:'deep', front:'Straße', back:'C’est un cœur', backExampleSentence:'À lʼécole.' };
+const spellingLibrary = { ...library, cards:[spellingCard] };
+for (const query of ["c'est", 'coeur', 'STRASSE', "l'ecole"]) {
+  assert.deepEqual(cardListPage([spellingCard], query).cards, [spellingCard]);
+  assert.deepEqual(ids(searchLibrary(spellingLibrary, query, { subjectId:'fr' }).cards), ['spelling']);
+}
+assert.equal(spellingCard.back, 'C’est un cœur');
 const verb = searchLibrary(twoSubjects, 'VETIR');
 assert.deepEqual(ids(verb.cards), ['one']);
 assert.equal(verb.cards[0].path, 'Français / Unité 1 / Grammaire / Verbes');

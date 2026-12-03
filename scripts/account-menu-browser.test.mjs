@@ -128,6 +128,13 @@ async function verifySignIn(browser, origin, engine, mobile) {
     assert.match(await page.locator('#auth-preview-status').textContent(), /le souvenir/);
     await back.waitFor();
     await front.waitFor({state:'hidden'});
+    await context.setOffline(true);
+    await google.click();
+    assert.equal(new URL(page.url()).origin, origin, 'Anmeldung ohne Verbindung muss auf der Vorschau bleiben.');
+    await error.getByText(/Internetverbindung/).waitFor({timeout:2000});
+    assert.equal(await card.getAttribute('aria-label'), 'Frage zeigen');
+    await context.setOffline(false);
+    await error.waitFor({state:'hidden', timeout:2000});
     if (mobile) assert.equal(await back.evaluate(el=>getComputedStyle(el).transitionDuration), '0s');
     await card.press('Enter');
     assert.equal(await card.getAttribute('aria-label'), 'Antwort zeigen');
@@ -174,7 +181,9 @@ async function verifySignIn(browser, origin, engine, mobile) {
       await page.locator('#boot-screen.auth-confirmed').getByText(/Angemeldet/).waitFor();
     } finally { resume(); }
     await page.locator('#app-shell.auth-arrival').waitFor();
-    await page.getByRole('heading', {name:'Bibliothek',exact:true}).waitFor();
+    const libraryHeading = page.getByRole('heading', {name:'Bibliothek',exact:true});
+    await libraryHeading.waitFor();
+    assert.ok(await libraryHeading.evaluate(node => node === document.activeElement), 'After sign-in the library heading receives focus.');
     await page.reload();
     await page.getByRole('heading', {name:'Bibliothek',exact:true}).waitFor();
     assert.equal(await page.locator('.auth-arrival').count(), 0);
@@ -246,6 +255,12 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
       window.WortwerkRepository = { ...window.WortwerkRepository, flushLibraryWrites: async () => { throw new Error('Isolated flush failure'); } };
     });
     await trigger.click();
+    await context.setOffline(true);
+    await switchButton.click();
+    await page.locator('#account-error').getByText(/Internetverbindung/).waitFor();
+    assert.equal(await page.evaluate(() => window.__qaAuth.calls.length), 0);
+    await context.setOffline(false);
+    await page.locator('#account-error').waitFor({state:'hidden'});
     await switchButton.click();
     await page.waitForFunction(() => !document.querySelector('[data-qa-account-switch]').disabled);
     assert.equal(await page.locator('#account-error').isVisible(), true);
@@ -292,6 +307,7 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
       const before = await page.evaluate(() => window.__qaAuth.signOutCalls);
       if (!await isOpen()) await trigger.click();
       await logout.evaluate(button => { button.click(); button.click(); });
+      assert.equal(await logout.getAttribute('aria-busy'), 'true');
       assert.equal(await page.evaluate(() => window.__qaAuth.signOutCalls), before, 'Die Abmeldung wartet auf die laufende Speicherung.');
       assert.equal(await page.locator('#app-shell').evaluate(element => element.inert), true);
       if (outcome === 'saved') {
@@ -305,6 +321,16 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
       assert.equal(await page.locator('#app-shell').evaluate(element => element.inert), false);
     }
     await page.evaluate(() => { window.WortwerkRepository = window.__qaOriginalRepository; });
+
+    await page.evaluate(async () => {
+      const {supabase} = await import('/supabaseClient.js');
+      supabase.auth.signOut = async () => ({error:new Error('Fixture logout failed')});
+    });
+    if (!await isOpen()) await trigger.click();
+    await logout.click();
+    await page.locator('#account-error').getByText(/Abmeldung fehlgeschlagen/).waitFor();
+    assert.equal(await logout.getAttribute('aria-busy'), 'false');
+    assert.equal(await logout.evaluate(button => button === document.activeElement), true);
 
     await page.evaluate(async backend => {
       const { supabase } = await import('/supabaseClient.js');

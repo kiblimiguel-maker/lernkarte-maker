@@ -26,6 +26,8 @@ const signOutButton = document.querySelector('#sign-out');
 const switchAccountButton = document.querySelector('#account-switch');
 const accountMenu = document.querySelector('.account-menu');
 const accountError = document.querySelector('#account-error');
+const offlineSignIn = 'Für die Anmeldung brauchst du eine Internetverbindung. Verbinde dich und versuche es erneut.';
+const offlineSwitch = 'Für den Kontowechsel brauchst du eine Internetverbindung. Dein aktuelles Konto bleibt geöffnet.';
 
 const showAccountDeletion = import.meta.env.DEV || __ACCOUNT_DELETION_RELEASED__;
 if (showAccountDeletion) {
@@ -173,6 +175,8 @@ function updateGoogleButton() {
 function updateAccountActions() {
   const busy = signingOut || switchingAccount;
   signOutButton.disabled = busy;
+  signOutButton.setAttribute('aria-busy', String(signingOut));
+  signOutButton.querySelector('span').textContent = signingOut ? 'Wird abgemeldet …' : 'Abmelden';
   document.querySelectorAll('[data-privacy-action]').forEach(button=>{button.disabled=busy;});
   switchAccountButton.disabled = busy;
   switchAccountButton.setAttribute('aria-busy', String(switchingAccount));
@@ -184,6 +188,14 @@ function setAccountError(message = '') {
   accountError.hidden = !message;
   if (message) accountMenu.open = true;
 }
+
+window.addEventListener('online', () => {
+  if (authError.textContent === offlineSignIn) {
+    setError('');
+    if (!authScreen.hidden) sharedLibrary.setAuth('signed-out');
+  }
+  if (accountError.textContent === offlineSwitch) setAccountError('');
+});
 
 accountMenu.addEventListener('focusout', event => {
   // Safari may leave focus on the body when a menu button is clicked. Closing
@@ -283,12 +295,20 @@ const lifecycle = createAuthLifecycle({
   },
   showSignedIn() {
     bootScreen.hidden = true;
-    appShell.classList.toggle('auth-arrival', Boolean(welcomeUserId) && welcomeUserId === accountUserId);
+    const arriving = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
+    appShell.classList.toggle('auth-arrival', arriving);
     welcomeUserId = null;
     appShell.hidden = false;
     authScreen.hidden = true;
     sharedLibrary.setAuth('ready', { id: accountUserId });
     if (showAccountDeletion) resumePrivacyAction();
+    if (arriving && document.activeElement === document.body && !document.querySelector('dialog[open]')) {
+      const heading = appShell.querySelector('#content h1, #content .empty-state h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
   },
   showSignedOut,
   resetWorkspace: () => window.WortwerkResetWorkspace?.(),
@@ -312,6 +332,11 @@ function applySession(session, message = '') {
 googleButton.addEventListener('click', startGoogleSignIn);
 async function startGoogleSignIn() {
   if (!supabase || signingIn) return;
+  if (!navigator.onLine) {
+    setError(offlineSignIn);
+    sharedLibrary.setAuth('signed-out', { message: offlineSignIn });
+    return;
+  }
   if (!rememberShareForSignIn()) {
     const message = 'Der Link kann bei der Anmeldung nicht gespeichert werden. Schliesse die Vorschau, melde dich an und öffne den Link erneut.';
     setError(message);
@@ -331,13 +356,13 @@ async function startGoogleSignIn() {
       options: { redirectTo, skipBrowserRedirect: true }
     });
     if (signingIn !== attempt) return;
-    if (error || !data?.url) throw error || new Error('OAuth URL missing');
+    if (error || !data?.url || !navigator.onLine) throw error || new Error('OAuth unavailable');
     window.location.assign(data.url);
   } catch {
     if (signingIn !== attempt) return;
     forgetShareForSignIn();
     signingIn = null;
-    showSignedOut('Anmeldung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.');
+    showSignedOut(navigator.onLine ? 'Anmeldung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.' : offlineSignIn);
     if (!document.querySelector('dialog[open]')) googleButton.focus({ preventScroll: true });
     console.error('Google OAuth konnte nicht gestartet werden.');
   }
@@ -361,6 +386,7 @@ window.addEventListener('pageshow', async event => {
 
 switchAccountButton.addEventListener('click', async () => {
   if (!supabase || switchingAccount || signingOut || signingIn || !accountUserId || appShell.hidden) return;
+  if (!navigator.onLine) { setAccountError(offlineSwitch); return; }
   const ownerId = accountUserId;
   const wasInert = appShell.inert;
   let prepared = false;
@@ -381,7 +407,7 @@ switchAccountButton.addEventListener('click', async () => {
       provider: 'google',
       options: { redirectTo, queryParams: { prompt: 'select_account' }, skipBrowserRedirect: true }
     });
-    if (error || !data?.url || accountUserId !== ownerId) throw error || new Error('Account switch unavailable');
+    if (error || !data?.url || accountUserId !== ownerId || !navigator.onLine) throw error || new Error('Account switch unavailable');
     const destination = new URL(data.url);
     if (!['http:', 'https:'].includes(destination.protocol)) throw new Error('Invalid login URL');
     // Stop measurement in the old account before sending the browser to OAuth.
@@ -390,7 +416,7 @@ switchAccountButton.addEventListener('click', async () => {
   } catch {
     failed = true;
     forgetShareForSignIn();
-    setAccountError(prepared
+    setAccountError(prepared && !navigator.onLine ? offlineSwitch : prepared
       ? 'Kontowechsel fehlgeschlagen. Du bist weiterhin mit deinem bisherigen Konto angemeldet.'
       : 'Deine Änderungen sind noch nicht vollständig gespeichert. Prüfe die Verbindung und speichere vor dem Kontowechsel erneut.');
   } finally {
@@ -406,6 +432,7 @@ signOutButton.addEventListener('click', async () => {
   const owner = accountUserId;
   const wasInert = appShell.inert;
   signingOut = true;
+  setAccountError('');
   updateAccountActions();
   appShell.inert = true;
   try {
@@ -420,11 +447,12 @@ signOutButton.addEventListener('click', async () => {
     if (error) throw error;
   } catch {
     console.error('Abmeldung fehlgeschlagen.');
-    window.alert('Abmeldung fehlgeschlagen. Versuche es erneut.');
+    if (accountUserId === owner) setAccountError('Abmeldung fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.');
   } finally {
     signingOut = false;
     appShell.inert = wasInert;
     updateAccountActions();
+    if (!accountError.hidden && !appShell.hidden) signOutButton.focus({ preventScroll: true });
   }
 });
 

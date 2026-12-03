@@ -219,7 +219,7 @@ import './exam-view.css';
     if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');render();
   }
   let renderedLocation = '';
-  function render(){
+  function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
     const changedLocation=location!==renderedLocation;
     if (changedLocation) trackCurrentPage();
@@ -254,8 +254,8 @@ import './exam-view.css';
       window.scrollTo({top:0,left:0,behavior:'instant'});
       if(navigating&&!document.body.classList.contains('is-organising'))$('#content h1')?.classList.add('page-title-arrival');
     }
-    if(restorePageFocus&&document.activeElement===document.body&&!$('dialog[open]')){
-      const heading=$('#content h1');
+    if((focusDestination||(restorePageFocus&&document.activeElement===document.body))&&!$('dialog[open]')){
+      const heading=$('#content h1, #content .empty-state h2');
       if(heading){
         heading.tabIndex=-1;
         heading.focus({preventScroll:true});
@@ -273,8 +273,7 @@ import './exam-view.css';
   }
   function renderNav(){
     document.querySelectorAll('[data-view]').forEach(button=>button.onclick=event=>{
-      event.preventDefault();closeNavigation();librarySorting=false;activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;view=button.dataset.view;if(view!=='donations'){donationReturn=null;donationPayment=null}render();
-      if(view==='guide')$('#guide-title')?.focus({preventScroll:true});
+      event.preventDefault();closeNavigation({restoreFocus:false});librarySorting=false;activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;view=button.dataset.view;if(view!=='donations'){donationReturn=null;donationPayment=null}render({focusDestination:true});
     });
     const atLibraryRoot=!activeSubject&&!activeFolder&&!activeSet;
     document.querySelectorAll('.app-sidebar [data-view]').forEach(button=>{
@@ -314,7 +313,7 @@ import './exam-view.css';
         button.title=`Ordner ${action}`;
         return;
       }
-      closeNavigation();
+      closeNavigation({restoreFocus:false});
       if(button.hasAttribute('data-sidebar-folder')){
         const item=folder(button.dataset.sidebarFolder);
         if(!item)return;
@@ -327,15 +326,14 @@ import './exam-view.css';
         else expandedSidebarSubjects.add(subjectId);
         activeSubject=subjectId;activeFolder=null;
       }
-      librarySorting=false;view='library';activeExamId=null;examReturnId=null;activeSet=null;render();
+      librarySorting=false;view='library';activeExamId=null;examReturnId=null;activeSet=null;render({focusDestination:true});
     };
     crumbs(view==='guide'?['Anleitung']:view==='tests'?[{label:'Tests',level:'tests'}]:view==='donations'?['Bibliothek','Spenden']:['Bibliothek']);
   }
 
   function openExam(key){
     const item=folder(key);if(!isExam(item))return;
-    closeNavigation();view='tests';activeExamId=key;examReturnId=null;activeSubject=item.subjectId;activeFolder=null;activeSet=null;librarySorting=false;render();
-    const heading=$('#exam-title');if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+    closeNavigation({restoreFocus:false});view='tests';activeExamId=key;examReturnId=null;activeSubject=item.subjectId;activeFolder=null;activeSet=null;librarySorting=false;render({focusDestination:true});
   }
   function renderTests(){
     const item=folder(activeExamId);
@@ -481,11 +479,34 @@ import './exam-view.css';
   const mobileNavigation=window.matchMedia('(max-width:760px)');
   let sidebarCollapsed=false;try{sidebarCollapsed=localStorage.getItem('lernkarten-sidebar-collapsed')==='true'}catch{}
   $('#app-shell').classList.toggle('sidebar-collapsed',sidebarCollapsed);
-  function syncNavigation(){const open=$('#app-shell').classList.contains('navigation-open')&&mobileNavigation.matches;$('#app-navigation').inert=mobileNavigation.matches?!open:sidebarCollapsed;$('.main-area').inert=open;$('#navigation-scrim').hidden=!open;$('#navigation-toggle').setAttribute('aria-expanded',String(mobileNavigation.matches?open:!sidebarCollapsed));$('#navigation-toggle').setAttribute('aria-label',mobileNavigation.matches?'Navigation öffnen':sidebarCollapsed?'Seitenleiste einblenden':'Seitenleiste ausblenden');if(open){$('#app-navigation').setAttribute('role','dialog');$('#app-navigation').setAttribute('aria-modal','true')}else{$('#app-navigation').removeAttribute('role');$('#app-navigation').removeAttribute('aria-modal')}}
-  function closeNavigation(){const wasOpen=$('#app-shell').classList.contains('navigation-open');$('#app-shell').classList.remove('navigation-open');syncNavigation();if(wasOpen)$('#navigation-toggle').focus()}
+  const sidebar=$('#app-navigation'),navigationToggle=$('#navigation-toggle');
+  function syncNavigation(){
+    const open=mobileNavigation.matches&&$('#app-shell').classList.contains('navigation-open');
+    sidebar.inert=mobileNavigation.matches?!open:sidebarCollapsed;
+    $('.main-area').inert=open;
+    $('#navigation-scrim').hidden=!open;
+    navigationToggle.setAttribute('aria-expanded',String(!sidebar.inert));
+    navigationToggle.setAttribute('aria-label',mobileNavigation.matches?'Navigation öffnen':sidebarCollapsed?'Seitenleiste einblenden':'Seitenleiste ausblenden');
+    if(open){sidebar.setAttribute('role','dialog');sidebar.setAttribute('aria-modal','true')}
+    else{sidebar.removeAttribute('role');sidebar.removeAttribute('aria-modal')}
+  }
+  function closeNavigation({restoreFocus=true}={}){
+    const wasOpen=$('#app-shell').classList.contains('navigation-open');
+    $('#app-shell').classList.remove('navigation-open');
+    syncNavigation();
+    if(wasOpen&&restoreFocus)navigationToggle.focus({preventScroll:true});
+  }
   $('#navigation-toggle').onclick=()=>{if(!mobileNavigation.matches){sidebarCollapsed=!sidebarCollapsed;$('#app-shell').classList.toggle('sidebar-collapsed',sidebarCollapsed);try{localStorage.setItem('lernkarten-sidebar-collapsed',String(sidebarCollapsed))}catch{}syncNavigation();return}$('#app-shell').classList.add('navigation-open');syncNavigation();$('#navigation-close').focus()};
   $('#navigation-scrim').onclick=closeNavigation;$('#navigation-close').onclick=closeNavigation;
-  mobileNavigation.addEventListener('change',()=>{if(!mobileNavigation.matches)$('#app-shell').classList.remove('navigation-open');syncNavigation()});syncNavigation();
+  mobileNavigation.addEventListener('change',()=>{
+    const focused=document.activeElement;
+    const wasOpen=$('#app-shell').classList.contains('navigation-open');
+    if(!mobileNavigation.matches)$('#app-shell').classList.remove('navigation-open');
+    syncNavigation();
+    if((sidebar.inert&&sidebar.contains(focused))||(!mobileNavigation.matches&&wasOpen&&(focused===$('#navigation-close')||focused===document.body))){
+      navigationToggle.focus({preventScroll:true});
+    }
+  });syncNavigation();
   const accountMenu=$('.account-menu');
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'){
@@ -1255,7 +1276,16 @@ import './exam-view.css';
     $('.library-search-summary').textContent=`${count<found.total?`${count} von `:''}${found.total} Treffer`;
     const group=(entries,type,label)=>entries.length?`<section class="library-search-group"><h2>${label}<span class="count-label">${entries.length}</span></h2>${entries.map(({item,path})=>`<button type="button" class="library-search-result" data-open-${type}="${esc(item.id)}"><span class="library-search-result-icon" style="--dot:${safeColor(item.color)}" aria-hidden="true">${type==='folder'?(isExam(item)?examIcon():folderSymbol()):type==='subject'?'▤':'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="6" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'}</span><span class="library-search-result-copy"><strong>${esc(item.name)}</strong><small>${esc(path)}</small></span><span class="library-search-result-kind">${type==='set'?`${countSetCards(item.id)} ${countSetCards(item.id)===1?'Karte':'Karten'}`:type==='subject'?'Fach':isExam(item)?'Test':'Ordner'}</span><span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
     results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards)+(!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
-    $('#library-search-more')?.addEventListener('click',()=>{librarySearchLimit+=100;refreshLibrarySearch()});
+    $('#library-search-more')?.addEventListener('click', () => {
+      const expanded = [...results.querySelectorAll('details[data-search-card][open]')];
+      librarySearchLimit += 100;
+      refreshLibrarySearch();
+      for (const previous of expanded) {
+        const selector = `details[data-search-card="${CSS.escape(previous.dataset.searchCard)}"]`;
+        results.querySelector(selector)?.replaceWith(previous);
+      }
+      results.querySelectorAll('.library-search-result')[count]?.focus();
+    });
     bindSubjectCards(results);bindFolderCards(results);bindSetCards(results);
   }
   function renderLibrary(){
@@ -1310,8 +1340,20 @@ import './exam-view.css';
     examReturnId=view==='tests'?activeExamId:(isExam(folder(item.folderId))?item.folderId:null);
     activeSet=key;activeSubject=item.subjectId;activeFolder=item.folderId||null;view='library';render();
   }
-  function folderCard(item){
-    const count=subjectSets(item.subjectId).filter(set=>set.folderId===item.id).length,children=subjectFolders(item.subjectId).filter(child=>child.parentId===item.id).length;
+  function folderGrid(visible, folders, sets) {
+    if (!visible.length) return '';
+    const totals = new Map(visible.map(item => [item.id, { sets: 0, folders: 0 }]));
+    for (const item of sets) {
+      const parent = totals.get(item.folderId);
+      if (parent) parent.sets++;
+    }
+    for (const item of folders) {
+      const parent = totals.get(item.parentId);
+      if (parent) parent.folders++;
+    }
+    return `<div class="folder-grid">${visible.map(item => folderCard(item, totals.get(item.id))).join('')}</div>`;
+  }
+  function folderCard(item, { sets: count, folders: children }){
     return `<article class="folder-card" ${sortAttributes('folder',item)} ${dropAttributes(item.subjectId,item.id)} tabindex="0" data-open-folder="${esc(item.id)}" style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="folder-icon" data-organise-handle aria-hidden="true">${folderSymbol()}</span><div class="folder-card-copy"><h3>${esc(item.name)}</h3><p>${count} Lernstapel${children?` · ${children} Unterordner`:''}</p></div>${itemActions('folder',item)}${sortControls('folder',item)}</article>`;
   }
   function bindFolderCards(root=document){
@@ -1329,11 +1371,12 @@ import './exam-view.css';
   function renderSubject(){
     const item=subject(activeSubject);if(!item){activeSubject=null;return renderLibrary()}
     crumbs(['Bibliothek',item.name]);
-    const folders=subjectFolders(item.id).filter(child=>!child.parentId&&!isExam(child)),looseSets=subjectSets(item.id).filter(set=>!set.folderId);
-    const cardCount=subjectSets(item.id).reduce((sum,set)=>sum+countSetCards(set.id),0);
-    const folderSection=folders.length?`<div class="folder-grid">${folders.map(folderCard).join('')}</div>`:'';
+    const allFolders=subjectFolders(item.id),allSets=subjectSets(item.id);
+    const folders=allFolders.filter(child=>!child.parentId&&!isExam(child)),looseSets=allSets.filter(set=>!set.folderId);
+    const cardCount=allSets.reduce((sum,set)=>sum+countSetCards(set.id),0);
+    const folderSection=folderGrid(folders,allFolders,allSets);
     const looseSection=looseSets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${looseSets.length}</span></h2></div><div class="set-grid">${looseSets.map(setCard).join('')}</div></section>`:'';
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${subjectSets(item.id).length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder">＋ Ordner anlegen</button><button class="primary-button" id="subject-new-set">＋ Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${allSets.length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder">＋ Ordner anlegen</button><button class="primary-button" id="subject-new-set">＋ Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSubject=null;activeFolder=null;render()};$('#edit-subject').onclick=()=>editEntity('subject',item.id);$('#delete-subject').onclick=()=>deleteSubject(item.id);$('#add-folder').onclick=()=>openEntity('folder');$('#subject-new-set').onclick=()=>openEntity('set');
     bindFolderCards();bindSetCards();bindSubjectCards();
   }
@@ -1341,8 +1384,9 @@ import './exam-view.css';
     const item=folder(activeFolder);if(!item){activeFolder=null;return renderSubject()}
     if(isExam(item)){openExam(item.id);return}
     const parent=subject(item.subjectId);if(!parent){activeFolder=null;return renderLibrary()}
-    const sets=subjectSets(parent.id).filter(set=>set.folderId===item.id),children=subjectFolders(parent.id).filter(child=>child.parentId===item.id);crumbs(libraryCrumbs(item));
-    const subfolders=children.length?`<section class="library-section"><div class="section-head"><h2>Unterordner <span class="count-label">${children.length}</span></h2></div><div class="folder-grid">${children.map(folderCard).join('')}</div></section>`:'';
+    const allSets=subjectSets(parent.id),allFolders=subjectFolders(parent.id);
+    const sets=allSets.filter(set=>set.folderId===item.id),children=allFolders.filter(child=>child.parentId===item.id);crumbs(libraryCrumbs(item));
+    const subfolders=children.length?`<section class="library-section"><div class="section-head"><h2>Unterordner <span class="count-label">${children.length}</span></h2></div>${folderGrid(children,allFolders,allSets)}</section>`:'';
     const stacks=sets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${sets.length}</span></h2></div><div class="set-grid">${sets.map(setCard).join('')}</div></section>`:'';
     $('#content').innerHTML=`<div class="subpage-heading">${backButton(folder(item.parentId)?.name||parent.name,item.subjectId,item.parentId||null)}<div class="subject-heading library-folder-heading" ${dropAttributes(item.subjectId,item.id)} style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="subject-icon" aria-hidden="true">${folderSymbol()}</span><div><div class="page-context">Ordner</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${children.length} Unterordner · ${sets.length} Lernstapel</p></div></div>${libraryDetailActions('folder',item,`<button id="edit-folder-current">Ordner bearbeiten</button><button data-move-item="folder" data-item-id="${esc(item.id)}">Ordner verschieben …</button><button class="danger-action" id="delete-folder-current">Ordner löschen</button>`)}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-subfolder">＋ Unterordner</button><button class="primary-button" id="folder-new-set">＋ Lernstapel erstellen</button></div>${subfolders}${stacks}${!children.length&&!sets.length?`<div ${dropAttributes(item.subjectId,item.id)}>${empty('Dieser Ordner ist leer','Lege einen Lernstapel oder einen Unterordner an.')}</div>`:''}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeFolder=item.parentId||null;render()};$('#edit-folder-current').onclick=()=>editEntity('folder',item.id);$('#delete-folder-current').onclick=()=>deleteFolder(item.id);$('#folder-new-set').onclick=()=>openEntity('set');$('#add-subfolder').onclick=()=>openEntity('folder');bindFolderCards();bindSetCards();bindSubjectCards();
@@ -1617,13 +1661,26 @@ import './exam-view.css';
     $('#import-preview').replaceChildren();
     updateImportActionState();
   }
-  function invalidGoalAnswers(){
-    return importRows.some(row=>row.requireBullets&&!parseLearningGoalBullets(row.back));
+  function importFieldError(row,side){
+    if(!row[side].trim())return side==='front'?'Ergänze die Vorderseite.':'Ergänze die Rückseite.';
+    if(side==='back'&&row.requireBullets&&!parseLearningGoalBullets(row.back))return 'Beginne jeden Stichpunkt mit «•».';
+    return '';
+  }
+  function firstImportIssue(){
+    for(const row of importRows){
+      const message=importFieldError(row,'front')||importFieldError(row,'back');
+      if(message)return {line:row.line,message};
+    }
+    return null;
   }
   function updateImportActionState(){
     const button=$('#import-submit'),hint=$('#import-action-hint');
     const previewCount=$('#import-preview .preview-head span:last-child');
-    if(previewCount)previewCount.textContent=`${importRows.length} ${importRows.length===1?'Karte':'Karten'} · ${importErrors.length} Fehler`;
+    const issue=firstImportIssue();
+    if(previewCount){
+      const summary=`${importRows.length} ${importRows.length===1?'Karte':'Karten'} · ${issue?'Eingaben prüfen':`${importErrors.length} Fehler`}`;
+      if(previewCount.textContent!==summary)previewCount.textContent=summary;
+    }
     if(pendingImportFile){button.textContent='Datei wird gelesen …';button.disabled=true;hint.textContent='Die Vorschau wird vorbereitet.';return}
     if(!importChecked){button.textContent='Import prüfen';button.disabled=!$('#import-text').value.trim();hint.textContent=button.disabled?'Füge Lernmaterial ein oder wähle eine Textdatei.':'Mit «Import prüfen» öffnest du die Vorschau.';return}
     if(importHasErrors){
@@ -1633,8 +1690,7 @@ import './exam-view.css';
       return;
     }
     if(!importRows.length){button.textContent='Keine Karten zum Erstellen';button.disabled=true;hint.textContent='Es sind keine gültigen Karten in der Vorschau.';return}
-    if(importRows.some(row=>!row.front.trim()||!row.back.trim())){button.textContent='Leere Seiten beheben';button.disabled=true;hint.textContent='Ergänze Vorder- und Rückseite in der Vorschau.';return}
-    if(invalidGoalAnswers()){button.textContent='Stichpunkte ergänzen';button.disabled=true;hint.textContent='Beginne jeden Stichpunkt in der Vorschau mit «•».';return}
+    if(issue){button.textContent='Lernkarten erstellen';button.disabled=true;hint.textContent=`Zeile ${issue.line} · ${issue.message}`;return}
     button.textContent='Lernkarten erstellen';button.disabled=false;hint.textContent=`Vorschau geprüft · ${importRows.length} ${importRows.length===1?'Karte':'Karten'} bereit.`;
   }
   function openImport(targetSet,{source='',format='auto'}={}){
@@ -1681,17 +1737,22 @@ import './exam-view.css';
       const frontLabel=goal?'Lernziel':'Vorderseite';
       const backLabel=goal?'Stichpunkte':'Rückseite';
       const frontId=`import-front-${index}`,backId=`import-back-${index}`;
+      const messages={front:importFieldError(row,'front'),back:importFieldError(row,'back')};
+      const attributes=side=>messages[side]?` aria-invalid="true" aria-describedby="import-${side}-${index}-error"`:'';
+      const feedback=side=>`<small class="preview-field-error" id="import-${side}-${index}-error"${messages[side]?'':' hidden'}>${messages[side]}</small>`;
       return `
       <div class="preview-line editable-preview${goal?' preview-goal':''}">
         <span class="preview-index">${row.line}</span>
         <div class="preview-side preview-front">
           ${goal?`<label for="${frontId}">Lernziel</label>`:''}
-          <input id="${frontId}" aria-label="${frontLabel} Zeile ${row.line}" data-import-front="${index}" value="${esc(row.front)}">
+          <input id="${frontId}" aria-label="${frontLabel} Zeile ${row.line}" data-import-front="${index}"${attributes('front')} value="${esc(row.front)}">
+          ${feedback('front')}
           ${!goal||row.frontExampleSentence?`<input aria-label="Beispielsatz auf der Vorderseite Zeile ${row.line} (optional)" placeholder="Beispielsatz vorne" data-import-front-example="${index}" value="${esc(row.frontExampleSentence||'')}">`:''}
         </div>
         <div class="preview-side preview-back">
-          ${goal?`<label for="${backId}">Stichpunkte</label><textarea id="${backId}" rows="4" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}">${esc(row.back)}</textarea>`
-            :`<input aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}" value="${esc(row.back)}">`}
+          ${goal?`<label for="${backId}">Stichpunkte</label><textarea id="${backId}" rows="4" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')}>${esc(row.back)}</textarea>`
+            :`<input id="${backId}" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')} value="${esc(row.back)}">`}
+          ${feedback('back')}
           ${goal?'':`<input aria-label="Beispielsatz auf der Rückseite Zeile ${row.line} (optional)" placeholder="Beispielsatz hinten" data-import-back-example="${index}" value="${esc(row.backExampleSentence||'')}">`}
         </div>
         <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
@@ -1736,6 +1797,15 @@ import './exam-view.css';
     if(importBack!==undefined)importRows[Number(importBack)].back=value;
     if(importFrontExample!==undefined)importRows[Number(importFrontExample)].frontExampleSentence=value;
     if(importBackExample!==undefined)importRows[Number(importBackExample)].backExampleSentence=value;
+    if(importFront!==undefined||importBack!==undefined){
+      const side=importFront!==undefined?'front':'back',row=importRows[Number(importFront??importBack)];
+      const message=importFieldError(row,side),field=event.target,feedback=document.getElementById(`${field.id}-error`);
+      if(feedback.textContent!==message){
+        feedback.textContent=message;feedback.hidden=!message;
+        if(message){field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',feedback.id)}
+        else{field.removeAttribute('aria-invalid');field.removeAttribute('aria-describedby')}
+      }
+    }
     updateImportActionState();
   });
   $('#import-preview').addEventListener('click',event=>{
@@ -1793,8 +1863,8 @@ import './exam-view.css';
     event.preventDefault();
     if(!$('#import-dialog').open||pendingImportFile)return;
     if(!importChecked){updateImportPreview({reveal:true});return}
-    const setId=$('#import-set').value,deck=setById(setId);
-    if(!deck||!importRows.length||importHasErrors||invalidGoalAnswers()||importRows.some(row=>!row.front.trim()||!row.back.trim()))return;
+    const setId=$('#import-set').value;
+    if(!setById(setId)||!importRows.length||importHasErrors||firstImportIssue())return;
     const rows=importRows.map(row=>{
       const bullets=row.requireBullets&&parseLearningGoalBullets(row.back);
       return bullets?{...row,back:formatLearningGoalBullets(bullets)}:row;
@@ -1802,8 +1872,8 @@ import './exam-view.css';
     const timestamp=new Date().toISOString(),position=window.WortwerkModel.nextCardPosition(data.cards,setId);
     const newCards=window.WortwerkModel.createImportedCards(rows,{setId,position,timestamp,createId:id});
     const activityTicket=analyticsTicket(),owner=data;
+    // Newly imported cards have their own timestamps. A deck write here would also send its cached round result.
     data.cards=data.cards.concat(newCards);
-    deck.updatedAt=timestamp;
     const pending=save(),format={vocabulary:'plain','french-verbs':'french_verbs','learning-goals':'learning_goals'}[importPreviewFormat]||'mixed';
     trackSaved(pending,owner,activityTicket,'import_completed',{count:newCards.length,format,source:importSource});
     trackSaved(pending,owner,activityTicket,'flashcard_created',{count:newCards.length,source:importSource});

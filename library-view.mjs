@@ -8,7 +8,9 @@ export function libraryCardsBySet(cards) {
   return groups;
 }
 
-const searchable = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de');
+const searchSpellings = { '’': "'", '‘': "'", 'ʼ': "'", œ: 'oe', æ: 'ae', ß: 'ss' };
+const searchable = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de')
+  .replace(/[’‘ʼœæß]/gu, char => searchSpellings[char]);
 const cardTextCache = new WeakMap();
 
 // Cards can be edited in place. Cache the normalised text only while the

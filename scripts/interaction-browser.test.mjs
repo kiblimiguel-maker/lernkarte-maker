@@ -128,7 +128,7 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards, 
   return { page, context, errors, unexpected, db };
 }
 
-async function verifyImportAndLogout(page) {
+async function verifyImportAndLogout(page, db) {
   await page.locator('[data-quick-edit="vocab"]').click();
   await page.locator('#start-study').click();
   await page.locator('#study-close').click();
@@ -137,6 +137,17 @@ async function verifyImportAndLogout(page) {
   const file = page.locator('#import-file');
   const submit = page.locator('#import-submit');
   const upload = name => file.setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('Buch = livre') });
+  await input.fill('Zellkern = • Enthält Erbinformation');
+  await submit.click();
+  const goalAnswer=page.locator('[data-import-back="0"]');
+  await goalAnswer.fill('Enthält Erbinformation');
+  assert.equal(await submit.isDisabled(),true);
+  assert.equal(await goalAnswer.getAttribute('aria-invalid'),'true');
+  assert.match(await page.locator('#import-preview .preview-head').innerText(), /Eingaben prüfen/);
+  await page.locator('#import-back-0-error').getByText('Beginne jeden Stichpunkt mit «•».').waitFor();
+  await goalAnswer.fill('• Enthält Erbinformation');
+  assert.equal(await submit.isEnabled(),true);
+  assert.equal(await goalAnswer.getAttribute('aria-invalid'),null);
   await input.fill('Entwurf = brouillon');
   await submit.click();
   await page.evaluate(() => {
@@ -159,9 +170,13 @@ async function verifyImportAndLogout(page) {
   assert.equal(await submit.textContent(), 'Lernkarten erstellen');
   await upload('wort.txt');
   await page.waitForFunction(() => document.querySelector('#import-text').value === 'Buch = livre');
+  const remoteRound = {known: 7, cardCount: 20};
+  Object.assign(db.sets.get('vocab').data, {name:'Auf dem Handy umbenannt', lastFullRound:remoteRound});
   await submit.evaluate(button => { button.click(); button.click(); });
   assert.equal(await page.locator('.page-subtitle').textContent(), '21 Lernkarten');
   await page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
+  assert.equal(db.sets.get('vocab').data.name, 'Auf dem Handy umbenannt', 'Ein Import darf den Stapelnamen auf dem anderen Gerät nicht überschreiben.');
+  assert.deepEqual(db.sets.get('vocab').data.lastFullRound, remoteRound);
   await page.locator('#import-this').click();
   await input.fill('Privater Entwurf = brouillon');
   await page.locator('#import-dialog [value="cancel"]').last().click();
@@ -595,9 +610,64 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
   } finally { await context.close(); }
 }
 
-async function verifyStudy(browser, origin, engine, viewport, reduced) {
-  const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced);
+async function verifySidebarNavigation(browser, origin, engine, viewport, reduced) {
+  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, fixture.cards.slice(0, 1));
+  const toggle = page.locator('#navigation-toggle'), sidebar = page.locator('#app-navigation');
+  const mobile = viewport.width <= 760;
+  const focused = locator => locator.evaluate(element => element === document.activeElement);
+  const openDrawer = async () => {
+    await toggle.press('Enter');
+    assert.equal(await sidebar.getAttribute('aria-modal'), 'true');
+    assert.ok(await focused(page.locator('#navigation-close')));
+  };
   try {
+    if (mobile) {
+      await openDrawer();
+      const disclosure = await sidebar.locator('[data-sidebar-toggle="fr"]').boundingBox();
+      assert.ok(disclosure.width >= 44 && disclosure.height >= 44, 'The folder disclosure is a full-sized touch target.');
+      await page.keyboard.press('Escape');
+      assert.ok(await focused(toggle), 'Cancelling returns to the menu button.');
+      await openDrawer();
+    }
+    await sidebar.locator('[data-view="tests"]').press('Enter');
+    const title = page.getByRole('heading', {level:1, name:'Tests', exact:true});
+    await title.waitFor();
+    assert.ok(await focused(title), 'Choosing Tests moves keyboard focus to that page.');
+    if (mobile) await openDrawer();
+    await sidebar.locator('[data-sidebar-toggle="fr"]').press('Enter');
+    await sidebar.locator('[data-sidebar-folder="unit"]').press('Enter');
+    const folderTitle = page.getByRole('heading', {level:1, name:'Unterricht', exact:true});
+    await folderTitle.waitFor();
+    assert.ok(await focused(folderTitle), 'Opening a folder moves keyboard focus into its content.');
+    if (!mobile) {
+      await sidebar.locator('[data-sidebar-subject="fr"]').focus();
+      await page.setViewportSize({width:600, height:740});
+      await page.waitForFunction(() => document.querySelector('#app-navigation').inert);
+      assert.ok(await focused(toggle), 'A collapsing sidebar hands focus to its visible opener.');
+      await openDrawer();
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(() => !document.querySelector('#app-navigation').hasAttribute('aria-modal'));
+      assert.ok(await focused(toggle), 'Expanding the layout keeps focus when the mobile close button disappears.');
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS sidebar navigation', engine, viewport.width);
+  } finally { await context.close(); }
+}
+
+async function verifyStudy(browser, origin, engine, viewport, reduced) {
+  const { page, context, errors, unexpected, db } = await setup(browser, origin, viewport, reduced);
+  try {
+    if (cardCount > 100) {
+      await page.locator('#library-search').fill('Deutsch');
+      const matches = page.locator('details[data-search-card]');
+      await matches.first().locator('summary').press('Enter');
+      const firstPreview = matches.first().getByRole('button', {name:'Lernstapel öffnen'});
+      await firstPreview.waitFor();
+      await page.locator('#library-search-more').press('Enter');
+      assert.ok(await firstPreview.isVisible(), 'Loading more matches preserves the expanded card.');
+      assert.ok(await matches.nth(100).locator('summary').evaluate(node => node === document.activeElement), 'Keyboard focus moves to the first newly listed card.');
+    }
     await page.locator('#library-search').fill('vetement theatre');
     const hit = page.locator('[data-search-card]');
     const hitSet = cardCount > 20 ? 'Weitere Karten' : 'Vokabeln';
@@ -611,6 +681,7 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     for (const destination of ['Unterricht','Französisch','Bibliothek']) {
       await page.locator('#go-back').click();
       await page.getByRole('heading',{name:destination,exact:true}).waitFor();
+      if (destination === 'Französisch') assert.equal(await page.locator('[data-open-folder="unit"] .folder-card-copy p').innerText(), '2 Lernstapel');
     }
     const sidebarToggle = page.locator('[data-sidebar-toggle="fr"]');
     if (viewport.width <= 760) await page.locator('#navigation-toggle').click();
@@ -789,7 +860,7 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     await page.locator('[data-view="tests"]').click();
     await page.locator('[data-exam-open="exam"]').click();
     assert.equal(await tile.getByRole('meter').getAttribute('aria-valuenow'), '95', 'Ergebnis im Test nach dem Neuladen');
-    await verifyImportAndLogout(page);
+    await verifyImportAndLogout(page, db);
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Horizontales Überlaufen');
@@ -810,6 +881,7 @@ try {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
         await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);
+        await verifySidebarNavigation(browser, server.origin, engine, viewport, reduced);
         await verifyPairs(browser, server.origin, engine, viewport, reduced);
         await verifyStudy(browser, server.origin, engine, viewport, reduced);
       }

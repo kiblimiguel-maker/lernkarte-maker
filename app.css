@@ -178,10 +178,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   }
   .library-search-result { transition: var(--motion-colors); }
   .library-search-result:active { transition-duration: 0s; }
-  .primary-button { transition: var(--motion-colors), scale var(--motion-press) var(--motion-ease-out), translate var(--interaction-duration) var(--motion-ease-out); }
-  @media (hover: hover) and (pointer: fine) {
-    .primary-button:hover:not(:disabled, :active, [aria-busy="true"]) { translate: 0 -1px; }
-  }
 }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; }
 .section-head h2, .study-banner h2 { margin: 0; }
@@ -472,7 +468,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 /* Import guide */
 .guide-page { max-width: 1000px; min-width: 0; font-size: 14px; line-height: 1.55; }
 .guide-page > .page-heading { margin-bottom: var(--space-8); }
-#guide-title:focus { outline: none; }
+.content :is(h1, h2)[tabindex="-1"] { inline-size: fit-content; max-inline-size: 100%; border-radius: 4px; }
 .guide-section { margin-block: var(--space-8); }
 .guide-section h2 { margin: 0 0 var(--space-3); font-size: 17px; font-weight: 620; line-height: 1.35; }
 .guide-tabs {
@@ -736,6 +732,11 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .preview-line { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 38px; gap: 6px; align-items: center; padding-block: 10px; border-top: 1px solid var(--line); font-size: 12px; }
 .preview-index { color: var(--muted); font-variant-numeric: tabular-nums; }
 .preview-side { display: grid; gap: 6px; min-width: 0; }
+.editable-preview :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+.preview-field-error { color: var(--danger); font-size: 12px; line-height: 1.4; }
+@media (prefers-reduced-motion: no-preference) {
+  .preview-field-error:not([hidden]) { animation: feedback-in var(--interaction-duration) var(--motion-ease-out); }
+}
 .editable-preview .preview-index { align-self: start; padding-top: 12px; }
 .editable-preview .row-remove { align-self: start; }
 .preview-goal { align-items: start; }
@@ -1682,7 +1683,12 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
 .loading-mark { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--line-strong); border-top-color: var(--accent); border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .auth-preview-stack:not(.has-appeared) { animation: auth-preview-appear 320ms var(--motion-ease-out); }
-  .auth-preview-tilt { transform: var(--preview-tilt, none); transition: transform var(--motion-dialog) var(--motion-ease-out); }
+  .auth-preview-tilt {
+    transform: var(--preview-tilt, none);
+    transition: transform var(--motion-dialog) var(--motion-ease-out), scale var(--motion-press) var(--motion-ease-out);
+  }
+  .auth-preview-toggle:active .auth-preview-tilt { scale: .988; }
+  .auth-login:has(.google-button[aria-busy="true"]) .auth-preview-tilt { transform: none; }
   /* Two quarter turns meet edge-on. Each visible face always faces the reader. */
   .auth-preview-face {
     transform: rotateY(0deg);
@@ -2092,6 +2098,7 @@ summary::-webkit-details-marker { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 760px) {
   .app-sidebar { transition: transform var(--motion-dialog) var(--motion-ease-out); }
+  .navigation-open .navigation-scrim { animation: dialog-backdrop-in var(--motion-dialog) var(--motion-ease-out); }
 }
 
 
@@ -2414,7 +2421,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 .set-theme-inherit .set-theme-title { grid-column: 1; align-self: end; }
 .set-theme-inherit .set-theme-caption { grid-column: 1; align-self: start; }
 .set-theme-inherit .card-theme-preview { grid-column: 2; grid-row: 1/3; margin-top: 0; }
-@media(max-width:760px) { .app-sidebar nav .sidebar-subject-toggle { width: 40px; min-height: 44px; } }
+@media(max-width:760px), (pointer:coarse) { .app-sidebar nav .sidebar-subject-toggle { width: var(--control-size); min-height: var(--control-size); } }
 @media(max-width:480px) { .folder-card { gap: 11px; } .set-theme-grid { grid-template-columns: minmax(0,1fr); } .set-theme-inherit .set-theme-copy { display: block; } .set-theme-inherit .card-theme-preview { margin-top: 12px; } }
 
 .subject-grid {
