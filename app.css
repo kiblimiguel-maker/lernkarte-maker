@@ -1157,6 +1157,49 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 
 .study-back .card-side-label, .study-back .flip-hint { color: var(--study-back-muted, #0B0D10); }
 
+.study-face.has-more-below > .study-copy {
+  --fade-end: calc(100% - var(--cue-clearance, 0px));
+  mask-image: linear-gradient(to bottom, black calc(var(--fade-end) - 18px), transparent var(--fade-end));
+}
+.study-face.has-more-below .flip-hint { visibility: hidden; }
+.study-scroll-more {
+  --cue-surface: var(--study-front-surface, #4FC3F7);
+  --cue-text: var(--study-front-text, #0B0D10);
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  inset-block-end: calc((100% - var(--study-card-height)) / 2 + 3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: max-content;
+  min-height: 28px;
+  margin-inline: auto;
+  padding: 3px 10px;
+  border: 1px solid color-mix(in srgb, var(--cue-text) 28%, var(--cue-surface));
+  border-radius: 999px;
+  background: var(--cue-surface);
+  color: var(--cue-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.study-scroll-more[data-side="back"] {
+  --cue-surface: var(--study-back-surface, #DDE3EA);
+  --cue-text: var(--study-back-text, #0B0D10);
+}
+.study-scroll-more:focus-visible { outline: 2px solid var(--cue-text); outline-offset: 1px; }
+.study-scroll-more:active { background: color-mix(in srgb, var(--cue-text) 10%, var(--cue-surface)); }
+.study-stage:has(.study-speech:not([hidden])) .study-scroll-more {
+  inset-block-end: calc((100% - var(--study-card-height)) / 2 + 51px);
+}
+@media (forced-colors: active) {
+  .study-scroll-more { border-color: ButtonText; }
+  .study-face.has-more-below > .study-copy { mask-image: none; clip-path: inset(0 0 var(--cue-clearance, 0px)); }
+}
+
 /* The pronunciation controls sit above the card, outside its flip button. */
 .study-speech {
   position: absolute;
@@ -1174,7 +1217,10 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   --speech-surface: var(--study-front-surface, #4FC3F7);
 }
 .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back,
-.study-stage:has(.study-speech[data-side="front"]:not([hidden])) .is-active .study-front { padding-block-end: 58px; }
+.study-stage:has(.study-speech[data-side="front"]:not([hidden])) .is-active .study-front {
+  padding-block-end: 58px;
+  --cue-clearance: 24px;
+}
 .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back .flip-hint,
 .study-stage:has(.study-speech[data-side="front"]:not([hidden])) .is-active .study-front .flip-hint { visibility: hidden; }
 .study-speech-actions {
@@ -1519,7 +1565,7 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
   .study-controls { margin-bottom: var(--space-2); }
   .study-write-panel { padding: var(--space-2) var(--space-3); margin-block: var(--space-1); }
   #study-write-form, #study-write-example { margin-top: var(--space-2); }
-  .study-face { padding-block: 26px 18px; }
+  .study-face { padding-block: 26px 18px; --cue-clearance: 15px; }
   .study-face .card-side-label { top: 8px; }
   .study-face .flip-hint { bottom: 6px; }
 }

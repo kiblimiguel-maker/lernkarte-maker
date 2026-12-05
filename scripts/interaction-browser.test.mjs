@@ -248,6 +248,79 @@ async function checkVerbFieldPositions(page) {
   }
 }
 
+async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
+  const points = Array.from({length:32}, (_, i) => `• Punkt ${i + 1}: Pixelgrafiken bestehen aus einem Raster von Bildpunkten.`).join('\n');
+  const cards = [
+    {id:'long', front:'Erkläre die beiden Grafikarten.', back:points},
+    {id:'short', front:'Bildpunkt', back:'Pixel'},
+    {id:'long-front', front:points, back:'Bildpunkte'},
+    {id:'resizable', front:'Beschreibe einen Pixel.', back:Array.from({length:4}, (_, i) => `• Merkmal ${i + 1}: Jeder Bildpunkt hat eine Position und einen Farbwert.`).join('\n')}
+  ].map((card, position) => ({...card, position, setId:'vocab'}));
+  const library = engine === 'webkit' ? fixture : {...fixture, subjects: [{...fixture.subjects[0], name:'Informatik', emoji:'💻'}]};
+  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, cards, library);
+  const active = page.locator('.study-card-slot.is-active');
+  const card = active.locator('.study-card');
+  const front = active.locator('.study-front'), back = active.locator('.study-back');
+  const copy = back.locator('.study-copy');
+  const hint = page.getByRole('button', {name:/Weiter unten/i});
+  try {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    await page.locator('[data-quick-edit="vocab"]').click();
+    await page.locator('#start-study').click();
+    assert.equal(await hint.isVisible(), false, 'A short question needs no scrolling hint.');
+    await card.press('Space');
+    await hint.waitFor({state:'visible'});
+    assert.ok(await copy.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollTop === 0));
+    if (viewport.width <= 760) await hint.tap();
+    else await hint.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.is-active .study-back .study-copy').scrollTop > 0);
+    await copy.evaluate(el => { el.scrollTop = 0; });
+    await card.press('ArrowDown');
+    await page.waitForFunction(() => document.querySelector('.is-active .study-back .study-copy').scrollTop > 0);
+    assert.equal(await card.getAttribute('aria-pressed'), 'true', 'Scrolling the answer keeps it facing up.');
+    if (viewport.width > 800 && engine === 'chromium') {
+      await copy.evaluate(el => { el.scrollTop = 0; });
+      await copy.hover();
+      await page.mouse.wheel(0, 120);
+      await page.waitForFunction(() => document.querySelector('.is-active .study-back .study-copy').scrollTop > 0);
+    }
+    await copy.evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 12; });
+    await hint.press('Enter');
+    await hint.waitFor({state:'hidden'});
+    assert.ok(await copy.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop < 2));
+    await copy.evaluate(el => { el.scrollTop = 0; });
+    await hint.waitFor({state:'visible'});
+
+    await page.locator('#study-expand').click();
+    await hint.waitFor({state:'visible'});
+    await page.locator('#study-next').click();
+    await front.getByText('Bildpunkt', {exact:true}).waitFor();
+    assert.equal(await hint.isVisible(), false);
+    await card.press('Space');
+    await back.getByText('Pixel', {exact:true}).waitFor();
+    assert.equal(await hint.isVisible(), false, 'The next short answer does not inherit the hint.');
+    await page.locator('#study-next').click();
+    await hint.waitFor({state:'visible'});
+    assert.equal(await front.locator('.study-copy').evaluate(el => el.scrollTop), 0, 'A reused slot starts its long front at the top.');
+    if (viewport.width > 800) {
+      await page.setViewportSize({width:1418, height:1000});
+      await page.locator('#study-next').click();
+      await card.press('Space');
+      await back.getByText(/Merkmal 1/).first().waitFor();
+      await hint.waitFor({state:'hidden'});
+      assert.ok(await copy.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
+      await page.setViewportSize({width:360, height:560});
+      await hint.waitFor({state:'visible'});
+      assert.ok(await copy.evaluate(el => el.scrollHeight > el.clientHeight));
+      await page.setViewportSize(viewport);
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS study overflow hint', engine, viewport.width);
+  } finally { await context.close(); }
+}
+
 async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
   const verbs = parseFrenchVerbImport([
     'nehmen | prendre | pren- | avoir | pris | je prends | tu prends | il / elle / on prend | nous prenons | vous prenez | ils / elles prennent',
@@ -880,6 +953,7 @@ try {
       for (const name of (process.env.QA_SCREENS || 'desktop,phone,compact').split(',')) {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
+        await verifyStudyOverflow(browser, server.origin, engine, viewport, reduced);
         await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);
         await verifySidebarNavigation(browser, server.origin, engine, viewport, reduced);
         await verifyPairs(browser, server.origin, engine, viewport, reduced);

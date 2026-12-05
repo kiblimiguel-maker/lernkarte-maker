@@ -12,8 +12,8 @@ export function studyKeyboardAction(event, { open = false, blocked = false, canI
   if (key === 'm') return 'known';
 
   // Study owns Space and arrows even when a control retains focus after a
-  // click. Speech and mode controls keep native Space activation.
-  if (key === ' ') return target?.closest?.('#study-speech-toolbar, #study-mode-switch') ? null : 'flip';
+  // click. Speech, mode and scroll controls keep native Space activation.
+  if (key === ' ') return target?.closest?.('#study-speech-toolbar, #study-mode-switch, #study-scroll-more') ? null : 'flip';
   if (key === 'arrowleft') return 'previous';
   if (key === 'arrowright') return 'next';
   return null;

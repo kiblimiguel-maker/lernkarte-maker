@@ -3,6 +3,7 @@ import { showCardVersions } from './card-conflict-view.mjs';
 import { getAnalytics } from './analytics.mjs';
 import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
+import { bindStudyScroll } from './study-scroll.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
 import { bindStudyPairs } from './study-pairs-view.mjs';
@@ -1922,6 +1923,7 @@ import './exam-view.css';
   let activeSlotIndex = 0;
   let studyTransition = null;
   const reducedStudyMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+  const showScrollSide = bindStudyScroll($('#study-scroll-more'), reducedStudyMotion);
   const studyMotion=(()=>{
     const styles=getComputedStyle(document.documentElement);
     function duration(name, fallback) {
@@ -2117,6 +2119,7 @@ import './exam-view.css';
       active.button.focus({preventScroll:true});
     }
     syncStudySpeech(mode === 'cards' ? card : null);
+    showScrollSide(mode === 'cards' ? active.frontText.parentElement : null);
     return nextCardId;
   }
   function animateStudyFlip(slot, from, to) {
@@ -2156,6 +2159,7 @@ import './exam-view.css';
     active.button.setAttribute('aria-label',describeCardSide(card,session.flipped?'back':'front'));
     active.button.setAttribute('aria-pressed',String(session.flipped));
     syncStudySpeech(card);
+    showScrollSide((session.flipped ? active.backText : active.frontText).parentElement);
   }
   function showStudyCard(direction,rating=null){
     stopStudyTransition();
@@ -2229,6 +2233,7 @@ import './exam-view.css';
   }
   function finishStudy(){
     if(!session)return;
+    showScrollSide();
     stopStudyTransition(true);
     studySlots.forEach(stopStudyFlip);
     syncStudySpeech();
@@ -2383,6 +2388,7 @@ import './exam-view.css';
   function syncFullscreenButton(){const active=document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen'),button=$('#study-expand');button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Vollbild verlassen':'Lernmodus im Vollbild öffnen');button.title=active?'Vollbild verlassen':'Vollbild';$('#study-expand-label').textContent=active?'Fenster':'Vollbild'}
   async function toggleStudyFullscreen(){if(document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen')){studyDialog.classList.remove('is-fullscreen');if(document.fullscreenElement===studyDialog){try{await document.exitFullscreen()}catch(error){console.warn('Vollbildmodus konnte nicht beendet werden.',error)}}syncFullscreenButton();return}try{if(studyDialog.requestFullscreen)await studyDialog.requestFullscreen();else studyDialog.classList.add('is-fullscreen')}catch(error){studyDialog.classList.add('is-fullscreen')}syncFullscreenButton()}
   function endStudy(){
+    showScrollSide();
     const setId=session?.setId;
     const examId=session?.examId;
     syncStudySpeech();
@@ -2405,6 +2411,7 @@ import './exam-view.css';
     }
   }
   function clearStudyWorkspace(){
+    showScrollSide();
     studyPairs.stop();
     studyWriting.reset();
     stopStudyTransition();

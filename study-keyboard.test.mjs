@@ -43,6 +43,8 @@ for (const button of ['study-close', 'answer-no', 'answer-yes', 'study-card-0'])
 
 const speechControl = { closest: selector => selector.includes('#study-speech-toolbar') ? {} : null };
 assert.equal(action(' ', { target: speechControl }), null);
+const scrollControl = { closest: selector => selector.includes('#study-scroll-more') ? {} : null };
+assert.equal(action(' ', { target: scrollControl }), null);
 const modeControl = { closest: selector => selector.includes('#study-mode-switch') ? {} : null };
 assert.equal(action(' ', { target: modeControl }), null);
 assert.equal(action('N', { target: speechControl }), 'missed');
