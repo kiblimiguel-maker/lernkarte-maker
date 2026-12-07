@@ -336,7 +336,9 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     { id: 'goal', setId: 'extra', position: 2, front: 'Zwei Primärfarben nennen', back: '• Rot\n• Blau' },
     { id: 'last', setId: 'extra', position: 3, front: 'grün', back: 'vert' },
     { id: 'full-verb', setId: 'extra', position: 4, front: fullVerb.front, back: fullVerb.back },
-    { id: 'swapped-verb', setId: 'extra', position: 5, front: partialVerb.back, back: partialVerb.front }
+    { id: 'swapped-verb', setId: 'extra', position: 5, front: partialVerb.back, back: partialVerb.front },
+    { id: 'abbreviated', setId: 'extra', position: 6, front: 'échanger avec quelqu’un', back: 'sich mit jdm. austauschen' },
+    { id: 'expanded', setId: 'extra', position: 7, front: 'chercher quelque chose', back: 'etwas suchen' }
   ];
   const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards);
   try {
@@ -494,7 +496,18 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 2);
     assert.equal(await page.locator('#known-count').innerText(), '5');
     await submit.click();
-    assert.equal(await page.locator('#result-known').innerText(), '5');
+
+    for (const [answer, storedSolution] of [
+      ['sich mit jemandem austauschen', 'sich mit jdm. austauschen'],
+      ['etw. suchen', 'etwas suchen']
+    ]) {
+      await input.fill(answer);
+      await input.press('Enter');
+      assert.equal(await verdict.innerText(), 'Richtig', answer);
+      assert.equal(await solution.innerText(), storedSolution, 'Die Lösung behält die Schreibweise der Karte.');
+      await submit.press('Enter');
+    }
+    assert.equal(await page.locator('#result-known').innerText(), '7');
     assert.equal(await page.locator('#result-missed').innerText(), '1');
     await page.locator('#finish-study').click();
     assert.deepEqual(errors, []);
