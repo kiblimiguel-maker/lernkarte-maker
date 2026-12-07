@@ -334,6 +334,12 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     ['dehors', 'draussen; im Freien', 'draussen', true],
     ['dehors', 'draussen; im Freien', 'im Freien', true],
     ['dehors', 'draussen; im Freien', 'im', false],
+    ['dehors', 'draussen, im Freien', 'draussen', true],
+    ['dehors', 'draussen, im Freien', 'im Freien', true],
+    ['dehors', 'draussen, im Freien', 'im', false],
+    ['dehors', 'draussen/im Freien', 'draussen', true],
+    ['dehors', 'draussen/im Freien', 'im Freien', true],
+    ['dehors', 'draussen/im Freien', 'im', false],
     ['jemandem etwas geben', 'donner qch à qn', "donner quelque chose à quelqu'un", true],
     ['jemandem etwas zeigen', 'montrer quelque chose à quelqu’un', 'montrer qch à qn', true]
   ];
@@ -509,12 +515,12 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
       assert.equal(await prompt.innerText(), question);
       await input.fill(answer);
       await input.press('Enter');
-      assert.equal(await verdict.innerText(), correct ? 'Richtig' : 'Falsch', answer);
+      assert.equal(await verdict.innerText(), correct ? 'Richtig' : 'Falsch', `«${answer}» für «${storedSolution}»`);
       assert.equal(await solution.innerText(), storedSolution, 'Die Lösung behält die Schreibweise der Karte.');
       await submit.press('Enter');
     }
-    assert.equal(await page.locator('#result-known').innerText(), '11');
-    assert.equal(await page.locator('#result-missed').innerText(), '2');
+    assert.equal(await page.locator('#result-known').innerText(), '15');
+    assert.equal(await page.locator('#result-missed').innerText(), '4');
     await page.locator('#finish-study').click();
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);

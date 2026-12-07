@@ -7,7 +7,7 @@ function normalizeAnswer(text) {
     .trim();
 }
 
-// The import guide uses these annotations for display and a spaced slash for alternatives.
+// The import guide uses these gender annotations for display.
 const genderAnnotation = /\(\s*[mf](?:\s+pl)?\s*\)/gu;
 
 const vocabularyPlaceholders = {
@@ -31,19 +31,25 @@ function normalizeVocabulary(text) {
     .replace(/(?<=\p{L})\.$/u, '');
 }
 
+// Consume numbers and common unit ratios whole before looking for list separators.
+const number = /\d+(?:(?:,| *\/ *)\d+)*/u;
+const unit = /(?:min|mol|h|[khdcmµμn]?[mgls])[²³]?/u;
+const unitRatio = String.raw`(?<![\p{L}\p{M}_])${unit.source}(?: *\/ *${unit.source})+(?![\p{L}\p{M}\p{N}_])`;
+const vocabularyTokens = new RegExp(`${number.source}|${unitRatio}|(?<punctuation>[(),;/])`, 'gu');
+
 function vocabularyAlternatives(text) {
   const terms = [];
   let start = 0;
   let depth = 0;
-  // A semicolon inside an explanation in parentheses belongs to that explanation.
-  for (const { 0: token, index } of text.matchAll(/[();]| \/ /gu)) {
-    if (token === '(') depth++;
-    else if (token === ')') {
+  for (const { groups: { punctuation }, index } of text.matchAll(vocabularyTokens)) {
+    if (!punctuation) continue;
+    if (punctuation === '(') depth++;
+    else if (punctuation === ')') {
       if (!depth) return [text];
       depth--;
     } else if (!depth) {
       terms.push(text.slice(start, index).trim());
-      start = index + token.length;
+      start = index + 1;
     }
   }
   if (depth) return [text];
