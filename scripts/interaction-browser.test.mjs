@@ -328,6 +328,15 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
   ].join('\n'));
   assert.deepEqual(verbs.errors, []);
   const [fullVerb, partialVerb] = verbs.rows;
+  const vocabularyAnswers = [
+    ['échanger avec quelqu’un', 'sich mit jdm. austauschen', 'sich mit jemandem austauschen', true],
+    ['chercher quelque chose', 'etwas suchen', 'etw. suchen', true],
+    ['dehors', 'draussen; im Freien', 'draussen', true],
+    ['dehors', 'draussen; im Freien', 'im Freien', true],
+    ['dehors', 'draussen; im Freien', 'im', false],
+    ['jemandem etwas geben', 'donner qch à qn', "donner quelque chose à quelqu'un", true],
+    ['jemandem etwas zeigen', 'montrer quelque chose à quelqu’un', 'montrer qch à qn', true]
+  ];
   const cards = [
     { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },
     { id: 'noun', setId: 'vocab', position: 1, front: 'das Haus', back: 'la maison' },
@@ -337,8 +346,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     { id: 'last', setId: 'extra', position: 3, front: 'grün', back: 'vert' },
     { id: 'full-verb', setId: 'extra', position: 4, front: fullVerb.front, back: fullVerb.back },
     { id: 'swapped-verb', setId: 'extra', position: 5, front: partialVerb.back, back: partialVerb.front },
-    { id: 'abbreviated', setId: 'extra', position: 6, front: 'échanger avec quelqu’un', back: 'sich mit jdm. austauschen' },
-    { id: 'expanded', setId: 'extra', position: 7, front: 'chercher quelque chose', back: 'etwas suchen' }
+    ...vocabularyAnswers.map(([front, back], index) => ({id:'variant-'+index, setId:'extra', position:6+index, front, back}))
   ];
   const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards);
   try {
@@ -497,18 +505,16 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await page.locator('#known-count').innerText(), '5');
     await submit.click();
 
-    for (const [answer, storedSolution] of [
-      ['sich mit jemandem austauschen', 'sich mit jdm. austauschen'],
-      ['etw. suchen', 'etwas suchen']
-    ]) {
+    for (const [question, storedSolution, answer, correct] of vocabularyAnswers) {
+      assert.equal(await prompt.innerText(), question);
       await input.fill(answer);
       await input.press('Enter');
-      assert.equal(await verdict.innerText(), 'Richtig', answer);
+      assert.equal(await verdict.innerText(), correct ? 'Richtig' : 'Falsch', answer);
       assert.equal(await solution.innerText(), storedSolution, 'Die Lösung behält die Schreibweise der Karte.');
       await submit.press('Enter');
     }
-    assert.equal(await page.locator('#result-known').innerText(), '7');
-    assert.equal(await page.locator('#result-missed').innerText(), '1');
+    assert.equal(await page.locator('#result-known').innerText(), '11');
+    assert.equal(await page.locator('#result-missed').innerText(), '2');
     await page.locator('#finish-study').click();
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);

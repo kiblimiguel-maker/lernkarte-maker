@@ -10,37 +10,65 @@ function normalizeAnswer(text) {
 // The import guide uses these annotations for display and a spaced slash for alternatives.
 const genderAnnotation = /\(\s*[mf](?:\s+pl)?\s*\)/gu;
 
-const germanPlaceholders = {
+const vocabularyPlaceholders = {
   jd: 'jemand', jmd: 'jemand',
   jdm: 'jemandem', jmdm: 'jemandem',
   jdn: 'jemanden', jmdn: 'jemanden',
   jds: 'jemandes', jmds: 'jemandes',
-  etw: 'etwas'
+  etw: 'etwas',
+  qn: "quelqu'un", qqn: "quelqu'un",
+  qch: 'quelque chose', qqch: 'quelque chose'
 };
 
 // Expand standalone dictionary abbreviations, including before commas or slashes.
-const placeholder = /(?<![\p{L}\p{M}\p{N}_])(jm?d[mns]?|etw)\.?(?![.\p{L}\p{M}\p{N}_])/gu;
+const placeholder = /(?<![\p{L}\p{M}\p{N}_])(jm?d[mns]?|etw|qq?n|qq?ch)\.?(?![.\p{L}\p{M}\p{N}_])/gu;
 
 function normalizeVocabulary(text) {
-  return normalizeAnswer(text).replace(placeholder, (_, abbreviation) => germanPlaceholders[abbreviation]);
+  return normalizeAnswer(text)
+    .replace(placeholder, (_, abbreviation) => vocabularyPlaceholders[abbreviation])
+    .replace(/ß/gu, 'ss')
+    .replace(/œ/gu, 'oe')
+    .replace(/(?<=\p{L})\.$/u, '');
 }
 
-function matchAnswer(input, expectedString, normalize = normalizeAnswer) {
+function vocabularyAlternatives(text) {
+  const terms = [];
+  let start = 0;
+  let depth = 0;
+  // A semicolon inside an explanation in parentheses belongs to that explanation.
+  for (const { 0: token, index } of text.matchAll(/[();]| \/ /gu)) {
+    if (token === '(') depth++;
+    else if (token === ')') {
+      if (!depth) return [text];
+      depth--;
+    } else if (!depth) {
+      terms.push(text.slice(start, index).trim());
+      start = index + token.length;
+    }
+  }
+  if (depth) return [text];
+  terms.push(text.slice(start).trim());
+  return terms;
+}
+
+function matchAnswer(input, expectedString, normalize = normalizeAnswer, splitAlternatives = text => text.split(' / ')) {
   if (typeof input !== 'string' || typeof expectedString !== 'string') return false;
   const answer = normalize(input);
-  const expected = normalize(expectedString);
-  if (!answer || !expected) return false;
+  if (!answer) return false;
 
-  const matches = term => answer === term || answer === normalizeAnswer(term.replace(genderAnnotation, ' '));
-  if (matches(expected)) return true;
+  const matches = term => {
+    const normalized = normalize(term);
+    return answer === normalized || answer === normalizeAnswer(normalized.replace(genderAnnotation, ' '));
+  };
+  if (matches(expectedString)) return true;
 
-  const alternatives = expected.split(' / ');
+  const alternatives = splitAlternatives(normalizeAnswer(expectedString));
   return alternatives.length > 1 && alternatives.every(term => /\p{L}/u.test(term))
     && alternatives.some(matches);
 }
 
 export function matchWrittenAnswer(input, expectedString) {
-  return matchAnswer(input, expectedString, normalizeVocabulary);
+  return matchAnswer(input, expectedString, normalizeVocabulary, vocabularyAlternatives);
 }
 
 // Only the subjects present in the saved row are valid (e.g. only «il» for «il faut»).
