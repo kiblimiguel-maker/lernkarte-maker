@@ -25,10 +25,13 @@ const placeholder = /(?<![\p{L}\p{M}\p{N}_])(jm?d[mns]?|etw|qq?n|qq?ch)\.?(?![.\
 
 function normalizeVocabulary(text) {
   return normalizeAnswer(text)
+    .replace(/ *(?:…|\.{2,}) */gu, ' … ')
     .replace(placeholder, (_, abbreviation) => vocabularyPlaceholders[abbreviation])
     .replace(/ß/gu, 'ss')
     .replace(/œ/gu, 'oe')
-    .replace(/(?<=\p{L})\.$/u, '');
+    // Sentence endings are optional after words. Keep punctuation-only answers and numbers distinct.
+    .replace(/(?<=[\p{L}\p{M})])[ .!?…]+$/u, '')
+    .trim();
 }
 
 // Consume numbers and common unit ratios whole before looking for list separators.
@@ -64,7 +67,7 @@ function matchAnswer(input, expectedString, normalize = normalizeAnswer, splitAl
 
   const matches = term => {
     const normalized = normalize(term);
-    return answer === normalized || answer === normalizeAnswer(normalized.replace(genderAnnotation, ' '));
+    return answer === normalized || answer === normalize(normalized.replace(genderAnnotation, ' '));
   };
   if (matches(expectedString)) return true;
 
