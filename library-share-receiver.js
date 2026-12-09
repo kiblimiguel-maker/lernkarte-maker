@@ -33,7 +33,7 @@ export function createLibraryShareReceiver({ signIn }) {
     const isFolder = preview?.kind === 'folder';
     const isExam = preview?.kind === 'exam';
     const label = isExam ? 'Test' : isFolder ? 'Ordner' : 'Lernstapel';
-    kind.textContent = preview ? `Geteilter ${label}` : 'Freigabelink';
+    kind.textContent = isExam && preview.subjectName ? `Geteilter Test · ${preview.subjectName}` : preview ? `Geteilter ${label}` : 'Freigabelink';
     title.textContent = preview?.title || 'Geteilter Lerninhalt';
     counts.hidden = !preview;
     counts.textContent = preview ? [
@@ -43,7 +43,7 @@ export function createLibraryShareReceiver({ signIn }) {
       ...(isExam && formatExamDateInput(preview.examDate) ? [`Test am ${formatExamDateInput(preview.examDate)}`] : [])
     ].join(' · ') : '';
     description.textContent = isExam && preview.snapshot === true
-      ? 'Deine Kopie enthält Datum, Notizen, Links und Lernkarten. Wähle dein Fach. Der Test übernimmt dessen Farbe. Auch nach dem Löschen des Originals bleiben deine Kopie und der Link erhalten.'
+      ? 'Du erhältst den Test mit Datum, Lernzielen, Notizen, Links und allen zugehörigen Lernstapeln. Das Fach kannst du auch später unter «Test bearbeiten» wechseln.'
       : 'Du erhältst eine eigene, private Kopie.';
     description.hidden = !preview || Boolean(result);
     if(report){report.hidden=!preview;report.disabled=busy;}
@@ -69,12 +69,12 @@ export function createLibraryShareReceiver({ signIn }) {
       status.textContent = result.missing
         ? 'Du hast deine Kopie dieses Inhalts bereits gelöscht.'
         : result.status === 'already_imported'
-          ? 'Bereits in deiner Bibliothek.'
-          : `${label} hinzugefügt.`;
+          ? (isExam ? 'Dieser Test ist bereits unter «Tests» gespeichert.' : 'Bereits in deiner Bibliothek.')
+          : (isExam ? 'Unter «Tests» gespeichert.' : `${label} hinzugefügt.`);
       action.hidden = Boolean(result.missing);
       action.textContent = busy ? 'Bibliothek wird geladen …' : `${label} öffnen`;
     } else if (authState === 'ready') {
-      action.textContent = busy ? 'Wird hinzugefügt …' : 'Zur Bibliothek hinzufügen';
+      action.textContent = busy ? 'Wird hinzugefügt …' : isExam ? 'Zu meinen Tests hinzufügen' : 'Zur Bibliothek hinzufügen';
     } else if (authState === 'signed-out') {
       status.textContent = 'Melde dich mit Google an, um eine Kopie zu speichern.';
       action.textContent = 'Mit Google anmelden';
@@ -88,15 +88,20 @@ export function createLibraryShareReceiver({ signIn }) {
   }
 
   function refreshDestinations(preserveSelection = false) {
-    const previous = preserveSelection ? subject.value : '';
+    const previous = preserveSelection && subject.options.length ? subject.value : null;
     subject.replaceChildren();
     if (authState !== 'ready' || !preview || result) return;
-    subject.add(new Option('Geteilt mit dir (Standard)', ''));
-    for (const item of window.WortwerkShareDestinations()) {
-      const option = new Option(item.name, item.id);
-      option.selected = item.id === previous;
-      subject.add(option);
+    const items = window.WortwerkShareDestinations().filter(item => typeof item.name === 'string' && item.name.trim());
+    const sourceName = preview.kind === 'exam' ? preview.subjectName?.trim().normalize('NFC') : '';
+    const existing = sourceName && (items.find(item => item.name.trim().normalize('NFC') === sourceName)
+      || items.find(item => item.name.trim().normalize('NFC').toLowerCase() === sourceName.toLowerCase()));
+    if (!existing) {
+      const defaultLabel = sourceName ? `${sourceName} (wird angelegt)` : 'Geteilt mit dir (Standard)';
+      subject.add(new Option(defaultLabel, ''));
     }
+    for (const item of items) subject.add(new Option(item.name, item.id));
+    subject.value = previous !== null && [...subject.options].some(option => option.value === previous)
+      ? previous : existing?.id || '';
   }
 
   async function loadPreview() {

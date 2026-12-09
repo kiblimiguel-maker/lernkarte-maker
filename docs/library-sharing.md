@@ -2,19 +2,21 @@
 
 ## Tests teilen
 
-Die Test-Detailansicht bietet **Teilen → Link erstellen**. Dieser neue Freigabetyp benötigt die vorbereitete Migration `20261125195143_exam_share_snapshots.sql`. Sie wird erst nach ausdrücklicher Freigabe auf die produktive Datenbank angewendet.
+In der Testansicht erstellt **Teilen → Link erstellen** einen Link für den ganzen Test. Empfänger öffnen den Link, wählen bei Bedarf ein anderes Fach und bestätigen **Zu meinen Tests hinzufügen**. Danach erscheint der Test in ihrer Testübersicht.
 
 Ein Testlink enthält eine unveränderliche Momentaufnahme beim Erstellen: Testname, Datum, Notizen, Weblinks, eigene Unterordner und alle zugeordneten Lernstapel samt Karten, Beispielsätzen, Kartendesign und Aussprache-Einstellung. Ein mehrfach zugeordneter Stapel wird einmal übernommen. Verknüpfte Stapel aus anderen eigenen Fächern werden mitkopiert; fremde Konten und nicht ausgewählte Nachbarstapel werden nicht aufgenommen. Lernfortschritte werden nicht geteilt.
 
 - **Originaltest, Originalstapel oder ursprüngliches Fach gelöscht:** Der Testlink bleibt gültig. Auch wer ihn erst danach öffnet, kann die gespeicherte Version importieren.
 - **Original später geändert:** Ein schon verschickter Link behält seinen Stand. Erneutes Erstellen nach Inhaltsänderungen erzeugt einen neuen Link; unveränderte Inhalte verwenden denselben Link wieder.
 - **Empfänger importiert:** Es entstehen neue IDs und ein eigener Lernfortschritt. Löschen oder Bearbeiten beim Absender verändert diese Kopie nicht.
-- **Zielfach:** Vor dem Hinzufügen kann jedes eigene Fach gewählt werden. Standard ist „Geteilt mit dir“, das bei Bedarf angelegt wird. Der Test übernimmt die Farbe des gewählten Fachs und reagiert auch auf spätere Änderungen dieser Fachfarbe.
+- **Zielfach:** Neue Links enthalten das Fach des Tests. Ein gleichnamiges eigenes Fach ist vorausgewählt und behält seine Farbe. Fehlt es, wird es beim Übernehmen mit der geteilten Fachfarbe und dem Fachsymbol angelegt. Bei älteren Links ohne Fachangabe ist «Geteilt mit dir» vorausgewählt. Unter **Verwalten → Test bearbeiten → Fach** lässt sich der Test später samt Unterlagen einem anderen Fach zuordnen.
 - **Derselbe Link nochmals hinzugefügt:** Solange die eigene Testkopie existiert, wird sie geöffnet statt dupliziert. Auch wenn sie inzwischen das Fach gewechselt hat, wird ihr aktueller Ort zurückgegeben. Nach dem Löschen der eigenen Testkopie ist ein neuer Import möglich.
 - **Externe Unterlagen:** Gespeichert wird deren Webadresse. Externe Dateien selbst werden nicht kopiert; verschwinden sie beim jeweiligen Anbieter oder fehlen dort Zugriffsrechte, kann die App sie nicht verfügbar halten.
-- **Linkschutz:** Wer den zufälligen Link besitzt, sieht Titel, Datum und Anzahlen. Zum Kopieren ist eine Anmeldung nötig. Die internen Snapshot-Tabellen sind für App-Konten nicht direkt lesbar oder veränderbar. Das Löschen des Absenderkontos entfernt dessen gespeicherte Freigaben.
+- **Linkschutz:** Wer den zufälligen Link besitzt, sieht Titel, Fach (bei neuen Links), Datum und Anzahlen. Zum Kopieren ist eine Anmeldung nötig. Die internen Snapshot-Tabellen sind für App-Konten nicht direkt lesbar oder veränderbar. Das Löschen des Absenderkontos entfernt dessen gespeicherte Freigaben.
 
 Der Testimport ist eine Transaktion. Ungültige Zielfächer werden abgewiesen, unterbrochene Importe hinterlassen keine halben Kopien und parallele Importe eines Kontos werden serialisiert. Eine Momentaufnahme ist auf 25 MiB begrenzt. Es werden keine bestehenden Nutzerdaten oder bisherigen Freigaben umgeschrieben.
+
+Die Migration [20261209130811_exam_share_subject.sql](../supabase/migrations/20261209130811_exam_share_subject.sql) ergänzt die bestehende Testfreigabe um das ursprüngliche Fach und die Lernstapelreihenfolge. Sie aktualisiert die drei Funktionen zum Erstellen, Anzeigen und Importieren einer Testfreigabe.
 
 Die bisherigen **Ordner- und Lernstapellinks** behalten ihr unten beschriebenes Verhalten: Noch nicht importierte Inhalte hängen dort weiterhin am Original. Das neue Fortbestehen nach Löschen gilt für die neuen **Testlinks**.
 

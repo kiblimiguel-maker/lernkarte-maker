@@ -340,6 +340,8 @@ import './exam-view.css';
     const item=folder(activeExamId);
     if(activeExamId&&!isExam(item))activeExamId=null;
     if(activeExamId){
+      // Keep the opened test visible when returning to a filtered overview.
+      if(examSubjectFilter)examSubjectFilter=item.subjectId;
       const sets=examSets(data,item);
       const missedCards=sets.flatMap(set=>(cardsBySet.get(set.id)||[]).filter(window.WortwerkModel.lastAnswerWasMissed));
       $('#content').innerHTML=renderExamDetail({exam:item,missedCount:missedCards.length,subject:subject(item.subjectId),sets,setsMarkup:sets.map(setCard).join(''),orderingMarkup:sets.length>1?sortingButton():''});
@@ -788,7 +790,7 @@ import './exam-view.css';
     shareContext={kind,itemId,name:item.name,owner:data,opener};
     $('#share-title').textContent=kind==='exam'?'Test teilen':kind==='folder'?'Ordner teilen':'Lernstapel teilen';
     $('#share-item-name').textContent=item.name;
-    $('#share-explanation').textContent=kind==='exam'?'Du teilst eine feste Kopie mit Datum, Notizen, Links und allen Lernstapeln des Tests. Wer sie übernimmt, wählt ein Fach. Der Link bleibt nach dem Löschen des Tests gültig. Für Änderungen brauchst du einen neuen Link.':kind==='folder'
+    $('#share-explanation').textContent=kind==='exam'?'Der Link teilt den ganzen Test mit Fach, Datum, Lernzielen, Notizen, Links und Lernstapeln. Andere können ihn unter «Tests» speichern und das Fach wechseln. Der Link behält den Stand von heute, auch wenn du den Test später änderst oder löschst.':kind==='folder'
       ? 'Wer den Link hat, sieht eine Vorschau und kann den Ordner mit allen Unterordnern und Lernstapeln kopieren.'
       : 'Wer den Link hat, sieht eine Vorschau und kann den Lernstapel in die eigene Bibliothek kopieren.';
     shareUrlField.value='';

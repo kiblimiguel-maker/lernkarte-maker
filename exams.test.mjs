@@ -96,14 +96,23 @@ for (const patch of [
 }
 assert.deepEqual(library, original, 'validation preserves linked originals and the library');
 assert.equal(validateExamInput({...input,examSetIds:['foreign']},library).error,null,'own linked decks survive a subject change');
-const movable=normalizeLibrary({...library,folders:library.folders.filter(f=>f.id!=='bad-parent'),sets:library.sets.filter(s=>s.id!=='foreign'),cards:[{id:'kept',setId:'direct',front:'A',back:'B',correctCount:4}]});
+const examDetails = {
+  examNotes: 'Lernziel: Ich kann die Verben konjugieren.',
+  examLinks: [{id:'course',title:'Kursunterlagen',url:'https://example.org/unterricht'}],
+  examSetOrder: ['nested','linked','direct']
+};
+const movable=normalizeLibrary({...library,folders:library.folders.filter(f=>f.id!=='bad-parent').map(f=>f.id==='exam'?{...f,...examDetails}:f),sets:library.sets.filter(s=>s.id!=='foreign'),cards:[{id:'kept',setId:'direct',front:'A',back:'B',correctCount:4}]});
 const beforeMove=structuredClone(movable);
 const moved=planExamSubjectChange(movable,'exam','bio',model,'2026-11-25T12:00:00Z');
 assert.equal(moved.error,null);assert.equal(moved.changed,true);
 assert.ok(moved.value.folders.filter(f=>['exam','child','deep'].includes(f.id)).every(f=>f.subjectId==='bio'));
 assert.ok(moved.value.sets.filter(s=>['direct','nested'].includes(s.id)).every(s=>s.subjectId==='bio'));
 assert.equal(moved.value.sets.find(s=>s.id==='linked').subjectId,'fr');
-assert.deepEqual(examSets(moved.value,moved.value.folders.find(f=>f.id==='exam')).map(s=>s.id),['linked','direct','nested']);
+const movedExam=moved.value.folders.find(f=>f.id==='exam');
+assert.equal(movedExam.examDate,exam.examDate);
+assert.equal(movedExam.examNotes,examDetails.examNotes);
+assert.deepEqual(movedExam.examLinks,examDetails.examLinks);
+assert.deepEqual(examSets(moved.value,movedExam).map(s=>s.id),examDetails.examSetOrder);
 assert.deepEqual(moved.value.cards,movable.cards);assert.deepEqual(movable,beforeMove,'planning does not mutate live or pending data');
 assert.equal(planExamSubjectChange(movable,'exam','fr',model).changed,false);
 assert.ok(planExamSubjectChange(movable,'exam','missing',model).error);

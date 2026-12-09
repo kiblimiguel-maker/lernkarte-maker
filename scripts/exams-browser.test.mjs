@@ -507,27 +507,32 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('[data-open-set="vocab"]').count(),1,'Linked material remains visible across subjects.');
     assert.equal(await page.locator(`[data-open-set="${created.id}"]`).count(),1,'Owned material remains visible.');
     const token='a'.repeat(64),frozenExam=structuredClone(db.folders.get(exam.id).data);
+    const frozenSubject=structuredClone(db.subjects.get(frozenExam.subjectId).data);
+    const subjectScenario=viewport.width===390?'new':viewport.width===320?'alternate':'existing';
+    const selectedSubjectId={new:null,alternate:'fr',existing:'local-bio'}[subjectScenario];
+    const importedSubjectId=selectedSubjectId||'new-bio';
     const linkedIds=new Set(frozenExam.examSetIds),sharedSets=[...db.sets.values()].filter(row=>linkedIds.has(row.id)||row.folder_id===exam.id).map(row=>structuredClone(row));
     const sharedSetIds=new Set(sharedSets.map(row=>row.id)),sharedCards=[...db.cards.values()].filter(row=>sharedSetIds.has(row.set_id)).map(row=>structuredClone(row));
     await page.route('**/rest/v1/rpc/create_library_share',async route=>{
       const args=route.request().postDataJSON();assert.equal(args.p_kind,'exam');assert.equal(args.p_id,exam.id);assert.equal(args.p_expected_user,user.id);
       return route.fulfill(json(token));
     });
-    await page.route('**/rest/v1/rpc/preview_library_share',async route=>route.fulfill(json({kind:'exam',snapshot:true,title:frozenExam.name,examDate:frozenExam.examDate,folderCount:0,setCount:sharedSets.length,cardCount:sharedCards.length})));
+    await page.route('**/rest/v1/rpc/preview_library_share',async route=>route.fulfill(json({kind:'exam',snapshot:true,title:frozenExam.name,subjectName:frozenSubject.name,examDate:frozenExam.examDate,folderCount:0,setCount:sharedSets.length,cardCount:sharedCards.length})));
     await page.route('**/rest/v1/rpc/import_library_share',async route=>{
-      const args=route.request().postDataJSON();assert.equal(args.p_subject_id,'fr');assert.equal(args.p_expected_user,user.id);
+      const args=route.request().postDataJSON();assert.equal(args.p_subject_id,selectedSubjectId);assert.equal(args.p_expected_user,user.id);
       const copyId='shared-exam-copy';
       if(!db.folders.has(copyId)){
-        const copied={...frozenExam,id:copyId,subjectId:'fr',parentId:null,examSetIds:[]};db.folders.set(copyId,toRow(copied));
-        for(const source of sharedSets){const copiedSet={...source.data,id:`copy-${source.id}`,subjectId:'fr',folderId:copyId};db.sets.set(copiedSet.id,toRow(copiedSet));}
+        if(!args.p_subject_id) db.subjects.set(importedSubjectId,toRow({...frozenSubject,id:importedSubjectId}));
+        const copied={...frozenExam,id:copyId,subjectId:importedSubjectId,parentId:null,examSetIds:[]};db.folders.set(copyId,toRow(copied));
+        for(const source of sharedSets){const copiedSet={...source.data,id:`copy-${source.id}`,subjectId:importedSubjectId,folderId:copyId};db.sets.set(copiedSet.id,toRow(copiedSet));}
         for(const source of sharedCards){const copiedCard={...source.data,id:`copy-${source.id}`,setId:`copy-${source.set_id}`,correctCount:0,incorrectCount:0};db.cards.set(copiedCard.id,toRow(copiedCard));}
       }
-      return route.fulfill(json({status:'imported',kind:'exam',id:copyId,subjectId:'fr'}));
+      return route.fulfill(json({status:'imported',kind:'exam',id:copyId,subjectId:importedSubjectId}));
     });
     await page.locator('[data-share-kind="exam"]').click();await page.locator('#share-create').click();
     await page.locator('#share-link-field').waitFor({state:'visible'});
     assert.ok((await page.locator('#share-url').inputValue()).includes(`#share=${token}`));
-    assert.ok((await page.locator('#share-explanation').textContent()).includes('feste Kopie'));
+    assert.match(await page.locator('#share-explanation').textContent(),/Lernziele/);
     await screenshot('share-link');
     await page.locator('#share-close').click();
     await page.locator('[data-exam-back]').click();
@@ -549,25 +554,51 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('#shared-library-subject option').count(),0,'The hidden import form contains no personal subject names.');
     const addedSubject={id:'later',name:'Neues Fach',position:2};
     db.subjects.set(addedSubject.id,toRow(addedSubject));
+    db.subjects.set('bio',toRow({...frozenSubject,name:'Naturwissenschaften'}));
+    if(subjectScenario!=='new') db.subjects.set('local-bio',toRow({...frozenSubject,id:'local-bio',color:'#AA8866'}));
     await page.evaluate(()=>window.WortwerkReloadLibrary());
+    await page.locator('[data-exam-subject-filter]').selectOption('later');
     await page.evaluate(token=>{window.location.hash=`share=${token}`;},token);
     await page.locator('#shared-library-destination').waitFor({state:'visible'});
     assert.equal(await page.locator('#shared-library-subject option[value="later"]').textContent(),'Neues Fach','The dialog uses current destinations after a library refresh.');
-    assert.equal(await page.locator('#shared-library-kind').textContent(),'Geteilter Test');
-    assert.ok((await page.locator('#shared-library-description').textContent()).includes('dessen Farbe'));
+    assert.equal(await page.locator('#shared-library-kind').textContent(),`Geteilter Test · ${frozenSubject.name}`);
+    assert.equal(await page.locator('#shared-library-action').textContent(),'Zu meinen Tests hinzufügen');
     assert.ok((await page.locator('#shared-library-subject').boundingBox()).height>=40,'Recipient subject selection keeps a full-sized touch target.');
-    await page.locator('#shared-library-subject').selectOption('fr');
+    const destination=page.locator('#shared-library-subject');
+    assert.match(await destination.locator('option:checked').textContent(),/Biologie/);
+    assert.equal(await destination.inputValue(),subjectScenario==='new'?'':'local-bio');
+    if(subjectScenario==='alternate') await destination.selectOption('fr');
     await screenshot('share-import');
     await page.locator('#shared-library-action').click();
     await page.waitForFunction(()=>document.querySelector('#shared-library-action').textContent==='Test öffnen');
     await page.locator('#shared-library-action').click();await page.locator('#shared-library-dialog').waitFor({state:'hidden'});
     assert.equal(await page.locator('#shared-library-subject option').count(),0,'Closing the share removes its destinations.');
     assert.equal(await page.locator('#exam-title').textContent(),frozenExam.name,'Sent link imports after original deletion.');
-    assert.equal(await page.locator('.exam-notes').textContent(),frozenExam.examNotes);
-    assert.equal(db.folders.get('shared-exam-copy').subject_id,'fr');
+    const verifySharedMaterials=async()=>{
+      assert.equal(await page.locator('.exam-detail time').getAttribute('datetime'),frozenExam.examDate);
+      assert.equal(await page.locator('.exam-notes').textContent(),frozenExam.examNotes);
+      assert.equal(await page.locator('.exam-links a').getAttribute('href'),frozenExam.examLinks[0].url);
+      assert.equal(await page.locator('.exam-links a strong').textContent(),frozenExam.examLinks[0].title);
+      for(const set of sharedSets) assert.equal(await page.locator(`.exam-detail [data-open-set="copy-${set.id}"]`).count(),1);
+    };
+    await verifySharedMaterials();
+    assert.equal(db.folders.get('shared-exam-copy').subject_id,importedSubjectId);
     await page.locator('[data-exam-back]').click();
-    assert.equal(await page.locator('.exam-card').evaluate(card=>card.style.getPropertyValue('--exam-subject-color')),'#7D9DBD','Imported test uses recipient destination colour.');
+    assert.equal(await page.locator('[data-exam-subject-filter]').inputValue(),importedSubjectId);
+    const importedTile=page.locator('[data-exam-open="shared-exam-copy"]');
+    assert.equal(await importedTile.locator('.exam-card-subject').textContent(),db.subjects.get(importedSubjectId).data.name);
+    assert.equal(await page.locator('.exam-card').evaluate(card=>card.style.getPropertyValue('--exam-subject-color')),db.subjects.get(importedSubjectId).data.color);
     await screenshot('shared-copy');
+    await importedTile.click();await page.locator('[data-exam-materials]').click();
+    await page.locator('#exam-subject').selectOption('later');await page.locator('#exam-save').click();
+    await page.locator('#exam-dialog').waitFor({state:'hidden'});await page.locator('[data-exam-back]').click();
+    assert.equal(await page.locator('[data-exam-subject-filter]').inputValue(),'later');
+    assert.equal(await importedTile.locator('.exam-card-subject').textContent(),addedSubject.name);
+    await page.reload();await page.getByRole('heading',{name:'Bibliothek',exact:true}).waitFor();await testsNav();
+    await importedTile.click();await verifySharedMaterials();
+    assert.equal(db.folders.get('shared-exam-copy').subject_id,'later');
+    for(const set of sharedSets) assert.equal(db.sets.get(`copy-${set.id}`).subject_id,'later');
+    for(const card of sharedCards) assert.equal(db.cards.get(`copy-${card.id}`).data.back,card.data.back);
     for(const table of Object.keys(db))db[table].clear();
     await page.reload();await page.getByRole('heading',{name:'Bibliothek',exact:true}).waitFor();await testsNav();
     await page.locator('[data-exam-create]').first().click();
