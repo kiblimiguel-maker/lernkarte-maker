@@ -2049,7 +2049,8 @@ summary::-webkit-details-marker { display: none; }
   .opens-up > :is(.management-menu-panel, .item-menu-panel), .study-speech-menu { transform-origin: bottom right; }
   .account-menu[open] .account-menu-panel, :is(.management-menu, .item-menu)[open] > :is(.management-menu-panel, .item-menu-panel) { animation: library-menu-in var(--motion-menu) var(--motion-ease-out); }
   @supports selector(details::details-content) and (transition-behavior: allow-discrete) and (interactivity: inert) {
-    :is(.management-menu, .item-menu)::details-content {
+    /* On open, actions must be focusable immediately, including during a rapid reopen. */
+    :is(.management-menu, .item-menu):not([open])::details-content {
       transition: content-visibility var(--motion-dismiss) allow-discrete;
     }
     :is(.management-menu-panel, .item-menu-panel) {

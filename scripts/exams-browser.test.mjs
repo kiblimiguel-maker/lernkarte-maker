@@ -281,6 +281,53 @@ async function verifyExamOrder(browser,origin,engine,touch){
   }finally{await context.close();}
 }
 
+async function verifySubjectActions(browser, origin, engine) {
+  const {page, context, errors, unexpected} = await setup(browser, origin, {width:1366,height:768}, false, 'dark');
+  const tile = page.locator('[data-open-subject="fr"]');
+  const menu = tile.locator('.item-menu');
+  const openAction = async selector => {
+    // Real mouse events exercise the focus change between mousedown and click in WebKit.
+    await tile.click({button:'right'});
+    await menu.locator(selector).click();
+    assert.equal(await page.locator('#content h1').innerText(), 'Bibliothek');
+    assert.equal(await tile.locator('.item-menu[open]').count(), 0);
+  };
+  try {
+    await tile.click({button:'right'});
+    assert.equal(await menu.locator('[data-item-edit]:focus').count(), 1);
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.locator('summary:focus').count(), 1);
+    assert.equal(await tile.locator('.item-menu[open]').count(), 0);
+
+    await openAction('[data-item-edit]');
+    assert.equal(await page.locator('#form-dialog[open] #f-name').inputValue(), 'Französisch');
+    await page.keyboard.press('Escape');
+    await openAction('[data-move-item]');
+    assert.equal(await page.locator('#move-dialog[open] #move-item-name').innerText(), 'Französisch');
+    await page.keyboard.press('Escape');
+
+    const confirmations = [];
+    page.on('dialog', async dialog => {
+      confirmations.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await openAction('[data-item-delete]');
+    assert.equal(confirmations.length, 1);
+    assert.match(confirmations[0], /Französisch/);
+
+    await tile.press('Shift+F10');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.locator('#move-dialog[open]').waitFor();
+    await page.keyboard.press('Escape');
+    await tile.click();
+    assert.equal(await page.locator('#content h1').innerText(), 'Französisch');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS subject context menu, keyboard and normal navigation', engine);
+  } finally { await context.close(); }
+}
+
 async function verifyFolderDrop(browser, origin, engine, touch) {
   const viewport = touch ? {width:390,height:740} : {width:1366,height:768};
   const {page, context, errors, unexpected, db} = await setup(browser, origin, viewport, false, 'light');
@@ -627,6 +674,7 @@ try{
     const browser=await playwright[engine].launch(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});
     const profiles=[[{width:1366,height:768},false,'dark'],[{width:390,height:740},false,'light'],[{width:320,height:568},true,'dark']];
     try{
+      await verifySubjectActions(browser,server.origin,engine);
       await verifyExamPractice(browser,server.origin,engine);
       await verifyExamOrder(browser,server.origin,engine,false);
       if(engine==='chromium')await verifyExamOrder(browser,server.origin,engine,true);

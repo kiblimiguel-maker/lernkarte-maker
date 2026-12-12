@@ -774,6 +774,10 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const menu=$(openActionMenus,$('#content'));
     if(menu)positionActionMenu(menu);
   },{passive:true});
+  $('#content').addEventListener('mousedown',event=>{
+    // WebKit otherwise focuses the tile and closes its menu before the button receives the click.
+    if(event.button===0&&event.target.closest('.item-menu[open] .item-menu-panel button'))event.preventDefault();
+  });
   $('#content').addEventListener('click',event=>{
     const summary=event.target.closest(':is(.management-menu,.item-menu) > summary');
     if(!event.defaultPrevented&&summary&&!summary.parentElement.open){
