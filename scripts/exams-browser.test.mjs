@@ -426,6 +426,12 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   const {page,context,errors,unexpected,db,rejectFolderOnce,rejectOrganisationOnce}=await setup(browser,origin,viewport,reduced,colorScheme);
   const testsNav=async()=>{if(viewport.width<=760)await page.locator('#navigation-toggle').click();await page.locator('[data-view="tests"]').click();};
   const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+  const colours=element=>[getComputedStyle(element).backgroundColor,getComputedStyle(element).color];
+  const checkExamColour=async id=>{
+    const tile=page.locator(`[data-sidebar-subject="${id}"]`).locator('..');
+    assert.deepEqual(await page.locator('.exam-detail-heading .exam-symbol').evaluate(colours),
+      await tile.evaluate(colours),'The test icon follows the selected subject, including its contrast colour.');
+  };
   const screenshot=async name=>{if(process.env.QA_SCREENSHOT_DIR){await mkdir(process.env.QA_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:resolve(process.env.QA_SCREENSHOT_DIR,`exams-${engine}-${viewport.width}-${name}.png`),fullPage:true,animations:'disabled'});}};
   try{
     assert.equal(await page.locator('[data-view="recent"]').count(),0);
@@ -477,6 +483,7 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     await page.locator('#exam-title').waitFor();
     const exam=[...db.folders.values()].find(row=>row.data.kind==='exam');
     assert.ok(exam);assert.equal(exam.user_id,user.id);assert.equal(exam.subject_id,'fr');
+    await checkExamColour('fr');
     assert.deepEqual(exam.data.examSetIds,['vocab']);
     assert.equal(exam.data.examDate,'2027-01-15');
     assert.equal(db.sets.get('vocab').folder_id,'unit','Associating material never moves the original.');
@@ -549,6 +556,7 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(db.sets.get('vocab').subject_id,'fr','A referenced deck is not moved.');
     await page.locator('[data-exam-cancel]').last().click();await page.locator('#exam-dialog').waitFor({state:'hidden'});
     await page.waitForFunction(()=>document.querySelector('.exam-detail .page-context').textContent.includes('Biologie'));
+    await checkExamColour('bio');
     await page.locator('[data-exam-materials]').click();await page.locator('#exam-name').fill('Verben – Fachwechsel');
     await page.locator('#exam-save').click();await page.locator('#exam-dialog').waitFor({state:'hidden'});
     assert.equal(await page.locator('[data-open-set="vocab"]').count(),1,'Linked material remains visible across subjects.');

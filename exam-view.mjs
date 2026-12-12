@@ -8,7 +8,10 @@ const subjectColor = subject => typeof subject?.color === 'string' && /^#[0-9a-f
 
 export function examIcon(size = 20) {
   const dimension = Number.isFinite(size) ? Math.max(12, Math.min(64, size)) : 20;
-  return `<svg viewBox="0 0 24 24" width="${dimension}" height="${dimension}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3"/><rect x="9" y="2" width="6" height="4" rx="1.5"/><path d="m8 13 2.5 2.5L16 10"/></svg>`;
+  return `<svg viewBox="0 0 24 24" width="${dimension}" height="${dimension}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M1.5 9 12 4l10.5 5L12 14 1.5 9Z"/>
+    <path d="M5.5 11v5.5Q12 22 18.5 16.5V11M22.5 9v6"/>
+  </svg>`;
 }
 
 const calendarIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>';
@@ -104,10 +107,20 @@ export function renderExamDetail({ exam, subject, missedCount = 0, orderingMarku
   const links = safeLinks(exam);
   const notes = String(exam.examNotes || '').trim();
   const status = examDateStatus(exam.examDate, today);
-  return `<section class="exam-detail" aria-labelledby="exam-title" style="--exam-subject-color:${subjectColor(subject)}">
+  return `<section class="exam-detail" aria-labelledby="exam-title">
     <header class="subpage-heading exam-detail-heading">
       <button type="button" class="back-button" data-exam-back aria-label="Zurück zu Tests" title="Zurück zu Tests"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 6-6 6 6 6M7 12h12"/></svg></button>
-      <div class="subject-heading"><span class="exam-symbol">${examIcon(27)}</span><div><div class="page-context">Test · ${escapeText(subject?.name || 'Ohne Fach')}</div><h1 class="page-title" id="exam-title">${escapeText(exam.name)}</h1><p class="page-subtitle"><time datetime="${escapeText(exam.examDate)}">${escapeText(dateText(exam.examDate, status))}</time></p><div class="exam-detail-status">${statusMarkup(status)}</div></div></div>
+      <div class="subject-heading">
+        <span class="exam-symbol">${examIcon(30)}</span>
+        <div>
+          <div class="page-context">Test · ${escapeText(subject?.name || 'Ohne Fach')}</div>
+          <h1 class="page-title" id="exam-title">${escapeText(exam.name)}</h1>
+        </div>
+        <div class="exam-detail-status">
+          ${status.state === 'invalid' ? '' : `<time datetime="${escapeText(exam.examDate)}">${escapeText(dateText(exam.examDate, status))}</time>`}
+          ${statusMarkup(status)}
+        </div>
+      </div>
       <div class="library-detail-actions">${sets.length ? `<button type="button" class="primary-button" data-exam-practice ${missedCount ? '' : 'disabled'} title="Zuletzt falsch beantwortete Karten aus den Lernstapeln dieses Tests">Unsichere Karten üben (${missedCount})</button>` : ''}<button type="button" class="quiet-button" data-share-kind="exam" data-item-id="${escapeText(exam.id)}" aria-haspopup="dialog">${linkIcon} Teilen</button><details class="management-menu"><summary>Verwalten <span class="management-chevron" aria-hidden="true"></span></summary><div class="management-menu-panel"><button type="button" data-exam-edit="${escapeText(exam.id)}">Test bearbeiten</button><button type="button" class="danger-action" data-exam-delete="${escapeText(exam.id)}">Test löschen</button></div></details></div>
     </header>
     <section class="library-section" aria-labelledby="exam-study-title"><div class="section-head exam-material-heading"><h2 id="exam-study-title">Lernstapel<span class="count-label">${sets.length}</span></h2><div class="section-actions">${orderingMarkup}<button type="button" class="quiet-button" data-exam-materials>Unterlagen verwalten</button><button type="button" class="primary-button" data-exam-new-set><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>

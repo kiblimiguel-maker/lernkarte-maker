@@ -280,6 +280,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     content.inert=libraryLoading||librarySortSaving||examSaving||recoveryAwaitingChoice;
     content.setAttribute('aria-busy',String(libraryLoading||librarySortSaving||examSaving));
   }
+  $('.main-navigation [data-view="tests"]').insertAdjacentHTML('afterbegin',examIcon());
   function renderNav(){
     document.querySelectorAll('[data-view]').forEach(button=>button.onclick=event=>{
       event.preventDefault();closeNavigation({restoreFocus:false});librarySorting=false;activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;view=button.dataset.view;if(view!=='donations'){donationReturn=null;donationPayment=null}render({focusDestination:true});
@@ -353,8 +354,13 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       const missedCards=sets.flatMap(set=>(cardsBySet.get(set.id)||[]).filter(window.WortwerkModel.lastAnswerWasMissed));
       const contained=new Set(examSets(data,{...item,examSetIds:[]}).map(set=>set.id));
       const setsMarkup=sets.map((set,index)=>setCard(set,index,sets,!contained.has(set.id))).join('');
-      $('#content').innerHTML=renderExamDetail({exam:item,missedCount:missedCards.length,subject:subject(item.subjectId),sets,setsMarkup,orderingMarkup:sets.length>1?sortingButton():''});
-      $('.exam-detail').setAttribute('data-drop-subject',item.subjectId);$('.exam-detail').setAttribute('data-drop-folder',item.id);
+      const subjectIndex=data.subjects.findIndex(entry=>entry.id===item.subjectId);
+      const examSubject=data.subjects[subjectIndex];
+      $('#content').innerHTML=renderExamDetail({exam:item,missedCount:missedCards.length,subject:examSubject,sets,setsMarkup,orderingMarkup:sets.length>1?sortingButton():''});
+      const detail=$('.exam-detail');
+      if(examSubject)$('.exam-symbol',detail).style.cssText=subjectCardStyle(examSubject.color,subjectIndex);
+      detail.dataset.dropSubject=item.subjectId;
+      detail.dataset.dropFolder=item.id;
       crumbs([{label:'Tests',level:'tests'},{label:item.name,level:'exam',id:item.id}]);
       $('[data-exam-back]').onclick=()=>{activeExamId=null;activeSubject=null;activeFolder=null;activeSet=null;render()};
       $('[data-exam-practice]')?.addEventListener('click',()=>beginStudy(null,{exam:item,cards:missedCards}));

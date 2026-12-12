@@ -124,7 +124,14 @@
 .exam-card > .item-menu { position: absolute; bottom: 2px; right: 6px; }
 .exam-symbol { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border: 1px solid var(--accent-border); border-radius: var(--radius-control); background: var(--accent-subtle); color: var(--accent-text); }
 .exam-symbol > svg { display: block; }
-.exam-detail-heading .exam-symbol { border-color: color-mix(in srgb, var(--exam-subject-color) 38%, var(--line)); background: color-mix(in srgb, var(--exam-subject-color) 12%, var(--surface)); color: color-mix(in srgb, var(--exam-subject-color) 55%, var(--text)); }
+.exam-detail-heading .exam-symbol {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-card);
+  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+  background: var(--subject-surface, var(--surface-raised));
+  color: var(--subject-ink, var(--text));
+}
 @media (min-width: 761px) and (max-height: 650px) {
   .content:has(> .exams-page) { padding-top: 24px; }
   .exams-page .exam-heading { margin-bottom: 18px; }
@@ -146,11 +153,35 @@
 .exam-empty .exam-symbol { margin-bottom: 4px; }
 .exam-empty h2 { margin-top: 12px; }
 .exam-empty p, .exam-sets-empty p { max-width: 63ch; color: var(--muted); line-height: 1.6; }
-.exam-detail-heading .subject-heading { min-width: 0; }
+.exam-detail { container: exam / inline-size; }
+.exam-detail-heading .subject-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px 14px;
+  min-width: 0;
+}
 .exam-detail-heading .library-detail-actions { max-width: 100%; flex-wrap: wrap; }
 .exam-detail-heading .subject-heading > div { min-width: 0; }
-.exam-detail-heading .page-context { margin-bottom: 6px; }
-.exam-detail-status { display: flex; margin-top: 10px; }
+.exam-detail-heading .page-context {
+  margin-bottom: 3px;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.exam-detail-status {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.exam-detail-status .exam-date-badge:not([data-state="today"]) {
+  color: var(--soft);
+  background: var(--surface-raised);
+}
 .exam-detail .set-cover { cursor: pointer; }
 .exam-material-heading { align-items: center; flex-wrap: wrap; gap: 12px; }
 .exam-material-heading .section-actions { flex-wrap: wrap; }
@@ -180,14 +211,30 @@
 }
 @media (max-width: 760px) {
   .exam-material-grid { grid-template-columns: minmax(0, 1fr); }
-  .exam-detail-heading > .management-menu { grid-column: 2 / -1; margin-left: 0; }
-  .exam-detail-heading .subject-heading { gap: 10px; }
+}
+@container exam (max-width: 860px) {
+  .exam-detail-heading { grid-template-columns: auto minmax(0, 1fr); row-gap: 18px; }
+  .exam-detail-heading > .library-detail-actions { grid-column: 1 / -1; justify-self: start; }
+}
+@container exam (max-width: 520px) {
+  .exam-detail-heading { column-gap: 10px; }
+  .exam-detail-heading .subject-heading { column-gap: 10px; }
+  .exam-detail-heading .exam-symbol { width: 46px; height: 46px; border-radius: 12px; }
+  .exam-detail-heading .exam-symbol svg { width: 26px; height: 26px; }
+  .exam-detail-status { grid-column: 1 / -1; font-size: 13px; }
+  .exam-detail-heading > .library-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-self: stretch;
+  }
+  .exam-detail-heading [data-exam-practice] { grid-column: 1 / -1; }
+  .exam-detail-heading .library-detail-actions .management-menu { margin: 0; }
+  .exam-detail-heading .management-menu summary { justify-content: center; }
 }
 @media (max-width: 480px) {
   .exam-material-heading .section-actions { width: 100%; }
   .exam-material-heading .section-actions button { flex: 1 1 auto; }
   .exam-material-panel { padding: 16px; }
-  .exam-detail-heading .exam-symbol { width: 38px; height: 38px; }
 }
 .exam-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .dialog #exam-subject, .dialog #shared-library-subject { display: block; height: var(--control-size); appearance: none; -webkit-appearance: none; padding-inline-end: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
