@@ -725,12 +725,22 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
   try {
     if (mobile) {
       await openDrawer();
-      const disclosure = await sidebar.locator('[data-sidebar-toggle="fr"]').boundingBox();
+      const folderToggle = sidebar.locator('[data-sidebar-toggle="fr"]');
+      // Measure the reachable target once the drawer has settled, without opening the folder.
+      await folderToggle.tap({trial:true});
+      const disclosure = await folderToggle.boundingBox();
       assert.ok(disclosure.width >= 44 && disclosure.height >= 44, 'The folder disclosure is a full-sized touch target.');
       await page.keyboard.press('Escape');
       assert.ok(await focused(toggle), 'Cancelling returns to the menu button.');
       await openDrawer();
     }
+    const tile = page.locator('[data-open-subject="fr"]');
+    const row = sidebar.locator('.sidebar-subject-row').filter({has: page.locator('[data-sidebar-subject="fr"]')});
+    const colours = element => element.evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.backgroundColor, style.color];
+    });
+    assert.deepEqual(await colours(row), await colours(tile), 'The subject bar uses the exact library tile colours.');
     await sidebar.locator('[data-view="tests"]').press('Enter');
     const title = page.getByRole('heading', {level:1, name:'Tests', exact:true});
     await title.waitFor();
@@ -792,6 +802,10 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await sidebarToggle.getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('[data-sidebar-folder]').count(), 2);
     await sidebarToggle.press('Enter');
+    assert.equal(await sidebarToggle.getAttribute('aria-expanded'), 'false');
+    const branch = page.locator('#' + await sidebarToggle.getAttribute('aria-controls'));
+    assert.ok(await branch.evaluate(list => list.inert), 'Closing folders immediately removes them from keyboard navigation.');
+    await branch.locator('[data-sidebar-folder]').first().waitFor({state:'detached', timeout:2000});
     assert.equal(await page.locator('[data-sidebar-folder]').count(), 0);
     if (viewport.width <= 760) await page.keyboard.press('Escape');
     const navigation = await page.evaluate(() => {

@@ -300,7 +300,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     $('#sidebar-subjects').innerHTML=data.subjects.map((item,index)=>{
       const branch=folderBranches.get(item.id),expanded=Boolean(branch)&&expandedSidebarSubjects.has(item.id),listId=`sidebar-folders-${index}`;
       const isCurrent=view==='library'&&activeSubject===item.id&&!activeFolder&&!activeSet;
-      return `<div class="sidebar-subject-group"><div class="sidebar-subject-row${view==='library'&&activeSubject===item.id?' is-current-branch':''}"><button class="sidebar-subject-open" data-sidebar-subject="${esc(item.id)}" data-drop-folder="" data-drop-subject="${esc(item.id)}" ${isCurrent?'aria-current="page"':''}><span class="sidebar-dot" style="--dot:${safeColor(item.color)}"></span><span>${esc(item.name)}</span></button>${branch?`<button class="sidebar-subject-toggle" type="button" data-sidebar-toggle="${esc(item.id)}" aria-expanded="${expanded}" aria-controls="${listId}" aria-label="Ordner in ${esc(item.name)} ${expanded?'einklappen':'anzeigen'}" title="Ordner ${expanded?'einklappen':'anzeigen'}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>${branch?`<div class="sidebar-folder-list" id="${listId}"${expanded?'':' hidden'}>${expanded?sidebarFolders(item.id,branch):''}</div>`:''}</div>`;
+      return `<div class="sidebar-subject-group"><div class="sidebar-subject-row${view==='library'&&activeSubject===item.id?' is-current-branch':''}" style="${subjectCardStyle(item.color,index)}"><button class="sidebar-subject-open" data-sidebar-subject="${esc(item.id)}" data-drop-folder="" data-drop-subject="${esc(item.id)}" ${isCurrent?'aria-current="page"':''}><span class="subject-label" title="${esc(item.name)}">${esc(item.name)}</span></button>${branch?`<button class="sidebar-subject-toggle" type="button" data-sidebar-toggle="${esc(item.id)}" aria-expanded="${expanded}" aria-controls="${listId}" aria-label="Ordner in ${esc(item.name)} ${expanded?'einklappen':'anzeigen'}" title="Ordner ${expanded?'einklappen':'anzeigen'}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>${branch?`<div class="sidebar-folder-list" id="${listId}"${expanded?'':' hidden'}>${expanded?sidebarFolders(item.id,branch):''}</div>`:''}</div>`;
     }).join('')||'<p class="sidebar-empty">Deine Fächer erscheinen hier.</p>';
     $('#sidebar-subjects').onclick=event=>{
       const button=event.target.closest('button');
@@ -682,9 +682,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const flag=icon==='🇫🇷'?'<svg class="subject-flag" viewBox="0 0 36 26" aria-hidden="true"><path fill="#0055A4" d="M0 0h12v26H0z"/><path fill="#FFF" d="M12 0h12v26H12z"/><path fill="#EF4135" d="M24 0h12v26H24z"/></svg>':`<span class="subject-glyph">${esc(icon)}</span>`;
     return `<span class="subject-icon" aria-hidden="true">${flag}</span>`;
   }
-  function subjectCardStyle(value,fallback){
+  function subjectCardStyle(value,index=0){
     const { subjectSurface, colourInk } = window.WortwerkPresentation;
-    const surface=subjectSurface(safeColor(value,fallback));
+    const surface=subjectSurface(safeColor(value,subjectColors[index%subjectColors.length]));
     return `--subject-surface:${surface};--subject-ink:${colourInk(surface)}`;
   }
   function subjectCardContents(item,fallbackIcon,actions=false){
@@ -1394,7 +1394,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function renderLibrary(){
     activeSubject=null;activeFolder=null;activeSet=null;
-    const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,subjectColors[index%subjectColors.length])}">${subjectCardContents(item,icons[index%icons.length],true)}${sortControls('subject',item)}</article>`).join('');
+    const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,index)}">${subjectCardContents(item,icons[index%icons.length],true)}${sortControls('subject',item)}</article>`).join('');
     $('#content').innerHTML=`<div class="page-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">Deine Fächer, Ordner und Lernstapel.</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject"><span class="create-plus" aria-hidden="true">＋</span> Fach anlegen</button><button class="primary-button" id="home-create-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer <span class="count-label">${data.subjects.length}</span></h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
     $('#home-add-subject')?.addEventListener('click',()=>openEntity('subject'));
     $('#home-create-set')?.addEventListener('click',()=>openEntity('set'));
