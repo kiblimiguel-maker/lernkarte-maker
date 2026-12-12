@@ -1,4 +1,4 @@
-/* Match each subject to its sidebar dot. Keep the countdown independent of subject colour. */
+/* Keep subject colour and the time remaining visually distinct. */
 .exams-page .exam-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -54,23 +54,28 @@
 .exam-card-open:focus-visible { outline-offset: -3px; }
 .exam-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .exam-card-subject {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-width: 0;
+  padding: 5px 10px;
+  border-radius: var(--radius-compact);
+  background: color-mix(in srgb, var(--exam-subject-color) 16%, var(--surface-raised));
+  color: color-mix(in srgb, var(--exam-subject-color) 32%, var(--text));
   font-size: 13px;
-  font-weight: 560;
-  line-height: 1.4;
-  color: color-mix(in srgb, var(--exam-subject-color) 34%, var(--text));
+  font-weight: 620;
+  line-height: 1.35;
+  text-wrap: balance;
 }
-.exam-card-subject::before {
-  content: '';
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--exam-subject-color);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+@supports (color: oklch(from #000 l c h)) {
+  /* Keep the subject hue, with predictable contrast for any chosen colour. */
+  .exam-card-subject {
+    --subject-ink-lightness: .43;
+    --subject-tint-lightness: .95;
+    color: oklch(from var(--exam-subject-color) var(--subject-ink-lightness) min(c, .125) h);
+    background: oklch(from var(--exam-subject-color) var(--subject-tint-lightness) min(calc(c * .4), .045) h);
+  }
+  :root[data-appearance="dark"] .exam-card-subject {
+    --subject-ink-lightness: .84;
+    --subject-tint-lightness: .32;
+  }
 }
 .exam-date-badge {
   display: inline-flex;
@@ -88,6 +93,7 @@
 }
 .exam-date-badge[data-soon] { color: var(--accent-text); background: var(--accent-subtle); }
 .exam-date-badge[data-state="today"] { color: var(--warning); background: var(--warning-surface); }
+.exam-card-top .exam-date-badge:not([data-state="today"]) { padding: 0; background: none; }
 .exam-card-title {
   font-size: 19px;
   font-weight: 620;
@@ -135,8 +141,7 @@
   .exam-card-date { margin-bottom: 14px; }
 }
 @media (forced-colors: active) {
-  .exam-card-subject::before { background: CanvasText; }
-  .exam-date-badge { outline: 1px solid CanvasText; }
+  .exam-card-subject, .exam-date-badge { outline: 1px solid CanvasText; }
 }
 .exam-empty .exam-symbol { margin-bottom: 4px; }
 .exam-empty h2 { margin-top: 12px; }
