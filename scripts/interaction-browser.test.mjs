@@ -202,9 +202,11 @@ async function checkModeSwitchPosition(page) {
     return {
       offset: mode.left + mode.width / 2 - (bounds.left + bounds.width / 2),
       aboveProgress: mode.bottom <= dialog.querySelector('.study-progress').getBoundingClientRect().top + 1,
+      fits: control.scrollWidth <= control.clientWidth + 1 && mode.left >= bounds.left && mode.right <= bounds.right,
       overlaps
     };
   });
+  assert.ok(layout.fits, 'Alle sichtbaren Lernmodi passen in den Dialog');
   assert.ok(Math.abs(layout.offset) <= 1, `Lernmodus weicht um ${layout.offset}px von der Dialogmitte ab`);
   assert.equal(layout.aboveProgress, true, 'Der Umschalter bleibt oben im Kopfbereich');
   assert.deepEqual(layout.overlaps, [], 'Der Umschalter überdeckt weder den Titel noch die Kopfaktionen');
@@ -496,6 +498,10 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await participle.fill('prendu');
     await participle.press('Enter');
     assert.equal(await verdict.innerText(), '6 von 7 Formen richtig');
+    assert.ok(await verdict.evaluate(node => {
+      const dialog = node.closest('dialog').getBoundingClientRect(), box = node.getBoundingClientRect();
+      return box.top >= dialog.top && box.bottom <= dialog.bottom;
+    }), 'Die Auswertung ist nach der letzten Verbform im sichtbaren Bereich');
     assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 6);
     const missedField = verbFields.locator('.study-verb-field[data-result="incorrect"]');
     assert.equal(await missedField.count(), 1);

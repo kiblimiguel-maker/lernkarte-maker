@@ -60,9 +60,11 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
   dialog.className = 'dialog wide legal-dialog';
   dialog.id = 'legal-dialog';
   dialog.setAttribute('aria-labelledby','legal-dialog-title');
-  dialog.innerHTML = '<form><div class="dialog-head"><div><h2 id="legal-dialog-title" tabindex="-1"></h2></div><button type="button" class="icon-button" data-legal-close aria-label="Schliessen">×</button></div><div class="dialog-body legal-body" tabindex="0"></div><div class="dialog-actions legal-actions"></div></form>';
+  dialog.innerHTML = '<form><div class="dialog-head"><div><h2 id="legal-dialog-title" tabindex="-1"></h2><div class="legal-cookie-status" role="status" aria-atomic="true"></div></div><button type="button" class="icon-button" data-legal-close aria-label="Schliessen">×</button></div><div class="dialog-body legal-body" tabindex="0"></div><div class="dialog-actions legal-actions"></div></form>';
   doc.body.append(dialog);
   const body = dialog.querySelector('.legal-body'), footer = dialog.querySelector('.legal-actions'), title = dialog.querySelector('h2');
+  const cookieStatus = dialog.querySelector('.legal-cookie-status');
+  body.addEventListener('change', () => { cookieStatus.textContent = ''; });
   const banner = doc.createElement('aside');
   banner.className = 'consent-banner';
   banner.setAttribute('aria-labelledby','consent-banner-title');
@@ -184,13 +186,18 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
     }
     body.innerHTML=`<p class="legal-version">Stand ${esc(document.date)} · Version ${esc(document.version)}</p>${renderSections(document.sections)}`;
   }
-  function renderCookies(onlyIfChanged = false) {
+  function renderCookies(onlyIfChanged = false, savedChoice = null) {
     const ready=available(), current=consent();
     const state = [ready, current?.choice, current?.updatedAt].join('|');
     if (onlyIfChanged && state === renderedCookieState) return;
     renderedCookieState = state;
+    // A withdrawal may only clear an old grant. Confirm storage only after reading back the choice.
+    cookieStatus.textContent = savedChoice && current?.choice === savedChoice ? 'Auswahl gespeichert' : '';
     body.innerHTML=`<p class="legal-intro">Du entscheidest über freiwillige Nutzungsstatistiken. Deine Lernfunktionen bleiben auch ohne Analyse verfügbar.</p><section class="cookie-category"><div><h3>Notwendige Technologien</h3><p>Anmeldung, Sicherheit, Benutzersitzung, App-Einstellungen, Cookie-Auswahl und technisch notwendige Funktionen.</p></div><span class="cookie-required">Immer aktiv</span></section><section class="cookie-category"><label for="legal-analytics-enabled"><h3>Statistik und Analyse</h3><p>${statisticsName} ${statisticsPurpose}. Deine Lerninhalte bleiben ausserhalb der Messung.</p></label><input id="legal-analytics-enabled" type="checkbox" ${ready&&current?.choice==='accepted'?'checked':''} ${ready?'':'disabled data-permanent-disabled="true"'} aria-describedby="legal-analytics-note"></section><p class="field-hint" id="legal-analytics-note">${ready?'Standardmässig deaktiviert. Du kannst deine Auswahl jederzeit ändern.':'Optionale Analyse ist in dieser Umgebung nicht verfügbar.'}</p>${current?`<p class="legal-version">Letzte Auswahl: ${esc(dateLabel(current.updatedAt))}</p>`:''}`;
-    setFooter(`${closeButton}<button type="button" class="quiet-button" data-consent-choice="necessary">Nur notwendige</button>${ready?'<button type="button" class="quiet-button" data-cookie-save>Auswahl speichern</button>':''}`);
+    // Keep the focussed action in place while the stored choice refreshes.
+    if (!footer.querySelector('[data-consent-choice]') || Boolean(footer.querySelector('[data-cookie-save]')) !== ready) {
+      setFooter(`${closeButton}<button type="button" class="quiet-button" data-consent-choice="necessary">Nur notwendige</button>${ready?'<button type="button" class="quiet-button" data-cookie-save>Auswahl speichern</button>':''}`);
+    }
   }
   function renderContact() {
     const reporting = page === 'report';
@@ -233,6 +240,7 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
     updateEmail();
   }
   function render() {
+    cookieStatus.textContent = '';
     title.textContent=legalPages[page]||'Rechtliches';
     if(['privacy','terms','imprint'].includes(page))renderDocument();
     else if(page==='cookies')renderCookies();
@@ -243,18 +251,20 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
     if(busy)return;
     if(value==='accepted'&&!available())return;
     busy=true;
+    cookieStatus.textContent = '';
     try{
       const saved = value === 'necessary' && typeof analytics?.revoke === 'function'
         ? await analytics.revoke()
         : await analytics?.consent?.(value);
       if (saved === false) throw new Error('Auswahl nicht gespeichert');
       syncConsent();
-      if(page==='cookies')renderCookies();
+      if(page==='cookies')renderCookies(false, saved===true ? value : null);
     }catch{
       if (page === 'cookies' && errorTarget === body) renderCookies();
       showError(value === 'necessary'
         ? 'Die Analyse ist in diesem Tab gestoppt. Dein Browser hat den dauerhaften Widerruf blockiert. Erlaube die Speicherung für diese Website und wähle erneut «Nur notwendige».'
         : 'Deine Zustimmung konnte nicht gespeichert werden. Prüfe die Browser-Einstellungen und versuche es erneut.',errorTarget);
+      if (page === 'cookies') body.querySelector('[data-legal-error]')?.scrollIntoView({block:'nearest'});
     }
     finally{busy=false;}
   }

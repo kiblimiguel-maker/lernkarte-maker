@@ -281,6 +281,103 @@ async function verifyExamOrder(browser,origin,engine,touch){
   }finally{await context.close();}
 }
 
+async function verifyDeckWorkspace(browser, origin, engine) {
+  const {page,context,db,errors,unexpected}=await setup(browser,origin,{width:1080,height:750},false,'dark');
+  try {
+    db.sets.set('initial',toRow({id:'initial',subjectId:'fr',folderId:'unit',name:'Lernstapel 1',position:1}));
+    for(let i=1;i<=102;i++){
+      const card={id:'extra-'+i,setId:'extra',front:'Begriff '+i,back:'Mot '+i,position:i,correctCount:0,incorrectCount:0};
+      db.cards.set(card.id,toRow(card));
+    }
+    await page.reload();
+    const click=selector=>page.locator(selector).first().click();
+    await click('#home-create-set');
+    const name=page.locator('#f-name');
+    assert.equal(await name.getAttribute('placeholder'),'Lernstapel 1');
+    await page.selectOption('#f-folder','unit');
+    assert.equal(await name.getAttribute('placeholder'),'Lernstapel 2');
+    await name.fill('Eigener Name');
+    await page.selectOption('#f-subject','bio');
+    assert.equal(await name.inputValue(),'Eigener Name');
+    assert.equal(await name.getAttribute('placeholder'),'Lernstapel 1');
+    await click('#set-design-picker summary');
+    await page.locator('.set-theme-option').nth(1).click();
+    const selected=await page.locator('.set-theme-radio:checked').inputValue();
+    await click('#set-design-picker summary');
+    assert.ok(selected);
+    assert.equal(await page.locator('#entity-form').evaluate(form=>new FormData(form).get('cardThemeId')),selected);
+    await page.keyboard.press('Escape');
+
+    await click('[data-open-subject="fr"]');
+    const tile=page.locator('[data-open-set="extra"]');
+    const startColour=await tile.evaluate(node=>node.style.getPropertyValue('--set-front'));
+    await click('#card-theme-open');
+    await click('#theme-picker summary');
+    await click('.card-theme-option:not(.is-selected)');
+    await page.keyboard.press('Escape');
+    assert.notEqual(await tile.evaluate(node=>node.style.getPropertyValue('--set-front')),startColour);
+
+    await tile.click();
+    await click('#add-card');
+    await page.fill('#f-front','  ');
+    await page.fill('#f-back','Test');
+    await click('#form-submit');
+    assert.equal(await page.locator('#f-front').evaluate(input=>input.validity.customError),true);
+    await page.fill('#f-front','Begriff');
+    assert.equal(await page.locator('#f-front').evaluate(input=>input.checkValidity()),true);
+    await page.keyboard.press('Escape');
+
+    const rows=page.locator('.flash-row');
+    assert.equal(await rows.count(),100);
+    const down=page.locator('[data-move-card="card-word"][data-direction="1"]');
+    await down.press('Enter');
+    assert.equal(await rows.nth(1).getAttribute('data-card-key'),'card-word');
+    assert.equal(await down.evaluate(el=>document.activeElement===el),true);
+    await page.locator('[data-move-card="card-word"][data-direction="-1"]').press('Enter');
+    assert.equal(await rows.first().getAttribute('data-card-key'),'card-word');
+    assert.equal(await down.evaluate(el=>document.activeElement===el),true);
+
+    const search=page.locator('#card-search');
+    await search.fill('das Wort');
+    assert.equal(await rows.count(),1);
+    await down.press('Enter');
+    await search.press('Escape');
+    assert.equal(await search.inputValue(),'');
+    assert.equal(await rows.nth(1).getAttribute('data-card-key'),'card-word');
+    await page.locator('[data-move-card="extra-99"][data-direction="1"]').press('Enter');
+    assert.equal(await rows.nth(100).getAttribute('data-card-key'),'extra-99');
+    await page.locator('#save-status[data-state=saved]').waitFor();
+    assert.equal(db.cards.get('extra-99').data.position,100);
+    assert.equal(db.cards.get('card-word').data.position,1);
+
+    await click('#import-this');
+    await page.fill('#import-text','Buch = livre\n'.repeat(130)+'Fehlerhafte Zeile');
+    await click('#import-submit');
+    await click('[data-import-jump="0"]');
+    assert.ok(await page.locator('#import-text').evaluate(input=>input.scrollTop>0&&input.scrollTop+input.clientHeight>=input.scrollHeight-2),
+      'The selected line must be visible even after a long import');
+    const selection=()=>page.locator('#import-text').evaluate(input=>input.value.slice(input.selectionStart,input.selectionEnd));
+    assert.equal(await selection(),'Fehlerhafte Zeile');
+    await click('#import-submit');
+    assert.equal(await selection(),'Fehlerhafte Zeile');
+    assert.equal(await page.locator('#import-dialog').isVisible(),true);
+    await page.keyboard.press('Escape');
+
+    await page.route('**/api/support-readiness',route=>route.fulfill({json:{configured:true}}));
+    await click('[data-view="donations"]');
+    await page.fill('#donation-custom-amount','12.34');
+    await page.locator('#donation-submit:enabled').waitFor();
+    await page.fill('#donation-custom-amount','');
+    assert.ok(await page.locator('#donation-submit').isDisabled());
+    await page.locator('[data-donation-amount]').first().press('Enter');
+    assert.ok(await page.locator('#donation-submit').isEnabled());
+    assert.ok(await page.locator('[data-donation-amount]').first().evaluate(el=>document.activeElement===el));
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(unexpected,[]);
+    console.log('PASS deck workspace '+engine+': design, naming, whitespace, keyboard reordering, pagination, import correction and donation amount');
+  } finally { await context.close(); }
+}
+
 async function verifySubjectActions(browser, origin, engine) {
   const {page, context, errors, unexpected} = await setup(browser, origin, {width:1366,height:768}, false, 'dark');
   const tile = page.locator('[data-open-subject="fr"]');
@@ -471,6 +568,10 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('input[name="examSetIds"][value="cell"]').count(),0,'Other subjects are not selectable.');
     await page.locator('#exam-notes').fill('Kapitel 1–3\nUnregelmässige Verben üben.');
     await page.locator('#exam-add-link').click();
+    assert.ok(await page.locator('[data-exam-link-url]').evaluate(input=>{
+      const editor=input.closest('.dialog-body').getBoundingClientRect();
+      return input.getBoundingClientRect().bottom<=editor.bottom+1;
+    }), 'Die neue Webadresse bleibt über den festen Dialogaktionen sichtbar');
     await page.locator('[data-exam-link-title]').fill('Schulunterlagen');
     await page.locator('[data-exam-link-url]').fill('https://example.org/unterricht');
     rejectFolderOnce();
@@ -682,6 +783,7 @@ try{
     const browser=await playwright[engine].launch(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});
     const profiles=[[{width:1366,height:768},false,'dark'],[{width:390,height:740},false,'light'],[{width:320,height:568},true,'dark']];
     try{
+      await verifyDeckWorkspace(browser,server.origin,engine);
       await verifySubjectActions(browser,server.origin,engine);
       await verifyExamPractice(browser,server.origin,engine);
       await verifyExamOrder(browser,server.origin,engine,false);

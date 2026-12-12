@@ -30,7 +30,7 @@ import {legalConfig} from '/legal-config.mjs';
 const fixtureConfig = new URL(location.href).searchParams.has('contacts')
   ? {...legalConfig, supportEmail:'${supportEmail}', privacyEmail:'${privacyEmail}'}
   : {...legalConfig, supportEmail:'', privacyEmail:'', operator:{...legalConfig.operator,email:''}};
-window.__analytics={available:false,current:null,listeners:[],calls:[],isAvailable(){return this.available},bannerMode(){return this.available&&!this.current?'choice':null},readConsent(){return this.current},subscribe(callback){this.listeners.push(callback);return()=>{}},consent(choice){this.calls.push(choice);this.current={choice,version:'test',updatedAt:'2026-11-25T12:00:00Z'};this.listeners.forEach(callback=>callback())},revoke(){this.calls.push('revoked');this.current={choice:'necessary',version:'test',updatedAt:'2026-11-25T12:00:00Z'};this.listeners.forEach(callback=>callback())}};
+window.__analytics={available:false,current:null,listeners:[],calls:[],isAvailable(){return this.available},bannerMode(){return this.available&&!this.current?'choice':null},readConsent(){return this.current},subscribe(callback){this.listeners.push(callback);return()=>{}},consent(choice){this.calls.push(choice);this.current={choice,version:'test',updatedAt:'2026-11-25T12:00:00Z'};this.listeners.forEach(callback=>callback());return true},revoke(){this.calls.push('revoked');this.current={choice:'necessary',version:'test',updatedAt:'2026-11-25T12:00:00Z'};this.listeners.forEach(callback=>callback());return true}};
 window.__legal = createLegalUI({config:fixtureConfig, analytics:window.__analytics});
 document.getElementById('underlying').onclick=()=>document.body.dataset.used='true';
 </script></body></html>`;
@@ -148,7 +148,17 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     await page.evaluate(() => window.__analytics.listeners.forEach(notify => notify()));
     assert.equal(await page.locator('#legal-analytics-enabled').isChecked(), false, 'An unchanged consent notification preserves the pending edit.');
     await page.locator('[data-cookie-save]').click();
-    assert.deepEqual(await page.evaluate(()=>window.__analytics.calls),['accepted','revoked'],'Revocation does not double-save through a fallback.');await screenshot('cookies');await close();
+    assert.deepEqual(await page.evaluate(()=>window.__analytics.calls),['accepted','revoked'],'Revocation does not double-save through a fallback.');
+    const saved = page.locator('#legal-dialog [role="status"]');
+    assert.equal(await saved.innerText(), 'Auswahl gespeichert');
+    assert.ok(await saved.evaluate(el=>el.getBoundingClientRect().bottom <= innerHeight));
+    await screenshot('cookies');
+    await page.locator('#legal-analytics-enabled').check();
+    assert.equal(await saved.textContent(), '', 'A new edit clears the confirmation.');
+    await page.evaluate(()=>{window.__analytics.consent=()=>true;});
+    await page.locator('[data-cookie-save]').click();
+    assert.equal(await saved.textContent(), '', 'No confirmation if the saved value cannot be read back.');
+    await close();
     await page.evaluate(() => {
       const analytics = window.__analytics;
       analytics.current = { choice: 'accepted', version: 'test', updatedAt: '2026-11-25T12:00:00Z' };
@@ -159,6 +169,7 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     await page.locator('#legal-dialog [data-consent-choice="necessary"]').click();
     assert.equal(await page.locator('#legal-analytics-enabled').isChecked(), false);
     assert.match(await page.locator('.legal-body [role="alert"]').innerText(), /dauerhaften Widerruf blockiert/);
+    assert.equal(await saved.textContent(), '', 'No success when storage is blocked.');
     await close();
     await page.goto(`${origin}/legal-fixture?contacts&private_query=not-for-mail#share=${token}&access_token=not-for-mail&legal=report`);
     const mail = () => page.locator('[data-contact-send]').getAttribute('href').then(href => new URL(href));

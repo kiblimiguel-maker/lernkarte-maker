@@ -1,11 +1,21 @@
 /* Reuse the app's palette, controls and modal scrolling. No decorative motion. */
-.legal-dialog { width: min(760px, var(--dialog-available-width)); }
+.legal-dialog { width: min(720px, var(--dialog-available-width)); }
+.legal-dialog:has(.legal-contact-address):not(:has(.legal-section)) { width: min(560px, var(--dialog-available-width)); }
 .legal-body { color: var(--text); line-height: 1.65; font-size: 14px; }
 .legal-body p { margin: 0 0 14px; overflow-wrap: anywhere; }
 .legal-body h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.4; font-weight: 620; letter-spacing: -.15px; }
 .legal-intro { color: var(--muted); }
 .legal-section + .legal-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
 .legal-version { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.legal-cookie-status:not(:empty) { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--success); font-size: 13px; font-weight: 550; }
+.legal-cookie-status:not(:empty)::before {
+  content: "";
+  width: 11px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-2px) rotate(-45deg);
+}
 .legal-notice { padding: 16px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-subtle); }
 .legal-notice p:last-child { margin-bottom: 0; }
 .legal-error { margin: 14px 0 0; color: var(--danger); font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -14,17 +24,21 @@
 .legal-actions { flex-wrap: wrap; }
 .legal-actions button { min-height: var(--control-size); }
 .legal-body .field-label { display: block; margin-top: 18px; margin-bottom: 6px; }
+.legal-body .field-label:first-child { margin-top: 0; }
 .legal-body select { width: 100%; min-width: 0; min-height: var(--control-size); padding: 10px 38px 10px 12px; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--surface-input); color: var(--text); font: inherit; line-height: 1.45; }
 .legal-body select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.legal-body .legal-contact-address { margin-top: 14px; }
+.legal-body .legal-contact-address { margin-block: 16px; }
+.legal-actions [data-contact-send] { border-color: var(--accent-border); color: var(--accent-text); background: var(--accent-subtle); }
+.legal-actions [data-contact-send]:is(:focus-visible, :active) { background: var(--accent-subtle-hover); }
 .cookie-category { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--line); }
 .cookie-category:first-of-type { border-top: 1px solid var(--line); }
 .cookie-category > :first-child { min-width: 0; }
 .cookie-category h3 { font-size: 15px; }
 .cookie-category p { margin-bottom: 0; color: var(--muted); font-size: 13px; }
-.cookie-category label { cursor: pointer; }
-.cookie-category input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
-.cookie-required { flex: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.cookie-category:has(:enabled) label { cursor: pointer; }
+.cookie-category input[type="checkbox"] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.cookie-required { flex: none; color: var(--muted); font-size: 12px; font-weight: 550; white-space: nowrap; }
+.cookie-category:has(input:checked) h3 { color: var(--accent-text); }
 .cookie-category + .field-hint { margin-top: 12px; }
 .consent-banner {
   position: fixed;
@@ -46,7 +60,7 @@
 .consent-banner[hidden] { display: none; }
 .consent-banner-choice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, .7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(290px, .7fr);
   align-items: center;
   gap: 4px 28px;
 }
@@ -59,7 +73,7 @@
 .consent-banner-links :is(a, button) {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 36px;
   padding: 2px 0;
   border: 0;
   background: transparent;
@@ -114,10 +128,23 @@ body[data-consent-banner] .main-area { padding-bottom: calc(var(--consent-banner
   .legal-actions { display: grid; grid-template-columns: minmax(0,1fr); }
   .legal-actions button { width: 100%; }
   .legal-notice { padding: 14px; }
-  .cookie-category { gap: 12px; }
-  .cookie-required { white-space: normal; max-width: 65px; text-align: right; }
+  .cookie-category { gap: 12px; padding-block: 16px; }
+  .cookie-category:first-of-type { display: grid; gap: 6px; }
+  .cookie-required { justify-self: start; }
+}
+@media (max-width: 360px) {
+  .auth-login > .consent-banner { padding-inline: 16px; }
+  .consent-banner-actions .quiet-button { font-size: 12px; padding-inline: 4px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  .legal-actions [data-contact-send]:hover { background: var(--accent-subtle-hover); }
+  .legal-mail:hover, .consent-banner-links :is(a, button):hover { color: var(--text); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .legal-cookie-status:not(:empty) { animation: feedback-in var(--motion-dialog) var(--motion-ease-out); }
+  .cookie-category h3, .legal-mail, .consent-banner-links :is(a, button) { transition: color var(--interaction-duration) ease-out; }
+  .cookie-category input:enabled:active { scale: .92; }
+  .cookie-category input:enabled { transition: scale var(--motion-settle) var(--motion-spring); }
   .consent-banner { animation: consent-appear var(--motion-menu,150ms) var(--motion-ease-out,ease-out); }
   @keyframes consent-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }

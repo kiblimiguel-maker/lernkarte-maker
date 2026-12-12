@@ -58,8 +58,8 @@ for(const name of (process.env.QA_ENGINES||'chromium,webkit').split(',')){
         requests.push({type:'script',url:request.url(),referer:request.headers().referer||''});
         return route.continue();
       }
-      if (url.hostname === 'www.googletagmanager.com' && url.pathname === '/a') {
-        // The SDK can attempt an additional request on this host. Count it
+      if (url.hostname === 'www.googletagmanager.com' && ['/a', '/td'].includes(url.pathname)) {
+        // The SDK can attempt /a or /td on this host. Count it
         // at every consent boundary and never let it leave the test browser.
         requests.push({ type: 'tag-request', url: request.url(), body: request.postData() || '', referer: request.headers().referer || '' });
         return route.fulfill({ status: 204 });

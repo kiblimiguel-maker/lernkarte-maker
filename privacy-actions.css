@@ -12,10 +12,19 @@
 .privacy-account-dialog p { line-height: 1.65; }
 .privacy-account-dialog input { text-transform: none; }
 .privacy-account-dialog .danger-button { color: var(--danger); border-color: var(--danger); background: var(--danger-surface); }
-.auth-footer { display: grid; justify-items: center; gap: 10px; }
-.auth-legal-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 16px; }
-.auth-legal-links a { color: var(--muted); text-decoration: none; font-size: 12px; padding-block: 5px; }
-.auth-legal-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-@media (hover:hover) { .settings-link:hover { background: var(--surface-hover); } }
-@media (prefers-reduced-motion:no-preference) { .settings-link { transition: var(--motion-colors); } }
+.auth-legal-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; }
+.auth-legal-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; font-size: 12px; overflow-wrap: anywhere; }
+.auth-legal-links a:is(:active, :focus-visible) { color: var(--accent-text); }
+@media (hover:hover) and (pointer:fine) {
+  .auth-legal-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .settings-link:hover { background: var(--surface-hover); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .settings-link, .auth-legal-links a { transition: var(--motion-colors); }
+  .settings-link-chevron { transition: translate var(--motion-settle) var(--motion-spring); }
+  .settings-link:focus-visible .settings-link-chevron { translate: 3px 0; }
+  @media (hover:hover) and (pointer:fine) {
+    .settings-link:hover .settings-link-chevron { translate: 3px 0; }
+  }
+}
 @media (max-width:480px) { .settings-link { min-height: 54px; padding-inline: 12px; } }

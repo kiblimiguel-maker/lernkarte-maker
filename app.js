@@ -22,8 +22,9 @@ import { isExam, sortedExams, examSets, reorderedExamSetIds, validateExamInput, 
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
 import './exam-view.css';
+import './workspace.css';
 import { fillMeter, revealPage, toggleBranch } from './transitions.mjs';
-import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
+import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
   'use strict';
@@ -56,6 +57,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function openFormDialog(dialog){
     dialog.showModal();
     $('.dialog-body',dialog).scrollTop=0;
+    if(dialog.id==='form-dialog'&&matchMedia('(pointer: fine)').matches){
+      dialog.querySelector('#f-name, #form-fields textarea, .verb-edit input')?.focus({preventScroll:true});
+    }
   }
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -212,18 +216,36 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function cardThemePreview(theme){
     return `<span class="card-theme-preview" aria-hidden="true">${['front','back'].map(side=>{const color=theme[side];return `<span class="card-theme-preview-face" style="--preview-surface:${color.surface};--preview-text:${color.text};--preview-muted:${color.muted};--preview-border:${color.border};--preview-gender-m:${color['gender-masculine']};--preview-gender-f:${color['gender-feminine']}"><span class="card-theme-preview-label">${side==='front'?'Vorderseite':'Rückseite'}</span><span class="card-theme-preview-term"><span class="gender-${side==='front'?'masculine':'feminine'}">${side==='front'?'un':'une'}</span> ${side==='front'?'livre':'maison'}</span><span class="card-theme-preview-example">(${side==='front'?'un livre ancien':'une maison calme'})</span></span>`}).join('')}</span>`;
   }
+  function showThemePreview(summary,theme){
+    summary.style.setProperty('--set-front',theme.front.surface);
+    summary.style.setProperty('--set-back',theme.back.surface);
+  }
+  function updateThemeSummary(){
+    const theme=cardThemes.getTheme(activeCardThemeId);
+    showThemePreview($('#theme-picker summary'),theme);
+    swapText($('#theme-current'),theme.name);
+  }
+  $('#theme-picker').addEventListener('toggle',event=>{
+    if(event.target.open&&!$('#card-theme-options').childElementCount)renderCardThemeOptions();
+  });
   function renderCardThemeOptions(){
     $('#card-theme-options').innerHTML=cardThemes.themes.map(theme=>`<label class="card-theme-option${theme.id===activeCardThemeId?' is-selected':''}"><input class="card-theme-radio" type="radio" name="card-theme" value="${esc(theme.id)}"${theme.id===activeCardThemeId?' checked':''}><span class="card-theme-option-copy"><span class="card-theme-option-heading"><strong>${esc(theme.name)}</strong><span class="card-theme-selected-label" aria-live="polite">${theme.id===activeCardThemeId?'Ausgewählt':''}</span></span><small>${esc(theme.description)}</small>${cardThemePreview(theme)}</span></label>`).join('');
   }
   function applySelectedCardTheme(themeId){
     const result=cardThemes.saveTheme(themeId);
     activeCardThemeId=cardThemes.applyTheme(result.theme.id);
+    updateThemeSummary();
     document.querySelectorAll('.card-theme-option').forEach(option=>{
       const selected=option.querySelector('.card-theme-radio').value===activeCardThemeId;
       option.classList.toggle('is-selected',selected);
       option.querySelector('.card-theme-selected-label').textContent=selected?'Ausgewählt':'';
     });
-    if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');render();
+    if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');
+    // Only decks inheriting this theme need a new cover. Keep search, focus and scroll intact.
+    $('#content').querySelectorAll('.set-card[data-inherit-theme]').forEach(tile=>{
+      tile.style.setProperty('--set-front',result.theme.front.surface);
+      tile.style.setProperty('--set-back',result.theme.back.surface);
+    });
   }
   let renderedLocation = '';
   function render({focusDestination=false}={}){
@@ -273,7 +295,14 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function renderLibraryLoadError(){
     $('#content').innerHTML='<section class="empty-state"><h2>Bibliothek konnte nicht geladen werden</h2><p>Prüfe deine Internetverbindung und lade die Bibliothek erneut.</p><button type="button" class="quiet-button" id="retry-library-load">Erneut laden</button></section>';
-    $('#retry-library-load').onclick=window.WortwerkReloadLibrary;
+    $('#retry-library-load').onclick=async event=>{
+      const retry=event.currentTarget;
+      if(libraryLoading)return;
+      retry.disabled=true;
+      swapText(retry,'Bibliothek wird geladen …');
+      const loaded=await window.WortwerkReloadLibrary();
+      if(!loaded)$('#retry-library-load')?.focus({preventScroll:true});
+    };
   }
   function syncLibraryInteractivity(){
     const content=$('#content');
@@ -371,7 +400,14 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       activeSubject=null;activeFolder=null;activeSet=null;
       if(!subject(examSubjectFilter))examSubjectFilter='';
       $('#content').innerHTML=renderExamsPage({library:data,exams:sortedExams(data),subjects:data.subjects,subjectId:examSubjectFilter});
-      $('[data-exam-subject-filter]')?.addEventListener('change',event=>{examSubjectFilter=event.target.value;render();$('[data-exam-subject-filter]')?.focus({preventScroll:true})});
+      $('[data-exam-subject-filter]')?.addEventListener('change',event=>{
+        examSubjectFilter=event.target.value;
+        render();
+        $('[data-exam-subject-filter]')?.focus({preventScroll:true});
+        if(allowsMotion())$('#content').querySelectorAll('.exam-grid, .empty-state').forEach(group=>{
+          play(group,[{opacity:.5,translate:'0 4px'},{opacity:1,translate:'0 0'}],185);
+        });
+      });
     }
     bindExamActions();
   }
@@ -392,13 +428,20 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   examDialog.innerHTML='<form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
   document.body.append(examDialog);
   function examLinkFields(link={id:id(),title:'',url:''}){
-    return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label>Titel <span class="optional-label">(optional)</span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen">×</button></div>`;
+    return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label><span>Titel <span class="optional-label">(optional)</span></span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen">×</button></div>`;
   }
   function renderExamSetChoices(subjectId,selected=[]){
     const ids=new Set(selected),current=folder(examContext?.id);
     const contained=new Set(isExam(current)?examSets(data,{...current,examSetIds:[]}).map(set=>set.id):[]);
     const sets=data.sets.filter(set=>set.subjectId===subjectId||ids.has(set.id)||contained.has(set.id));
-    $('#exam-set-choices').innerHTML=sets.length?sets.map(set=>`<label class="exam-set-choice"><input type="checkbox" name="examSetIds" value="${esc(set.id)}" ${ids.has(set.id)||contained.has(set.id)?'checked':''} ${contained.has(set.id)?'disabled':''}><span><strong>${esc(set.name)}</strong><small>${contained.has(set.id)?'In diesem Test gespeichert':esc(`${subject(set.subjectId)?.name||'Fach'} · ${folder(set.folderId)?.name||'Direkt im Fach'}`)} · ${countSetCards(set.id)} Karten</small></span></label>`).join(''):'<p class="field-hint">Hier gibt es noch keine Lernstapel. Nach dem Speichern kannst du einen anlegen.</p>';
+    $('#exam-set-choices').innerHTML=sets.length?sets.map(set=>`<label class="exam-set-choice"><input type="checkbox" name="examSetIds" value="${esc(set.id)}" ${ids.has(set.id)||contained.has(set.id)?'checked':''} ${contained.has(set.id)?'disabled':''}><span><strong>${esc(set.name)}</strong><small>${contained.has(set.id)?'In diesem Test gespeichert':esc(`${subject(set.subjectId)?.name||'Fach'} · ${folder(set.folderId)?.name||'Direkt im Fach'}`)} · ${countSetCards(set.id)} ${countSetCards(set.id)===1?'Karte':'Karten'}</small></span></label>`).join(''):'<p class="field-hint">Hier gibt es noch keine Lernstapel. Nach dem Speichern kannst du einen anlegen.</p>';
+    updateExamSelection();
+  }
+  function updateExamSelection(){
+    const choices=$('#exam-set-choices');
+    const total=choices.querySelectorAll('input').length;
+    const count=choices.querySelectorAll('input:checked').length;
+    $('#exam-choice-count').textContent=total?`${count} von ${total} ausgewählt`:'';
   }
   function openExamForm(key=null,materials=false){
     if(examSaving||libraryLoading||recoveryAwaitingChoice)return;
@@ -410,14 +453,36 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     $('#exam-error').hidden=true;$('#exam-error').textContent='';
     const subjects=data.subjects.map(entry=>`<option value="${esc(entry.id)}" ${entry.id===subjectId?'selected':''}>${esc(entry.name)}</option>`).join('');
     examDateInput?.dispose();
-    $('#exam-form-fields').innerHTML=`<label class="field-label" for="exam-name">Name des Tests</label><input id="exam-name" name="name" maxlength="100" required value="${esc(item?.name||'')}" placeholder="z. B. Verben und Zeiten"><div class="exam-form-grid"><div><label class="field-label" for="exam-subject">Fach</label><select id="exam-subject" required>${subjects}</select></div><div><label class="field-label" for="exam-date">Testdatum</label><div class="exam-date-control"><input id="exam-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="16" required aria-describedby="exam-date-hint" placeholder="TT.MM.JJJJ" value="${esc(formatExamDateInput(item?.examDate||''))}"><label class="exam-date-calendar" title="Datum im Kalender auswählen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg><input id="exam-date-picker" type="date" aria-label="Datum im Kalender auswählen" value="${esc(item?.examDate||'')}"></label></div><p class="field-hint" id="exam-date-hint">Datum eintippen oder im Kalender wählen.</p></div></div><section id="exam-material-fields" class="exam-form-materials"><h3>Lernunterlagen</h3><fieldset class="exam-choice-fieldset"><legend class="field-label">Lernstapel für diesen Test</legend><p class="field-hint">Beim Fachwechsel ziehen Stapel aus dem Test mit. Verknüpfte Stapel bleiben an ihrem Platz.</p><div id="exam-set-choices" class="exam-set-choices"></div></fieldset><label class="field-label" for="exam-notes">Notizen & Lernziele <span class="optional-label">(optional)</span></label><textarea id="exam-notes" rows="5" maxlength="20000" placeholder="Welche Themen und Lernziele gehören zum Test?">${esc(item?.examNotes||'')}</textarea><div class="exam-form-links-heading"><h3>Links zu Unterlagen</h3><button type="button" class="quiet-button" id="exam-add-link"><span class="create-plus" aria-hidden="true">＋</span> Link hinzufügen</button></div><div id="exam-link-fields">${(Array.isArray(item?.examLinks)?item.examLinks:[]).map(examLinkFields).join('')}</div></section>`;
+    $('#exam-form-fields').innerHTML=`<label class="field-label" for="exam-name">Name des Tests</label><input id="exam-name" name="name" maxlength="100" required value="${esc(item?.name||'')}" placeholder="z. B. Verben und Zeiten"><div class="exam-form-grid"><div><label class="field-label" for="exam-subject">Fach</label><select id="exam-subject" required>${subjects}</select></div><div><label class="field-label" for="exam-date">Testdatum</label><div class="exam-date-control"><input id="exam-date" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="16" required aria-describedby="exam-date-hint" placeholder="TT.MM.JJJJ" value="${esc(formatExamDateInput(item?.examDate||''))}"><label class="exam-date-calendar" title="Datum im Kalender auswählen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg><input id="exam-date-picker" type="date" aria-label="Datum im Kalender auswählen" value="${esc(item?.examDate||'')}"></label></div><p class="field-hint" id="exam-date-hint">Datum eintippen oder im Kalender wählen.</p></div></div><section id="exam-material-fields" class="exam-form-materials"><h3>Lernunterlagen</h3><fieldset class="exam-choice-fieldset"><legend class="field-label">Lernstapel <span id="exam-choice-count" class="count-label" role="status"></span></legend><p class="field-hint">Beim Fachwechsel ziehen Stapel aus dem Test mit. Verknüpfte Stapel bleiben an ihrem Platz.</p><div id="exam-set-choices" class="exam-set-choices"></div></fieldset><label class="field-label" for="exam-notes">Notizen & Lernziele <span class="optional-label">(optional)</span></label><textarea id="exam-notes" rows="5" maxlength="20000" placeholder="Welche Themen und Lernziele gehören zum Test?">${esc(item?.examNotes||'')}</textarea><div class="exam-form-links-heading"><h3>Links zu Unterlagen</h3><button type="button" class="quiet-button" id="exam-add-link"><span class="create-plus" aria-hidden="true">＋</span> Link hinzufügen</button></div><div id="exam-link-fields">${(Array.isArray(item?.examLinks)?item.examLinks:[]).map(examLinkFields).join('')}</div></section>`;
     renderExamSetChoices(subjectId,item?.examSetIds||[]);
+    $('#exam-set-choices').onchange=updateExamSelection;
     examDateInput=bindExamDateInput(examDialog);
     $('#exam-subject').onchange=event=>renderExamSetChoices(event.target.value,[...$('#exam-set-choices').querySelectorAll('input:checked:not(:disabled)')].map(input=>input.value));
-    $('#exam-add-link').onclick=()=>{if($('#exam-link-fields').children.length>=50){$('#exam-error').textContent='Pro Test sind höchstens 50 Links möglich.';$('#exam-error').hidden=false;return}$('#exam-link-fields').insertAdjacentHTML('beforeend',examLinkFields());$('#exam-link-fields').lastElementChild.querySelector('input').focus()};
-    $('#exam-link-fields').onclick=event=>{const remove=event.target.closest('[data-exam-link-remove]');if(remove)remove.closest('[data-exam-link]').remove()};
+    $('#exam-add-link').onclick=()=>{
+      const links=$('#exam-link-fields');
+      if(links.children.length>=50){
+        $('#exam-error').textContent='Pro Test sind höchstens 50 Links möglich.';
+        $('#exam-error').hidden=false;
+        return;
+      }
+      links.insertAdjacentHTML('beforeend',examLinkFields());
+      const added=links.lastElementChild;
+      added.querySelector('input').focus({preventScroll:true});
+      added.scrollIntoView({block:'nearest'});
+      play(added,[{opacity:.5,translate:'0 -5px'},{opacity:1,translate:'0 0'}],195);
+    };
+    $('#exam-link-fields').onclick=event=>{
+      const remove=event.target.closest('[data-exam-link-remove]');
+      if(!remove)return;
+      const row=remove.closest('[data-exam-link]');
+      const neighbour=row.nextElementSibling||row.previousElementSibling;
+      row.remove();
+      const next=neighbour?.querySelector('input')||$('#exam-add-link');
+      next.focus({preventScroll:true});
+      next.scrollIntoView({block:'nearest'});
+    };
     openFormDialog(examDialog);
-    if(materials){const body=$('.dialog-body',examDialog);body.scrollTop=$('#exam-material-fields').getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;($('#exam-set-choices input')||$('#exam-notes')).focus({preventScroll:true})}else $('#exam-name').focus();
+    if(materials){const body=$('.dialog-body',examDialog);body.scrollTop=$('#exam-material-fields').getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;($('#exam-set-choices input:enabled')||$('#exam-notes')).focus({preventScroll:true})}else $('#exam-name').focus();
   }
   $('#exam-form').addEventListener('submit',async event=>{
     event.preventDefault();if(examSaving||!examContext)return;
@@ -489,7 +554,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const content=$('#content');
     const example=window.WortwerkParser.parseImport(learningGoalImportExample).rows[0];
     content.innerHTML=renderImportGuide({
-      cardSideMarkup,theme:cardThemes.getTheme(activeCardThemeId),learningGoalPrompt,
+      cardSideMarkup,learningGoalPrompt,
       learningGoalExample:{...example,source:learningGoalImportExample},
     });
     bindImportGuide(content,{
@@ -564,18 +629,59 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
               : '<div class="donation-result" role="status" aria-live="polite">Zahlungsstatus wird bei Stripe geprüft …</div>'
         : '';
     const selected=donationAmountCents;
-    $('#content').innerHTML=`<section class="donation-page" aria-labelledby="donation-title"><div class="donation-heading"><div class="eyebrow">FREIWILLIG UND EINMALIG</div><h1 class="page-title" id="donation-title">Lernkarten Maker unterstützen</h1><p class="page-subtitle">Mit deiner Spende unterstützt du die Weiterentwicklung von Lernkarten Maker.</p></div><div class="donation-layout"><section class="donation-panel" aria-labelledby="donation-amount-title"><h2 id="donation-amount-title">Eine Spende geben</h2><p class="donation-panel-copy">Wähle einen Betrag für deine einmalige Spende.</p><fieldset class="donation-amount-group"><legend class="field-label">Vorgeschlagener Betrag</legend><div class="donation-amount-options">${DONATION_PRESETS_CENTS.map(cents=>`<button class="donation-amount-option${selected===cents?' is-selected':''}" type="button" data-donation-amount="${cents}" aria-pressed="${selected===cents}">${esc(formatDonationAmount(cents))}</button>`).join('')}</div></fieldset><label class="field-label donation-custom-label" for="donation-custom-amount">Oder eigener Betrag</label><div class="donation-custom-input"><span aria-hidden="true">CHF</span><input id="donation-custom-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12.50" aria-describedby="donation-custom-hint"></div><p class="field-hint" id="donation-custom-hint">CHF 0.50 bis CHF 999’999.99</p><button class="primary-button donation-submit" id="donation-submit" type="button" disabled aria-busy="${donationCheckoutAvailable===null}" >${donationCheckoutAvailable===true?`Sicher spenden · ${esc(formatDonationAmount(selected))}`:donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Spendenfunktion wird geprüft …'}</button><p class="donation-setup-note donation-result is-neutral" id="donation-setup-note" role="status" aria-live="polite" hidden></p><p class="donation-assurance">Stripe verarbeitet die Zahlung. Lernkarten Maker speichert keine Kartennummern.</p>${resultMarkup}${donationReturn?.type==='success'&&['pending','unavailable'].includes(donationPayment?.status)?'<button class="text-button donation-recheck" id="donation-recheck" type="button">Zahlungsstatus erneut prüfen</button>':''}<p class="donation-error" id="donation-error" role="alert" hidden></p></section><aside class="donation-note"><div class="donation-note-mark" aria-hidden="true">♡</div><h2>Kostenlos lernen</h2><p>Alle Lernfunktionen stehen dir kostenlos zur Verfügung.</p><button class="text-button" type="button" id="donation-library">Weiter zur App</button></aside></div></section>`;
-    document.querySelectorAll('[data-donation-amount]').forEach(button=>button.addEventListener('click',()=>{
-      donationAmountCents=Number(button.dataset.donationAmount);donationCheckoutRequestId=null;
-      const custom=$('#donation-custom-amount');if(custom)custom.value='';
-      renderDonations();
-    }));
-    $('#donation-custom-amount')?.addEventListener('input',event=>{
-      const raw=event.currentTarget.value,parsed=parseDonationAmountCents(raw);
-      if(parsed!==null){donationAmountCents=parsed;donationCheckoutRequestId=null}
-      else if(raw.trim()){donationAmountCents=null;donationCheckoutRequestId=null}
-      document.querySelectorAll('[data-donation-amount]').forEach(button=>{const active=Number(button.dataset.donationAmount)===donationAmountCents;button.classList.toggle('is-selected',active);button.setAttribute('aria-pressed',String(active))});
+    const customValue=selected&&!DONATION_PRESETS_CENTS.includes(selected)?(selected/100).toFixed(2):'';
+    $('#content').innerHTML=`<section class="donation-page" aria-labelledby="donation-title">
+      <div class="donation-heading">
+        <div class="eyebrow">FREIWILLIG UND EINMALIG</div>
+        <h1 class="page-title" id="donation-title">Lernkarten Maker unterstützen</h1>
+        <p class="page-subtitle">Deine Spende hilft, die App weiterzuentwickeln.</p>
+      </div>
+      <div class="donation-layout">
+        <section class="donation-panel" aria-labelledby="donation-amount-title">
+          <fieldset class="donation-amount-group">
+            <legend id="donation-amount-title">Betrag wählen</legend>
+            <div class="donation-amount-options">
+              ${DONATION_PRESETS_CENTS.map(cents=>`<button class="donation-amount-option" type="button" data-donation-amount="${cents}" aria-pressed="${selected===cents}">${esc(formatDonationAmount(cents))}</button>`).join('')}
+            </div>
+          </fieldset>
+          <label class="field-label donation-custom-label" for="donation-custom-amount">Oder eigener Betrag</label>
+          <div class="donation-custom-input">
+            <span aria-hidden="true">CHF</span>
+            <input id="donation-custom-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 12.50" value="${customValue}" aria-describedby="donation-custom-hint">
+          </div>
+          <p class="field-hint" id="donation-custom-hint">CHF 0.50 bis CHF 999’999.99</p>
+          <button class="primary-button donation-submit" id="donation-submit" type="button" disabled></button>
+          <p class="donation-setup-note donation-result is-neutral" id="donation-setup-note" role="status" hidden></p>
+          <p class="donation-assurance">Stripe verarbeitet die Zahlung. Lernkarten Maker speichert keine Kartennummern.</p>
+          ${resultMarkup}
+          ${donationReturn?.type==='success'&&['pending','unavailable'].includes(donationPayment?.status)?'<button class="text-button donation-recheck" id="donation-recheck" type="button">Zahlungsstatus erneut prüfen</button>':''}
+          <p class="donation-error" id="donation-error" role="alert" hidden></p>
+        </section>
+        <aside class="donation-note">
+          <svg class="donation-note-mark" aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M20.5 5.5a5 5 0 0 0-7 0L12 7l-1.5-1.5a5 5 0 0 0-7 7L12 21l8.5-8.5a5 5 0 0 0 0-7Z"/></svg>
+          <h2>Kostenlos lernen</h2>
+          <p>Alle Lernfunktionen stehen dir auch ohne Spende zur Verfügung.</p>
+          <button class="text-button" type="button" id="donation-library">Zur Bibliothek</button>
+        </aside>
+      </div>
+    </section>`;
+    const custom=$('#donation-custom-amount');
+    const presets=document.querySelectorAll('[data-donation-amount]');
+    const selectAmount=cents=>{
+      donationAmountCents=cents;
+      donationCheckoutRequestId=null;
+      presets.forEach(option=>option.setAttribute('aria-pressed',String(Number(option.dataset.donationAmount)===cents)));
+      custom.removeAttribute('aria-invalid');
+      $('#donation-error').hidden=true;
       updateDonationButton();
+    };
+    presets.forEach(button=>button.addEventListener('click',()=>{
+      custom.value='';
+      selectAmount(Number(button.dataset.donationAmount));
+    }));
+    custom.addEventListener('input',()=>selectAmount(parseDonationAmountCents(custom.value)));
+    custom.addEventListener('blur',()=>{
+      if(custom.value.trim()&&donationAmountCents===null)custom.setAttribute('aria-invalid','true');
     });
     $('#donation-submit')?.addEventListener('click',startDonationCheckout);
     $('#donation-library')?.addEventListener('click',()=>{donationReturn=null;donationPayment=null;view='library';render()});
@@ -605,9 +711,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const retry=donationReadinessFailed&&!donationReadinessRequest;
     button.disabled=donationSubmitting||!(retry||valid&&available);
     button.setAttribute('aria-busy',String(donationSubmitting||Boolean(donationReadinessRequest)));
-    button.textContent=donationSubmitting?'Weiter zu Stripe …':retry?'Erneut prüfen':!available?(donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Spendenfunktion wird geprüft …'):valid?`Sicher spenden · ${formatDonationAmount(donationAmountCents)}`:'Betrag ab CHF 0.50 eingeben';
+    button.textContent=donationSubmitting?'Weiter zu Stripe …':retry?'Erneut prüfen':!available?(donationCheckoutAvailable===false?'Spenden derzeit nicht verfügbar':'Spendenfunktion wird geprüft …'):valid?`Sicher spenden · ${formatDonationAmount(donationAmountCents)}`:'Gültigen Betrag wählen';
     const note=$('#donation-setup-note');
-    if(note){note.hidden=available;note.textContent=retry?'Die Zahlungsanbindung ist gerade nicht erreichbar.':donationCheckoutAvailable===false?'Spenden sind derzeit nicht möglich.':'Spendenfunktion wird geprüft …'}
+    if(note){note.hidden=!retry;note.textContent=retry?'Die Zahlungsanbindung ist gerade nicht erreichbar.':''}
   }
   function checkDonationReadiness(){
     if(donationCheckoutAvailable!==null)return Promise.resolve(donationCheckoutAvailable);
@@ -857,6 +963,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     shareCreate.hidden=false;
     shareCreate.disabled=false;
     shareCreate.textContent='Link erstellen';
+    shareCreate.removeAttribute('aria-busy');
     shareStatus.textContent='';
     setShareError();
     openFormDialog(shareDialog);
@@ -881,6 +988,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const context=shareContext;
     if(!isCurrentShare(context)||shareCreate.disabled||shareCreate.hidden)return;
     shareCreate.disabled=true;
+    shareCreate.setAttribute('aria-busy','true');
     swapText(shareCreate,'Link wird vorbereitet …');
     setShareError();
     try{
@@ -912,6 +1020,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }finally{
       if(isCurrentShare(context)){
         shareCreate.disabled=false;
+        shareCreate.removeAttribute('aria-busy');
         swapText(shareCreate,'Link erstellen');
       }
     }
@@ -1187,11 +1296,26 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function setDesignFields(themeId){
     const selected=cardThemes.themes.some(theme=>theme.id===themeId)?themeId:'';
     const inherited=cardThemes.getTheme(activeCardThemeId),options=[{id:'',name:'Aus Einstellungen übernehmen',caption:`Aktuell: ${inherited.name}`,theme:inherited},...cardThemes.themes.map(theme=>({id:theme.id,name:theme.name,caption:theme.description,theme}))];
-    return `<fieldset class="set-design-fields" aria-describedby="set-design-hint"><legend class="field-label">Kartendesign</legend><p class="field-hint" id="set-design-hint">Wähle die Farben direkt in der Vorschau. Jedes Design zeigt Vorder- und Rückseite und gilt nur für diesen Lernstapel.</p><div class="set-theme-grid" id="f-card-theme">${options.map((option,index)=>`<label class="set-theme-option${option.id===selected?' is-selected':''}${option.id===''?' set-theme-inherit':''}"><input class="set-theme-radio" type="radio" name="cardThemeId" value="${esc(option.id)}"${option.id===selected?' checked':''} aria-describedby="set-theme-caption-${index}"><span class="set-theme-copy"><span class="set-theme-title"><strong>${esc(option.name)}</strong><span class="set-theme-selected-label">${option.id===selected?'Ausgewählt':''}</span></span><small class="set-theme-caption" id="set-theme-caption-${index}">${esc(option.caption)}</small>${cardThemePreview(option.theme)}</span></label>`).join('')}</div><p class="field-hint">Das Design bleibt beim Verschieben erhalten und ist unabhängig von der Ordnerfarbe. Übernehmen mit „Speichern“ oder „Erstellen“.</p></fieldset>`;
+    return `<details id="set-design-picker" class="theme-picker">
+      <summary>
+        <span class="set-cover" aria-hidden="true"><span></span><span></span></span>
+        <span><strong>Kartendesign</strong><small class="set-design-current"></small></span>
+        <span class="management-chevron" aria-hidden="true"></span>
+      </summary>
+      <fieldset class="set-design-fields"><legend class="sr-only">Kartendesign für diesen Stapel</legend><div class="set-theme-grid" id="f-card-theme">${options.map((option,index)=>`<label class="set-theme-option${option.id===selected?' is-selected':''}${option.id===''?' set-theme-inherit':''}"><input class="set-theme-radio" type="radio" name="cardThemeId" value="${esc(option.id)}"${option.id===selected?' checked':''} aria-describedby="set-theme-caption-${index}"><span class="set-theme-copy"><span class="set-theme-title"><strong>${esc(option.name)}</strong><span class="set-theme-selected-label">${option.id===selected?'Ausgewählt':''}</span></span><small class="set-theme-caption" id="set-theme-caption-${index}">${esc(option.caption)}</small>${cardThemePreview(option.theme)}</span></label>`).join('')}</div></fieldset></details>`;
   }
   function bindSetDesign(){
+    const picker=$('#set-design-picker');
+    function describeSelection(){
+      const selected=$('.set-theme-radio:checked',picker);
+      const theme=cardThemes.getTheme(selected.value||activeCardThemeId);
+      showThemePreview($('summary',picker),theme);
+      swapText($('.set-design-current',picker),selected.value?theme.name:`Standard · ${theme.name}`);
+    }
+    describeSelection();
     $('#f-card-theme').addEventListener('change',event=>{
       if(!event.target.matches('.set-theme-radio'))return;
+      describeSelection();
       document.querySelectorAll('.set-theme-option').forEach(option=>{const selected=option.querySelector('.set-theme-radio').checked;option.classList.toggle('is-selected',selected);option.querySelector('.set-theme-selected-label').textContent=selected?'Ausgewählt':''});
     });
   }
@@ -1326,6 +1450,15 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     else reorderItem(type,itemId,target.id,placement);
   });
   const searchIcon='<svg class="library-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  function bindSearchEscape(input){
+    input.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||!input.value||event.isComposing)return;
+      event.preventDefault();
+      event.stopPropagation();
+      input.value='';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+  }
   function renderLibrarySearch(){
     if(activeSet||view==='donations'||librarySorting||!data.subjects.length)return;
     const scope=`${view}:${activeSubject||''}:${activeFolder||''}`;
@@ -1333,7 +1466,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const heading=$('.page-heading, .subpage-heading');if(!heading)return;
     const toolbar=document.createElement('div');toolbar.className='library-search-toolbar';
     const location=activeFolder?folder(activeFolder)?.name:activeSubject?subject(activeSubject)?.name:'Bibliothek';
-    toolbar.innerHTML=`<div class="library-search">${searchIcon}<input id="library-search" type="search" aria-label="${esc(location)} durchsuchen" autocomplete="off" placeholder="${activeSubject?'Karten, Namen oder Ablageorte suchen':'Fächer, Stapel oder Karten suchen'}" value="${esc(librarySearchQuery)}"><button class="icon-button library-search-clear" type="button" aria-label="Suche zurücksetzen" title="Suche zurücksetzen" hidden><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg></button></div><span class="library-search-summary" role="status"></span>`;
+    toolbar.innerHTML=`<div class="library-search">${searchIcon}<input id="library-search" type="search" aria-label="${esc(location)} durchsuchen" autocomplete="off" placeholder="${activeSubject?'Karten und Stapel suchen':'Bibliothek durchsuchen'}" value="${esc(librarySearchQuery)}"><button class="icon-button library-search-clear" type="button" aria-label="Suche zurücksetzen" title="Suche zurücksetzen" hidden><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg></button></div><span class="library-search-summary" role="status"></span>`;
     heading.after(toolbar);
     const results=document.createElement('div');results.className='library-search-results';results.hidden=true;toolbar.after(results);
     results.addEventListener('toggle', showCardMatch, true);
@@ -1345,6 +1478,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       refreshLibrarySearch();
     }
     search.addEventListener('input',updateSearch);
+    bindSearchEscape(search);
     $('.library-search-clear').onclick=()=>{search.value='';updateSearch();search.focus()};
     refreshLibrarySearch();
   }
@@ -1405,13 +1539,13 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function renderLibrary(){
     activeSubject=null;activeFolder=null;activeSet=null;
     const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,index)}">${subjectCardContents(item,icons[index%icons.length],true)}${sortControls('subject',item)}</article>`).join('');
-    $('#content').innerHTML=`<div class="page-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">Deine Fächer, Ordner und Lernstapel.</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject"><span class="create-plus" aria-hidden="true">＋</span> Fach anlegen</button><button class="primary-button" id="home-create-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer <span class="count-label">${data.subjects.length}</span></h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
+    $('#content').innerHTML=`<div class="page-heading library-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">${data.subjects.length?`${data.subjects.length} ${data.subjects.length===1?'Fach':'Fächer'} · ${data.sets.length} Lernstapel · ${data.cards.length} ${data.cards.length===1?'Karte':'Karten'}`:'Dein Platz für Fächer und Lernstapel'}</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject"><span class="create-plus" aria-hidden="true">＋</span> Fach anlegen</button><button class="primary-button" id="home-create-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer</h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
     $('#home-add-subject')?.addEventListener('click',()=>openEntity('subject'));
     $('#home-create-set')?.addEventListener('click',()=>openEntity('set'));
     bindSubjectCards();bindSetCards();
   }
   function empty(title,copy,showLibraryLink=false){
-    return `<div class="empty-state"><h2>${title}</h2><p>${copy}</p>${showLibraryLink?'<button type="button" class="quiet-button" id="empty-to-library">Zur Bibliothek</button>':''}</div>`;
+    return `<div class="empty-state"><span class="empty-stack" aria-hidden="true"><span></span><span></span></span><h2>${title}</h2><p>${copy}</p>${showLibraryLink?'<button type="button" class="quiet-button" id="empty-to-library">Zur Bibliothek</button>':''}</div>`;
   }
   function bindSubjectCards(root=document){
     root.querySelectorAll('[data-open-subject]').forEach(element=>{
@@ -1434,10 +1568,15 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function setCard(set,index,group,linked=false){
     const parent=folder(set.folderId),sub=subject(set.subjectId),theme=cardThemes.getTheme(cardThemes.resolveSetThemeId(set,activeCardThemeId));
     const total=countSetCards(set.id),round=window.WortwerkModel.getLastFullRound(set);
-    return `<article class="set-card" ${sortAttributes('set',set)} tabindex="0" data-open-set="${esc(set.id)}" style="--set-front:${theme.front.surface};--set-back:${theme.back.surface}">
-      <div class="set-card-top"><span class="set-cover" data-organise-handle aria-hidden="true"><span></span><span></span></span>${itemActions('set',set,{inExam:view==='tests',linked,count:group?.length})}</div>
-      <div class="set-card-meta">${esc(view==='tests'&&sub?[sub.name,parent?.name].filter(Boolean).join(' / '):parent?.name||sub?.name||'Fach')}</div>
-      <h2>${esc(set.name)}</h2>
+    return `<article class="set-card" ${sortAttributes('set',set)} tabindex="0" data-open-set="${esc(set.id)}" ${theme.id===set.cardThemeId?'':'data-inherit-theme'} style="--set-front:${theme.front.surface};--set-back:${theme.back.surface}">
+      <div class="set-card-top">
+        <span class="set-cover" data-organise-handle aria-hidden="true"><span></span><span></span></span>
+        <div class="set-card-heading">
+          <div class="set-card-meta">${esc(view==='tests'&&sub?[sub.name,parent?.name].filter(Boolean).join(' / '):parent?.name||sub?.name||'Fach')}</div>
+          <h2>${esc(set.name)}</h2>
+        </div>
+        ${itemActions('set',set,{inExam:view==='tests',linked,count:group?.length})}
+      </div>
       <div class="set-card-bottom">
         <div class="set-card-stats">
           <span>${total} ${total===1?'Karte':'Karten'}</span>
@@ -1525,7 +1664,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const progress=window.WortwerkModel.getSetProgress(cards);
     const positions=new Map(cards.map((card,index)=>[card.id,index]));
     const studyLabel=studyActionLabel(item.id);
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,`<button id="edit-set">Lernstapel bearbeiten</button><button data-move-item="set" data-item-id="${esc(item.id)}">Lernstapel verschieben …</button><button id="swap-card-sides" ${cards.length?'':'disabled'}>Vorder- und Rückseiten tauschen</button><button class="danger-action" id="delete-set">Lernstapel löschen</button>`)}</div>${cards.length?`<section class="study-banner" aria-labelledby="learning-progress-title"><div class="learning-progress-copy"><h2 id="learning-progress-title">Letzter vollständiger Durchgang</h2><p>${round?`${round.percentage} % gewusst · ${round.known} von ${round.cardCount} richtig`:'Noch kein Ergebnis'}</p>${libraryProgressBar(round)}<small class="study-progress-caption">Über alle Lernrunden · ${progress.secure} sicher · ${progress.practice} zu üben · ${progress.new} neu</small></div><div class="study-banner-actions"><button class="primary-button" id="start-study">${studyLabel}</button><button class="quiet-button" id="reset-progress">Lernfortschritt zurücksetzen</button></div></section>`:''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?renderCardList(cards,positions):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,`<button id="edit-set">Lernstapel bearbeiten</button><button data-move-item="set" data-item-id="${esc(item.id)}">Lernstapel verschieben …</button><button id="swap-card-sides" ${cards.length?'':'disabled'}>Vorder- und Rückseiten tauschen</button><button class="danger-action" id="delete-set">Lernstapel löschen</button>`)}</div>${cards.length?studySummary(round,progress,studyLabel):''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?renderCardList(cards,positions):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSet=null;activeFolder=item.folderId||null;render()};$('#edit-set').onclick=()=>editEntity('set',item.id);$('#delete-set').onclick=()=>deleteSet(item.id);$('#start-study')?.addEventListener('click',()=>beginStudy(item.id));$('#reset-progress')?.addEventListener('click',()=>openResetProgress(item.id));$('#swap-card-sides').onclick=()=>swapSetSides(item.id);$('#add-card').onclick=()=>openEntity('card');$('#import-this').onclick=()=>openImport(item.id);
     bindCardList(cards,positions);bindSubjectCards();
     if(isExam(returnExam)){
@@ -1534,12 +1673,58 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       $('#go-back').onclick=()=>openExam(returnExam.id);
     }
   }
+  function actionIcon(path){
+    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  }
+  function studySummary(round,progress,studyLabel){
+    const result=round
+      ? `<strong>${round.percentage} %</strong> ${round.known} von ${round.cardCount} gewusst`
+      : 'Noch kein Ergebnis';
+    return `<section class="study-banner" aria-labelledby="learning-progress-title">
+      <div class="learning-progress-copy">
+        <h2 id="learning-progress-title">Letzter vollständiger Durchgang</h2>
+        <p>${result}</p>
+        ${libraryProgressBar(round)}
+        <small class="study-progress-caption"><span>Alle Lernrunden</span> <b>${progress.secure}</b> sicher · <b>${progress.practice}</b> zu üben · <b>${progress.new}</b> neu</small>
+      </div>
+      <div class="study-banner-actions">
+        <button class="primary-button" id="start-study">${actionIcon('M6 4 20 12 6 20Z')}${studyLabel}</button>
+        <button class="icon-button" id="reset-progress" title="Lernfortschritt zurücksetzen" aria-label="Lernfortschritt zurücksetzen">${actionIcon('M3 4v6h6M3.4 10a9 9 0 1 1 1.4 7')}</button>
+      </div>
+    </section>`;
+  }
+  function pageCount(page){
+    if(!cardListQuery && page.cards.length===page.total)return '';
+    if(page.cards.length===page.total)return `${page.total} Treffer`;
+    return `${page.cards.length} von ${page.total} ${cardListQuery?'Treffern':'Karten'}`;
+  }
   function renderCardList(cards,positions){
     const page=cardListPage(cards,cardListQuery,cardListLimit);
-    return `<div class="card-list-toolbar"><label class="card-search">${searchIcon}<span class="sr-only">Lernkarten durchsuchen</span><input type="search" id="card-search" placeholder="Begriffe oder Beispielsätze suchen" value="${esc(cardListQuery)}"></label><span class="card-list-count" role="status">${page.cards.length} von ${page.total} ${cardListQuery?(page.total===1?'Treffer':'Treffern'):(page.total===1?'Karte':'Karten')}</span></div><div id="card-list-results">${cardRows(page,positions,cards.length)}</div>`;
+    return `<div class="card-list-toolbar">
+      <label class="card-search">${searchIcon}<span class="sr-only">Lernkarten durchsuchen</span><input type="search" id="card-search" placeholder="Karten durchsuchen" value="${esc(cardListQuery)}"></label>
+      <span class="card-list-count" role="status">${pageCount(page)}</span>
+    </div><div id="card-list-results">${cardRows(page,positions,cards.length)}</div><span id="card-move-status" class="sr-only" role="status"></span>`;
+  }
+  function cardRow(card,index,total){
+    const id=esc(card.id), progress=window.WortwerkModel.getCardProgress(card);
+    const label=progress.state==='secure'?'Sicher':progress.state==='practice'?'Zu üben':'Neu';
+    const attempts=progress.attempts?` · ${progress.attempts} ${progress.attempts===1?'Versuch':'Versuche'}`:'';
+    return `<div class="flash-row" data-card-key="${id}">
+      <div class="term">${cardSideMarkup(card,'front')}<small class="flash-progress" data-state="${esc(progress.state)}">${label}${attempts}</small></div>
+      <div class="definition">${cardSideMarkup(card,'back')}</div>
+      <div class="row-actions">
+        <button data-move-card="${id}" data-direction="-1" aria-label="Karte nach oben verschieben" title="Karte nach oben verschieben" ${index===0?'disabled':''}>${actionIcon('M5 11l7-7 7 7M12 4v16')}</button>
+        <button data-move-card="${id}" data-direction="1" aria-label="Karte nach unten verschieben" title="Karte nach unten verschieben" ${index===total-1?'disabled':''}>${actionIcon('M5 13l7 7 7-7M12 20V4')}</button>
+        <button data-edit-card="${id}" aria-label="Karte bearbeiten" title="Karte bearbeiten">${actionIcon('m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1Z')}</button>
+        <button data-delete-card="${id}" aria-label="Karte löschen" title="Karte löschen">${actionIcon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7')}</button>
+      </div>
+    </div>`;
   }
   function cardRows(page,positions,total){
-    return `${page.total?'<div class="card-list-columns" aria-hidden="true"><span>Vorderseite</span><span>Rückseite</span><span></span></div>':''}<div class="card-list">${page.cards.map(card=>{const index=positions.get(card.id),progress=window.WortwerkModel.getCardProgress(card),label=progress.state==='secure'?'Sicher':progress.state==='practice'?'Zu üben':'Neu';return `<div class="flash-row"><div class="term">${cardSideMarkup(card,'front')}<small class="flash-progress">${label} · ${progress.attempts} ${progress.attempts===1?'Versuch':'Versuche'}</small></div><div class="definition">${cardSideMarkup(card,'back')}</div><div class="row-actions"><button data-move-card="${esc(card.id)}" data-direction="-1" aria-label="Karte nach oben verschieben" title="Karte nach oben verschieben" ${index===0?'disabled':''}>↑</button><button data-move-card="${esc(card.id)}" data-direction="1" aria-label="Karte nach unten verschieben" title="Karte nach unten verschieben" ${index===total-1?'disabled':''}>↓</button><button data-edit-card="${esc(card.id)}" aria-label="Karte bearbeiten" title="Karte bearbeiten">✎</button><button data-delete-card="${esc(card.id)}" aria-label="Karte löschen" title="Karte löschen">×</button></div></div>`}).join('')}</div>${!page.total?'<p class="section-note">Keine passenden Karten. Versuche einen anderen Suchbegriff.</p>':''}${page.cards.length<page.total?'<button type="button" class="quiet-button card-list-more" id="card-list-more">Weitere 100 Karten anzeigen</button>':''}`;
+    if(!page.total)return '<p class="section-note">Keine passenden Karten. Versuche einen anderen Suchbegriff.</p>';
+    return `<div class="card-list-columns" aria-hidden="true"><span>Vorderseite</span><span>Rückseite</span><span></span></div>
+      <div class="card-list">${page.cards.map(card=>cardRow(card,positions.get(card.id),total)).join('')}</div>
+      ${page.cards.length<page.total?'<button type="button" class="quiet-button card-list-more" id="card-list-more">Weitere 100 Karten anzeigen</button>':''}`;
   }
   function bindCardList(cards,positions){
     const search=$('#card-search'),results=$('#card-list-results'),count=$('.card-list-count');
@@ -1547,9 +1732,47 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     function refresh(){
       const page=cardListPage(cards,cardListQuery,cardListLimit);
       results.innerHTML=cardRows(page,positions,cards.length);
-      const unit=cardListQuery?(page.total===1?'Treffer':'Treffern'):(page.total===1?'Karte':'Karten');
-      count.textContent=`${page.cards.length} von ${page.total} ${unit}`;
+      count.textContent=pageCount(page);
     }
+    function moveRow(button,key,direction){
+      const from=positions.get(key),to=from+direction;
+      if(!window.WortwerkModel.moveCardInOrder(cards,key,direction,new Date().toISOString()))return;
+      [cards[from],cards[to]]=[cards[to],cards[from]];
+      positions.set(key,to);
+      positions.set(cards[from].id,from);
+      save();
+
+      let row=button.closest('.flash-row'),animateMove;
+      const keyboard=button.matches(':focus-visible');
+      const neighbour=direction>0?row.nextElementSibling:row.previousElementSibling;
+      if(neighbour?.dataset.cardKey===cards[from].id){
+        const rows=[row,neighbour];
+        const before=allowsMotion()?rows.map(node=>node.getBoundingClientRect().top):null;
+        rows.forEach(stopMotion);
+        if(direction>0)neighbour.after(row);
+        else neighbour.before(row);
+        for(const node of rows){
+          const index=positions.get(node.dataset.cardKey);
+          node.querySelector('[data-direction="-1"]').disabled=index===0;
+          node.querySelector('[data-direction="1"]').disabled=index===cards.length-1;
+        }
+        if(before){
+          const offsets=rows.map((node,i)=>before[i]-node.getBoundingClientRect().top);
+          animateMove=()=>rows.forEach((node,i)=>play(node,[{translate:`0 ${offsets[i]}px`},{translate:'0 0'}],190));
+        }
+      }else{
+        // A filtered-out neighbour or a move across the pagination boundary.
+        if(direction>0&&!neighbour&&to>=cardListLimit&&!cardListQuery.trim())cardListLimit+=100;
+        refresh();
+        row=results.querySelector(`[data-card-key="${CSS.escape(key)}"]`);
+      }
+      const target=row?.querySelector(`[data-direction="${direction}"]:enabled`)||row?.querySelector('[data-move-card]:enabled');
+      target?.focus({preventScroll:true});
+      if(keyboard)target?.scrollIntoView({block:'nearest'});
+      animateMove?.();
+      $('#card-move-status').textContent=`Karte auf Position ${to+1} von ${cards.length} verschoben.`;
+    }
+    bindSearchEscape(search);
     search.oninput=()=>{
       dissolveSearch(search,cardListQuery);
       cardListQuery=search.value;cardListLimit=100;refresh();
@@ -1558,7 +1781,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       const button=event.target.closest('button');
       if(!button||button.disabled)return;
       const {moveCard:move,editCard:edit,deleteCard:remove}=button.dataset;
-      if(move)moveCard(move,Number(button.dataset.direction));
+      if(move)moveRow(button,move,Number(button.dataset.direction));
       else if(edit)editCard(edit);
       else if(remove)deleteCard(remove);
       else if(button.id==='card-list-more'){
@@ -1598,9 +1821,12 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function cardSideFields(card,side,label,placeholder){
     const {term,exampleSentence,verb}=cardSideContent(card,side);
     const fields=verb?verbSideFields(side,label,verb):`<label class="field-label" for="f-${side}">${label}</label><textarea id="f-${side}" name="${side}" rows="3" maxlength="${side==='front'?2000:3000}" required placeholder="${placeholder}">${esc(term)}</textarea>`;
-    return fields+`<label class="field-label" for="f-${side}-example">Beispielsatz auf der ${label} <span class="optional-label">(optional)</span></label><textarea id="f-${side}-example" name="${side}ExampleSentence" rows="2" maxlength="3000" placeholder="Ein Beispielsatz zur ${label}">${esc(exampleSentence)}</textarea>`;
+    return `<div class="card-side-fields">${fields}<label class="field-label" for="f-${side}-example">Beispielsatz <span class="optional-label">(optional)</span></label><textarea id="f-${side}-example" name="${side}ExampleSentence" rows="2" maxlength="3000" aria-label="Beispielsatz auf der ${label}" placeholder="Ein Satz mit dem Begriff">${esc(exampleSentence)}</textarea></div>`;
   }
-  function fillForm(type,entity){const dialog=$('#form-dialog');dialog.classList.toggle('has-set-design',type==='set');dialog.classList.toggle('has-subject-appearance',type==='subject');dialog.classList.toggle('has-folder-appearance',type==='folder');$('#form-save-error').hidden=true;$('#form-save-error').textContent='';const title=entity?`Bearbeite ${{subject:'Fach',folder:'Ordner',set:'Lernstapel',card:'Lernkarte'}[type]}`:({subject:'Fach anlegen',folder:'Ordner anlegen',set:'Lernstapel erstellen',card:'Lernkarte erstellen'})[type];$('#form-title').textContent=title;$('#form-eyebrow').textContent=entity?'BEARBEITEN':'NEU IN DEINER BIBLIOTHEK';$('#form-submit').textContent=entity?'Speichern':'Erstellen';let fields='';const input=(name,label,value='',placeholder='',required=true)=>`<label class="field-label" for="f-${name}">${label}</label><input id="f-${name}" name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="100" ${required?'required':''}>`;
+  function fillForm(type,entity){
+    const dialog=$('#form-dialog');
+    dialog.dataset.editor=type;
+    dialog.classList.toggle('has-set-design',type==='set');dialog.classList.toggle('has-subject-appearance',type==='subject');dialog.classList.toggle('has-folder-appearance',type==='folder');$('#form-save-error').hidden=true;$('#form-save-error').textContent='';const title=entity?`${{subject:'Fach',folder:'Ordner',set:'Lernstapel',card:'Lernkarte'}[type]} bearbeiten`:({subject:'Fach anlegen',folder:'Ordner anlegen',set:'Lernstapel erstellen',card:'Lernkarte erstellen'})[type];$('#form-title').textContent=title;$('#form-eyebrow').textContent=type==='card'?setById(activeSet)?.name||'Lernstapel':'Bibliothek';$('#form-submit').textContent=entity?'Speichern':'Erstellen';let fields='';const input=(name,label,value='',placeholder='',required=true)=>`<label class="field-label" for="f-${name}">${label}</label><input id="f-${name}" name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" maxlength="100" ${required?'required':''}>`;
     if(type==='subject'){
       const subjectIndex=entity?data.subjects.indexOf(entity):data.subjects.length;
       const selectedEmoji=entity?.emoji||entity?.icon||(entity?icons[subjectIndex%icons.length]:'📚');
@@ -1616,14 +1842,14 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(type==='set'){
       const contextSubject=formContext?.defaultSubjectId||activeSubject||data.subjects[0]?.id||'';
       const subjectId=entity?.subjectId||contextSubject;
-      const subjectChoice=!entity?`<label class="field-label" for="f-subject">Fach <span class="optional-label">(optional)</span></label><select id="f-subject" name="subjectId"><option value="">${data.subjects.length?'Standardfach':'Fach wird bei Bedarf angelegt'}</option>${data.subjects.map(item=>`<option value="${esc(item.id)}" ${item.id===contextSubject?'selected':''}>${esc(item.name)}</option>`).join('')}</select>`:'';
+      const subjectChoice=!entity?`<label class="field-label" for="f-subject">Fach</label><select id="f-subject" name="subjectId"><option value="">${data.subjects.length?'Standardfach':'Fach wird bei Bedarf angelegt'}</option>${data.subjects.map(item=>`<option value="${esc(item.id)}" ${item.id===contextSubject?'selected':''}>${esc(item.name)}</option>`).join('')}</select>`:'';
       const folderId=entity?entity.folderId||'':(formContext?.defaultFolderId&&folder(formContext.defaultFolderId)?.subjectId===subjectId?formContext.defaultFolderId:activeFolder&&folder(activeFolder)?.subjectId===subjectId?activeFolder:'');
-      fields=subjectChoice+input('name',entity?'Name des Lernstapels':'Name des Lernstapels <span class="optional-label">(optional)</span>',entity?.name,window.WortwerkModel.nextSetName(data.sets,subjectId||'__default__',folderId||null),Boolean(entity))+`${entity?'':'<div class="field-hint">Ohne Eingabe erhält der Stapel automatisch einen Namen.</div>'}<label class="field-label" for="f-folder">Ordner <span class="optional-label">(optional)</span></label><select id="f-folder" name="folderId"><option value="">${subjectFolders(subjectId).length?'Kein Ordner':'Ohne Ordner'}</option>${subjectFolders(subjectId).map(f=>`<option value="${esc(f.id)}" ${folderId===f.id?'selected':''}>${esc(folderLabel(f))}</option>`).join('')}</select><div class="field-hint">Ohne Ordner liegt der Stapel direkt im Fach.</div>`
+      fields=input('name',entity?'Name des Lernstapels':'Name des Lernstapels <span class="optional-label">(optional)</span>',entity?.name,window.WortwerkModel.nextSetName(data.sets,subjectId||'__default__',folderId||null),Boolean(entity))+`${entity?'':'<div class="field-hint">Leer lassen, um den Vorschlag zu übernehmen.</div>'}<div class="set-location">${subjectChoice?`<div>${subjectChoice}</div>`:''}<div><label class="field-label" for="f-folder">Ordner</label><select id="f-folder" name="folderId"><option value="">Ohne Ordner</option>${subjectFolders(subjectId).map(f=>`<option value="${esc(f.id)}" ${folderId===f.id?'selected':''}>${esc(folderLabel(f))}</option>`).join('')}</select></div></div>`
     }
     if(type==='set'){
       const speechSide=entity?.frenchSpeechSide||(formContext?.copyCards?.length?setById(session?.setId)?.frenchSpeechSide:null)||'auto';
       const speechOptions=[['auto','Automatisch'],['back','Rückseite'],['front','Vorderseite'],['off','Aus']];
-      fields+=`<label class="field-label" for="f-french-speech">Französische Aussprache</label><select id="f-french-speech" name="frenchSpeechSide" aria-describedby="f-french-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speechSide===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-french-speech-hint">«Automatisch» liest bei Französisch-Stapeln die Rückseite vor, bei Verbkarten die französische Seite.</p>`;
+      fields+=`<label class="field-label" for="f-french-speech">Französische Aussprache</label><select id="f-french-speech" name="frenchSpeechSide" aria-describedby="f-french-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speechSide===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-french-speech-hint">Bei Französisch-Stapeln liest die App automatisch die Rückseite vor, bei Verben die französische Seite.</p>`;
       fields+=setDesignFields(entity?.cardThemeId||'');
     }
     if(type==='card'){
@@ -1632,7 +1858,20 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
         '<div class="field-hint">Beginne jeden Stichpunkt auf einer neuen Zeile mit «•».</div>';
     }
     $('#form-fields').innerHTML=fields;if(type==='subject'||type==='folder')bindColourPicker();if(type==='subject')bindSubjectAppearance();if(type==='set'){bindSetSubject();bindSetDesign()}$('#form-submit').onclick=e=>{e.preventDefault();submitEntity()};$('#entity-form').onsubmit=e=>{e.preventDefault();submitEntity()}}
-  function bindSetSubject(){const selector=$('#f-subject');if(!selector)return;selector.addEventListener('change',()=>{$('#f-folder').innerHTML=`<option value="">Ohne Ordner</option>${subjectFolders(selector.value).map(item=>`<option value="${esc(item.id)}">${esc(folderLabel(item))}</option>`).join('')}`})}
+  function bindSetSubject(){
+    const selector=$('#f-subject'),location=$('#f-folder'),name=$('#f-name');
+    if(!selector)return;
+    const defaultId=formContext.defaultSubjectId||activeSubject||data.subjects[0]?.id||'';
+    const suggestName=()=>{
+      name.placeholder=window.WortwerkModel.nextSetName(data.sets,selector.value||defaultId||'__default__',location.value||null);
+    };
+    selector.addEventListener('change',()=>{
+      const folders=subjectFolders(selector.value||defaultId);
+      location.innerHTML=`<option value="">Ohne Ordner</option>${folders.map(item=>`<option value="${esc(item.id)}">${esc(folderLabel(item))}</option>`).join('')}`;
+      suggestName();
+    });
+    location.addEventListener('change',suggestName);
+  }
   function bindSubjectAppearance(){
     const emojiInput=$('#f-emoji'),emojiEntry=$('#emoji-entry'),current=$('#emoji-current'),grid=$('.emoji-grid');
     const preview=$('#subject-card-preview'),name=$('#f-name');
@@ -1654,7 +1893,15 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       grid.querySelectorAll('[data-emoji]').forEach(button=>{button.hidden=!!query&&!button.dataset.search.includes(query)});
     });
   }
-  async function submitEntity(){if(!formContext||entitySaving||librarySortSaving)return;const type=formContext.type;const form=$('#entity-form');if(!form.reportValidity())return;const creationEvent=!formContext.key?{subject:'subject_created',folder:'folder_created',set:'deck_created',card:'flashcard_created'}[type]:null,activityTicket=analyticsTicket();const awaitSave=['subject','folder'].includes(type)||(type==='set'&&!formContext.copyCards?.length),owner=data,snapshot=awaitSave?{subjects:structuredClone(data.subjects),folders:structuredClone(data.folders),sets:structuredClone(data.sets)}:null,previousLocation={activeSubject,activeFolder,activeSet,view,examReturnId};$('#form-save-error').hidden=true;const fd=new FormData(form);let successNotice=null;if(type==='subject'){const v={name:fd.get('name').trim(),color:fd.get('color'),emoji:fd.get('emoji')||'📚'};if(!v.name){toast('Der Fachname darf nicht leer sein.');return} if(formContext.key)Object.assign(subject(formContext.key),v,{updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const s={id:id(),...v,icon:v.emoji,createdAt:timestamp,updatedAt:timestamp};s.position=window.WortwerkModel.nextLibraryPosition(data,'subject',s);data.subjects.push(s);activeSubject=s.id;activeFolder=null}}
+  async function submitEntity(){if(!formContext||entitySaving||librarySortSaving)return;const type=formContext.type;const form=$('#entity-form');
+    for(const field of form.querySelectorAll('input[required], textarea[required]')){
+      if(field.value&&!field.value.trim()&&!field.validity.customError){
+        field.setCustomValidity('Gib hier bitte mehr als nur Leerzeichen ein.');
+        field.addEventListener('input',()=>field.setCustomValidity(''),{once:true});
+      }
+    }
+    if(!form.reportValidity())return;
+    const creationEvent=!formContext.key?{subject:'subject_created',folder:'folder_created',set:'deck_created',card:'flashcard_created'}[type]:null,activityTicket=analyticsTicket();const awaitSave=['subject','folder'].includes(type)||(type==='set'&&!formContext.copyCards?.length),owner=data,snapshot=awaitSave?{subjects:structuredClone(data.subjects),folders:structuredClone(data.folders),sets:structuredClone(data.sets)}:null,previousLocation={activeSubject,activeFolder,activeSet,view,examReturnId};$('#form-save-error').hidden=true;const fd=new FormData(form);let successNotice=null;if(type==='subject'){const v={name:fd.get('name').trim(),color:fd.get('color'),emoji:fd.get('emoji')||'📚'};if(!v.name){toast('Der Fachname darf nicht leer sein.');return} if(formContext.key)Object.assign(subject(formContext.key),v,{updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const s={id:id(),...v,icon:v.emoji,createdAt:timestamp,updatedAt:timestamp};s.position=window.WortwerkModel.nextLibraryPosition(data,'subject',s);data.subjects.push(s);activeSubject=s.id;activeFolder=null}}
     if(type==='folder'){const name=fd.get('name').trim();if(!name){toast('Der Ordnername darf nicht leer sein.');return}if(!activeSubject||!subject(activeSubject)){toast('Wähle zuerst ein Fach für den Ordner.');return}if(formContext.key)Object.assign(folder(formContext.key),{name,color:fd.get('color'),updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const created={id:id(),name,color:fd.get('color'),subjectId:activeSubject,parentId:activeFolder||null,createdAt:timestamp,updatedAt:timestamp};created.position=window.WortwerkModel.nextLibraryPosition(data,'folder',created);data.folders.push(created)}}
     if(type==='set'){
       const existing=formContext.key?setById(formContext.key):null;
@@ -1720,7 +1967,6 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }else{const pending=save();if(creationEvent)trackSaved(pending,owner,activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();if(!keepStudyView)render();if(successNotice)toast(successNotice)}
   }
   $('#form-dialog').addEventListener('cancel',event=>{if(entitySaving)event.preventDefault()});
-  function moveCard(key,direction){if(!window.WortwerkModel.moveCardInOrder(setCards(activeSet),key,direction,new Date().toISOString()))return;save();render()}
   function editCard(key){const c=data.cards.find(x=>x.id===key);if(!c)return;formContext={type:'card',key};fillForm('card',c);openFormDialog($('#form-dialog'))}
   function deleteCard(key){const card=data.cards.find(c=>c.id===key);if(!card||!confirm('Diese Lernkarte dauerhaft löschen?'))return;data.cards=data.cards.filter(c=>c.id!==key);save();render()}
   function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Tests, Lernstapeln und Karten dauerhaft löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
@@ -1809,9 +2055,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(pendingImportFile){swapText(button,'Datei wird gelesen …');button.disabled=true;hint.textContent='Die Vorschau wird vorbereitet.';return}
     if(!importChecked){swapText(button,'Import prüfen');button.disabled=!$('#import-text').value.trim();hint.textContent=button.disabled?'Füge Lernmaterial ein oder wähle eine Textdatei.':'Mit «Import prüfen» öffnest du die Vorschau.';return}
     if(importHasErrors){
-      swapText(button,'Eingaben korrigieren');button.disabled=true;
+      swapText(button,'Zum ersten Fehler');button.disabled=false;
       if(importErrors.some(error=>error.correction))hint.textContent='Übernimm eine passende Korrektur in der Vorschau oder bearbeite die betroffene Zeile.';
-      else hint.textContent=importPreviewFormat?'Einige Zeilen sind ungültig. Korrigiere den Text oben und prüfe ihn erneut.':'Format konnte nicht erkannt werden. Wähle oben ein Format oder korrigiere die Zeilen.';
+      else hint.textContent=importPreviewFormat?'Korrigiere die markierte Zeile im Text und prüfe den Import erneut.':'Format konnte nicht erkannt werden. Wähle oben ein Format oder korrigiere die Zeilen.';
       return;
     }
     if(!importRows.length){swapText(button,'Keine Karten zum Erstellen');button.disabled=true;hint.textContent='Es sind keine gültigen Karten in der Vorschau.';return}
@@ -1834,14 +2080,22 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function updateImportPreview({preserveRemovals=false,reveal=false}={}){
     const text=$('#import-text').value;
+    const previousFormat=importPreviewFormat;
     importPreviewFormat=updateImportFormat();
     const mode=$('#import-mode input:checked').value;
     const parseText=window.WortwerkParser.parseImport;
     const result=importPreviewFormat==='french-verbs'?parseFrenchVerbImport(text)
       :importPreviewFormat==='learning-goals'?parseLearningGoalImport(text,parseText,{requireBullets:mode==='learning-goals'})
       :parseText(text);
+    // A suggested single-line correction must not discard edits in other preview rows.
+    const keptRows=preserveRemovals&&previousFormat===importPreviewFormat?new Map(importRows.map(row=>[row.line,row])):null;
     if(!preserveRemovals)importRemovedLines.clear();
-    importRows=result.rows.filter(row=>!importRemovedLines.has(row.line));importErrors=result.errors;importChecked=true;importHasErrors=result.errors.length>0;importPreviewLimit=100;
+    importRows=result.rows.filter(row=>!importRemovedLines.has(row.line));
+    if(keptRows)importRows=importRows.map(row=>keptRows.get(row.line)??row);
+    importErrors=result.errors;
+    importChecked=true;
+    importHasErrors=result.errors.length>0;
+    importPreviewLimit=100;
     renderImportPreview();
     if(reveal&&$('#import-preview').childElementCount)$('#import-review').scrollIntoView({block:'start'});
     if(importHasErrors)checkImportAppVersion();
@@ -1853,6 +2107,29 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       <div class="preview-back"><span class="sr-only">Rückseite</span>${cardSideMarkup(row,'back')}</div>
       <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
     </div>`;
+  }
+  function focusImportLine(error){
+    const input=$('#import-text');
+    const lines=input.value.split(/[\n\u2028\u2029]/u);
+    const line=(error?.line||1)-1;
+    if(line<0||line>=lines.length){input.focus();return}
+    const start=lines.slice(0,line).reduce((length,text)=>length+text.length+1,0);
+    input.focus();
+    input.setSelectionRange(start,start+lines[line].length);
+    // WebKit can select text outside the visible part of a textarea. Measure the
+    // prefix at the same wrap width, without changing the input or its undo history.
+    if(input.scrollHeight>input.clientHeight){
+      const measure=document.createElement('textarea');
+      measure.tabIndex=-1;
+      measure.setAttribute('aria-hidden','true');
+      measure.style.cssText=`position:absolute;visibility:hidden;overflow:hidden;min-height:0;height:0;border:0;width:${input.clientWidth}px`;
+      measure.value=input.value.slice(0,start)+'x';
+      input.after(measure);
+      const offset=measure.scrollHeight-input.clientHeight/2;
+      measure.remove();
+      input.scrollTop=offset;
+    }
+    input.scrollIntoView({block:'center'});
   }
   function renderImportPreview(){
     const preview=$('#import-preview'),verbs=importPreviewFormat==='french-verbs';
@@ -1884,7 +2161,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       </div>`;
     }).join('');
     const errors=importErrors.slice(0,100).map((error,index)=>`<div class="preview-line bad">
-      <span class="preview-index">Zeile ${error.line}</span>
+      <button type="button" class="preview-index" data-import-jump="${index}" aria-label="Zeile ${error.line} im Text bearbeiten">Zeile ${error.line}</button>
       <div class="preview-error"><strong>${esc(error.reason)}</strong><br><code>${esc(error.text)}</code>
         ${error.correction?`<button type="button" class="quiet-button" data-import-correct="${index}" aria-label="Korrektur übernehmen für Zeile ${error.line}">Korrektur übernehmen</button>`:''}
       </div>
@@ -1895,7 +2172,12 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       ${importErrors.length>100?'<p class="field-hint">Die Vorschau zeigt die ersten 100 Fehler. Korrigiere den Text und wähle «Import prüfen».</p>':''}
       ${rows}
       ${importRows.length>importPreviewLimit?`<p class="field-hint">${importPreviewLimit} von ${importRows.length} Karten angezeigt. Alle gültigen Karten werden übernommen.</p><button type="button" class="quiet-button" id="import-preview-more">Weitere 100 anzeigen</button>`:''}`:'';
-    $('#import-preview-more')?.addEventListener('click',()=>{importPreviewLimit+=100;renderImportPreview()});
+    $('#import-preview-more')?.addEventListener('click',()=>{
+      const from=importPreviewLimit;
+      importPreviewLimit+=100;
+      renderImportPreview();
+      preview.querySelector(`[data-import-front="${from}"],[data-import-remove="${from}"]`)?.focus();
+    });
     updateImportActionState();
   }
   $('#import-mode').addEventListener('change',()=>{updateImportFormat();resetImportPreview()});
@@ -1934,7 +2216,8 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     updateImportActionState();
   });
   $('#import-preview').addEventListener('click',event=>{
-    const {importCorrect,importRemove}=event.target.dataset;
+    const {importCorrect,importRemove,importJump}=event.target.dataset;
+    if(importJump!==undefined)return focusImportLine(importErrors[Number(importJump)]);
     if(importCorrect!==undefined){
       const {line,text,correction}=importErrors[Number(importCorrect)]||{};
       if(!correction)return;
@@ -1949,6 +2232,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       const [removed]=importRows.splice(Number(importRemove),1);
       if(removed)importRemovedLines.add(removed.line);
       renderImportPreview();
+      const removals=$('#import-preview').querySelectorAll('[data-import-remove]');
+      const next=removals[Math.min(Number(importRemove),removals.length-1)];
+      (next||$('#import-text')).focus({preventScroll:Boolean(next)});
     }
   });
   $('#import-file').addEventListener('change',async event=>{
@@ -1988,8 +2274,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     event.preventDefault();
     if(!$('#import-dialog').open||pendingImportFile)return;
     if(!importChecked){updateImportPreview({reveal:true});return}
+    if(importHasErrors)return focusImportLine(importErrors[0]);
     const setId=$('#import-set').value;
-    if(!setById(setId)||!importRows.length||importHasErrors||firstImportIssue())return;
+    if(!setById(setId)||!importRows.length||firstImportIssue())return;
     const rows=importRows.map(row=>{
       const bullets=row.requireBullets&&parseLearningGoalBullets(row.back);
       return bullets?{...row,back:formatLearningGoalBullets(bullets)}:row;
@@ -2438,7 +2725,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const result=appAppearance.setPreference(input.value);
     if(!result.persisted)toast('Die Darstellung gilt für diesen Besuch. Der Browser konnte sie nicht speichern.');
   });
-  $('#card-theme-open').onclick=()=>{closeNavigation();analytics.track('feature_used',{feature:'settings'});syncAppearanceOptions();renderCardThemeOptions();$('#donation-reminder-enabled').checked=isDonationReminderEnabled();openFormDialog(settingsDialog)};
+  $('#card-theme-open').onclick=()=>{closeNavigation();analytics.track('feature_used',{feature:'settings'});syncAppearanceOptions();$('#theme-picker').open=false;updateThemeSummary();$('#donation-reminder-enabled').checked=isDonationReminderEnabled();openFormDialog(settingsDialog)};
   $('#donation-reminder-enabled').addEventListener('change',event=>{
     const saved=setDonationReminderEnabled(event.currentTarget.checked);
     if(!saved)toast('Diese Einstellung konnte in diesem Browser nicht gespeichert werden.');
@@ -2622,6 +2909,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(saveStatus.dataset.state!==state)saveStatus.dataset.state=state;
     saveStatus.parentElement.classList.toggle('is-error',failed);
     saveRetry.hidden=!failed;
+    saveRetry.disabled=state==='pending';
   }
   window.addEventListener('library-save-start',()=>{unsavedChanges=true;showSaveStatus('Wird gespeichert …',saveFailed,'pending')});
   window.addEventListener('library-save-success',event=>{if(event.detail?.pending)return;unsavedChanges=false;saveFailed=false;showSaveStatus('Gespeichert',false,'saved')});

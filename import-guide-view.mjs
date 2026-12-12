@@ -4,23 +4,14 @@ import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './fr
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeText = value => String(value).replace(/[&<>"']/g, character => entities[character]);
 
-function previewCard(card, side, theme, cardSideMarkup) {
-  const colors = theme[side];
-  const style = [
-    ['--guide-card-surface', colors.surface],
-    ['--guide-card-text', colors.text],
-    ['--guide-card-muted', colors.muted],
-    ['--guide-card-border', colors.border],
-    ['--gender-masculine-color', colors['gender-masculine']],
-    ['--gender-feminine-color', colors['gender-feminine']],
-  ].map(([name, value]) => `${name}:${value}`).join(';');
-  return `<div class="guide-card guide-card-${side}" style="${style}">
+function previewCard(card, side, cardSideMarkup) {
+  return `<div class="guide-card guide-card-${side}">
     <span class="guide-card-label">${side === 'front' ? 'Vorderseite' : 'Rückseite'}</span>
     <div class="guide-card-copy">${cardSideMarkup(card, side)}</div>
   </div>`;
 }
 
-function promptPanel(format, index, theme, cardSideMarkup) {
+function promptPanel(format, index, cardSideMarkup) {
   const { id, label, purpose, source, card, prompt } = format;
   return `
     <section class="guide-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${index ? ' hidden' : ''}>
@@ -31,8 +22,8 @@ function promptPanel(format, index, theme, cardSideMarkup) {
       <figure class="guide-result">
         <figcaption class="guide-result-caption">Kartenvorschau</figcaption>
         <div class="guide-card-pair">
-          ${previewCard(card, 'front', theme, cardSideMarkup)}
-          ${previewCard(card, 'back', theme, cardSideMarkup)}
+          ${previewCard(card, 'front', cardSideMarkup)}
+          ${previewCard(card, 'back', cardSideMarkup)}
         </div>
       </figure>
       <div class="guide-prompt-box">
@@ -58,7 +49,7 @@ function promptPanel(format, index, theme, cardSideMarkup) {
     </section>`;
 }
 
-export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, learningGoalExample }) {
+export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learningGoalExample }) {
   const vocabulary = importGuideExamples[3];
   const [front, back] = vocabulary.split(' = ');
   const formats = [
@@ -96,7 +87,7 @@ export function renderImportGuide({ cardSideMarkup, theme, learningGoalPrompt, l
               ${compact ? `<small class="guide-tab-language">Französisch</small><strong class="guide-tab-compact">${compact}</strong>` : ''}
             </button>`).join('')}
         </div>
-        ${formats.map((format, index) => promptPanel(format, index, theme, cardSideMarkup)).join('')}
+        ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}
       </section>
       <section class="guide-section guide-workflow" aria-labelledby="guide-workflow-title">
         <h2 id="guide-workflow-title">Karten importieren</h2>

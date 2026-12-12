@@ -69,7 +69,7 @@
         <div class="wordmark auth-wordmark"><img src="/icons/icon-192.png" alt="" width="40" height="40"><span class="brand-copy"><span class="brand-name">Lernkarten Maker</span><small>DEIN LERNRAUM</small></span></div>
         <div class="auth-copy">
           <h1 id="auth-title">Deine Lernkarten</h1>
-          <p class="auth-description">Melde dich an, um deine Lernstapel zu öffnen oder deinen ersten Stapel zu erstellen.</p>
+          <p class="auth-description">Erstelle deinen ersten Stapel oder lerne dort weiter, wo du aufgehört hast.</p>
         </div>
         <button class="google-button" id="google-sign-in" type="button">
           <svg aria-hidden="true" viewBox="0 0 18 18" width="18" height="18"><path fill="#4285F4" d="M17.64 9.2c0-.62-.06-1.22-.16-1.8H9v3.4h4.84a4.14 4.14 0 0 1-1.8 2.72v2.22h2.92c1.7-1.57 2.68-3.88 2.68-6.54Z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.22c-.8.54-1.82.87-3.04.87-2.34 0-4.32-1.58-5.03-3.7H.96v2.28A9 9 0 0 0 9 18Z"/><path fill="#FBBC05" d="M3.97 10.77A5.42 5.42 0 0 1 3.69 9c0-.62.1-1.22.28-1.77V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.28Z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.5.46 3.43 1.36L15 2.37A8.57 8.57 0 0 0 9 0 9 9 0 0 0 .96 4.95l3.01 2.28c.71-2.12 2.69-3.65 5.03-3.65Z"/></svg>
@@ -105,7 +105,7 @@
         <span class="sr-only" id="auth-preview-status" role="status">Deutsch. die Erinnerung</span>
       </section>
     </section>
-    <footer class="auth-footer"><span>Lernkarten Maker</span><nav class="auth-legal-links" aria-label="Rechtliche Informationen"><a href="#legal=privacy" data-legal-page="privacy">Datenschutzerklärung</a><a href="#legal=terms" data-legal-page="terms">Nutzungsbedingungen</a><a href="#legal=imprint" data-legal-page="imprint">Impressum</a><a href="#legal=contact" data-legal-page="contact">Kontakt</a><a href="#legal=cookies" data-legal-page="cookies">Cookie-Einstellungen</a></nav></footer>
+    <footer class="auth-footer"><nav class="auth-legal-links" aria-label="Rechtliche Informationen"><a href="#legal=privacy" data-legal-page="privacy">Datenschutzerklärung</a><a href="#legal=terms" data-legal-page="terms">Nutzungsbedingungen</a><a href="#legal=imprint" data-legal-page="imprint">Impressum</a><a href="#legal=contact" data-legal-page="contact">Kontakt</a><a href="#legal=cookies" data-legal-page="cookies">Cookie-Einstellungen</a></nav></footer>
   </main>
   <dialog id="shared-library-dialog" class="dialog shared-library-dialog" aria-labelledby="shared-library-title">
     <form method="dialog">
@@ -291,7 +291,30 @@
     <form method="dialog">
       <div class="dialog-head"><div><h2 id="settings-title">Einstellungen</h2></div><button type="button" class="icon-button" id="settings-close" aria-label="Einstellungen schliessen" title="Schliessen">×</button></div>
       <div class="dialog-body" tabindex="0">
-        <p class="settings-description">Darstellung und Kartendesign werden sofort in diesem Browser gespeichert.</p>
+        <p class="settings-description">Deine Auswahl wird direkt in diesem Browser gespeichert.</p>
+        <section class="appearance-settings">
+          <fieldset class="appearance-options" id="appearance-options" aria-describedby="appearance-hint">
+            <legend>Darstellung</legend>
+            <p class="theme-choice-hint" id="appearance-hint">Die Kartenfarben bleiben beim Wechsel erhalten.</p>
+            <div class="appearance-choice-grid">
+              <label class="appearance-option" for="app-appearance-dark"><input type="radio" id="app-appearance-dark" name="app-appearance" value="dark" checked><span class="appearance-option-copy"><strong>Dunkel</strong><small>Graphit</small></span></label>
+              <label class="appearance-option" for="app-appearance-light"><input type="radio" id="app-appearance-light" name="app-appearance" value="light"><span class="appearance-option-copy"><strong>Hell</strong><small>Helle Oberfläche</small></span></label>
+              <label class="appearance-option" for="app-appearance-system"><input type="radio" id="app-appearance-system" name="app-appearance" value="system"><span class="appearance-option-copy"><strong>System</strong><small>Wie dein Gerät</small></span></label>
+            </div>
+          </fieldset>
+        </section>
+        <details class="theme-picker" id="theme-picker">
+          <summary>
+            <span class="set-cover" aria-hidden="true"><span></span><span></span></span>
+            <span><strong>Kartendesign</strong><small id="theme-current"></small></span>
+            <span class="management-chevron" aria-hidden="true"></span>
+          </summary>
+          <fieldset class="theme-choice-group">
+            <legend class="sr-only">Standarddesign wählen</legend>
+            <p class="theme-choice-hint">Gilt für Stapel ohne eigenes Design. Maskuline Artikel bleiben blau, feminine rot.</p>
+            <div id="card-theme-options" class="card-theme-options"></div>
+          </fieldset>
+        </details>
         <section class="app-install" id="app-install" aria-labelledby="app-install-title">
           <div class="app-install-heading">
             <div><h3 id="app-install-title">App auf deinem Gerät</h3><p id="app-install-description">Öffne die App direkt vom Home-Bildschirm, Dock oder Startmenü. Für die Anmeldung und deine Bibliothek brauchst du Internet.</p></div>
@@ -309,18 +332,6 @@
           </details>
           <p class="app-install-status" id="app-install-status" role="status"></p>
         </section>
-        <section class="appearance-settings">
-          <fieldset class="appearance-options" id="appearance-options" aria-describedby="appearance-hint">
-            <legend>Darstellung</legend>
-            <p class="theme-choice-hint" id="appearance-hint">Die Darstellung der App und die Kartenfarben wählst du getrennt.</p>
-            <div class="appearance-choice-grid">
-              <label class="appearance-option" for="app-appearance-dark"><input type="radio" id="app-appearance-dark" name="app-appearance" value="dark" checked><span class="appearance-option-copy"><strong>Dunkel</strong><small>Graphit</small></span></label>
-              <label class="appearance-option" for="app-appearance-light"><input type="radio" id="app-appearance-light" name="app-appearance" value="light"><span class="appearance-option-copy"><strong>Hell</strong><small>Helle Oberfläche</small></span></label>
-              <label class="appearance-option" for="app-appearance-system"><input type="radio" id="app-appearance-system" name="app-appearance" value="system"><span class="appearance-option-copy"><strong>System</strong><small>Wie dein Gerät</small></span></label>
-            </div>
-          </fieldset>
-        </section>
-        <fieldset class="theme-choice-group"><legend>Kartendesign</legend><p class="theme-choice-hint">Gilt für Stapel ohne eigenes Design. Maskuline Artikel sind immer blau, feminine rot.</p><div id="card-theme-options" class="card-theme-options"></div></fieldset>
         <section class="settings-reminder"><label class="settings-reminder-label" for="donation-reminder-enabled"><span><strong>Spendenhinweis beim Start anzeigen</strong><small>Erscheint höchstens alle drei Monate.</small></span><input id="donation-reminder-enabled" type="checkbox" checked></label></section>
         <section class="settings-legal"><h3>Rechtliches</h3><div class="settings-link-list"><button type="button" class="settings-link" data-legal-page="privacy"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 8 3v5c0 5-8 10-8 10S4 16 4 11V6l8-3Z"/><path d="m8 12 3 3 5-6"/></svg><span>Datenschutzerklärung</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="settings-link" data-legal-page="terms"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5Z"/><path d="M14 3v5h5M8 12h8M8 16h6"/></svg><span>Nutzungsbedingungen</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="settings-link" data-legal-page="imprint"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/></svg><span>Impressum</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="settings-link" data-legal-page="cookies"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c-1 3 2 6 5 5-1 3 1 5 4 4Z"/><path d="M8 8h.1M7 14h.1M12 17h.1M13 11h.1"/></svg><span>Cookie-Einstellungen</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="settings-link" data-legal-page="contact"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Kontakt</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><button type="button" class="settings-link" data-legal-page="report"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg><span>Inhalt melden</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></section>
         <section class="settings-account" hidden data-account-deletion-entry><h3>Konto und Daten</h3><div class="settings-link-list"><button type="button" class="settings-link privacy-danger" data-privacy-action="delete"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>Konto und Daten löschen</span><svg class="settings-link-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></section>
@@ -392,11 +403,11 @@
             <div id="study-write-verb-fields"></div>
           </fieldset>
           <button class="primary-button" id="study-write-submit" type="submit">Prüfen</button>
+          <div class="study-write-feedback" id="study-write-feedback" role="status" aria-atomic="true" hidden>
+            <strong id="study-write-verdict"></strong>
+            <div id="study-write-solution-row"><span class="study-write-solution-label">Lösung</span><span id="study-write-solution"></span></div>
+          </div>
         </form>
-        <div class="study-write-feedback" id="study-write-feedback" role="status" aria-atomic="true" hidden>
-          <strong id="study-write-verdict"></strong>
-          <div id="study-write-solution-row"><span class="study-write-solution-label">Lösung</span><span id="study-write-solution"></span></div>
-        </div>
       </div>
     </section>
     <section class="pairs-panel" id="study-pairs-panel" aria-labelledby="study-pairs-title" hidden>

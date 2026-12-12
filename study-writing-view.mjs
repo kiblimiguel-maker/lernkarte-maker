@@ -69,6 +69,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     stopMotion(input);
     input.value = '';
     input.readOnly = false;
+    input.setAttribute('aria-describedby', 'study-write-prompt study-write-example');
     rows = [];
     if (heading.parentElement === verbFields) form.before(heading);
     verbFields.replaceChildren();
@@ -85,7 +86,8 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
   }
 
   function show(card, requested) {
-    if (card !== currentCard) {
+    const changed = card !== currentCard;
+    if (changed) {
       clearAnswer();
       currentCard = card;
       exercise = card && writingExercise(cardSideContent(card, 'front'), cardSideContent(card, 'back'));
@@ -113,8 +115,11 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
       rows = exercise.fields.map((field, i) => makeVerbField(field, i === exercise.fields.length - 1));
       verbFields.replaceChildren(heading, ...rows.map(item => item.row));
     }
+    // Start the next question at the prompt, even after a tall table of corrections.
+    if (changed) dialog.scrollTop = 0;
     const focusTarget = panel.dataset.result ? submit : (rows[0]?.input ?? input);
     focusTarget.focus({ preventScroll: true });
+    focusTarget.scrollIntoView({ block: 'nearest' });
     return mode;
   }
 
@@ -159,7 +164,13 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
         const answer = document.createElement('span');
         answer.lang = 'fr';
         answer.textContent = item.field.solution;
-        item.result.replaceChildren(matches ? 'Richtig · ' : 'Gesucht war ', answer);
+        const label = document.createElement('span');
+        label.className = 'sr-only';
+        label.textContent = matches ? 'Richtig · ' : 'Gesucht war ';
+        const mark = document.createElement('span');
+        mark.setAttribute('aria-hidden', 'true');
+        mark.textContent = matches ? '✓' : '→';
+        item.result.replaceChildren(mark, label, answer);
         item.result.hidden = false;
         item.input.setAttribute('aria-describedby', item.result.id);
       }
@@ -170,6 +181,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     } else {
       correct = matchWrittenAnswer(input.value, exercise.answer);
       input.readOnly = true;
+      input.setAttribute('aria-describedby', feedback.id);
       verdict.textContent = correct ? 'Richtig' : 'Falsch';
       solution.textContent = exercise.answer;
     }
@@ -180,6 +192,9 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     if (!correct) shake(rows.find(item => item.row.dataset.result === 'incorrect')?.input ?? input);
     submit.setAttribute('aria-describedby', feedback.id);
     submit.focus({ preventScroll: true });
+    // Keep the next action and its verdict together, also with an onscreen keyboard.
+    submit.scrollIntoView({ block: 'nearest' });
+    feedback.scrollIntoView({ block: 'nearest' });
   });
 
   return { show, reset: () => show(null, 'cards') };
