@@ -2151,7 +2151,6 @@ summary::-webkit-details-marker { display: none; }
 .sort-controls .sort-handle { touch-action: pan-y; cursor: grab; font-size: 22px; }
 .sort-controls .sort-handle:active { cursor: grabbing; }
 .sort-position { flex: 1; min-width: 0; padding-left: 3px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-.is-sorting .subject-card .card-arrow { display: none; }
 .is-sorting .folder-actions { display: none; }
 [data-sort-id] { position: relative; }
 [data-sort-id].is-dragging { opacity: .45; border-style: dashed; }
@@ -2561,7 +2560,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   cursor: default;
 }
 :is(.subject-card-preview, .folder-colour-preview), :is(.subject-card-preview, .folder-colour-preview) * { transition-property: none; }
-.subject-card :is(h2, p, .sort-position, .card-arrow) { color: var(--subject-ink); }
+.subject-card :is(h2, p, .sort-position) { color: var(--subject-ink); }
 .subject-card .sort-controls { margin-top: 0; border-color: color-mix(in srgb, currentColor 30%, transparent); }
 .subject-card .sort-controls button { border-color: color-mix(in srgb, currentColor 55%, transparent); }
 @media (hover: hover) {
@@ -2569,8 +2568,27 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 }
 .subject-card .sort-controls button:active:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); border-color: currentColor; }
 .subject-card .sort-controls button:focus-visible { outline-color: currentColor; }
-.subject-card .card-arrow { width: 24px; height: 24px; display: grid; place-items: center; opacity: .8; }
-.subject-card[data-open-subject]:is(:hover, :focus-visible) .card-arrow { opacity: 1; }
+.subject-card .item-menu { margin-inline-end: -8px; }
+.subject-card .item-menu summary, .subject-preview-dots {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--subject-ink);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.subject-preview-dots { margin-inline-end: -8px; cursor: default; }
+.subject-card .item-menu summary:focus-visible { outline-color: var(--subject-ink); }
+.subject-card .item-menu[open] summary,
+.subject-card .item-menu summary:is(:hover, :active) {
+  background: color-mix(in srgb, var(--subject-ink) 12%, transparent);
+  color: var(--subject-ink);
+  border-color: transparent;
+}
+.subject-card:has(.item-menu[open]) { overflow: visible; }
+.subject-card .item-menu-panel { cursor: default; }
+.subject-card .item-menu-panel button { min-height: 44px; }
 .subject-card .subject-icon { width: var(--subject-symbol-size); height: var(--subject-symbol-size); }
 .subject-icon .subject-flag { display: block; width: 34px; height: auto; border-radius: 4px; }
 .subject-glyph { display: block; font-size: 27px; line-height: 1; }
@@ -2933,7 +2951,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   .study-complete:not([hidden]) .result-ring { animation: score-fill 480ms var(--motion-ease-out); }
   .study-complete:not([hidden]) #score-value { animation: icon-arrive 320ms var(--motion-spring); }
   .completion-burst i { animation: confetti-flight 740ms linear both; }
-  .auth-preview-stack::before, .auth-preview-stack::after, .card-arrow, .library-search-result > span:last-child,
+  .auth-preview-stack::before, .auth-preview-stack::after, .library-search-result > span:last-child,
   .study-scroll-more svg, .guide-disclosure summary::after, .account-avatar svg {
     transition: translate var(--motion-settle) var(--motion-spring), transform var(--motion-menu) var(--motion-ease-out);
   }
@@ -2965,7 +2983,6 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   :is(button:enabled, .file-button):hover .create-plus::after { opacity: .08; transform: none; }
   .auth-preview-stack:has(.auth-preview-toggle:hover)::before { translate: 3px -2px; }
   .auth-preview-stack:has(.auth-preview-toggle:hover)::after { translate: -3px 2px; }
-  body:not(.is-organising) .subject-card[data-open-subject]:is(:hover, :focus-visible) .card-arrow,
   .library-search-result:is(:hover, :focus-visible) > span:last-child { translate: 3px 0; }
   .guide-disclosure:not([open]) summary:is(:hover, :focus-visible)::after,
   .study-scroll-more:is(:hover, :focus-visible) svg { translate: 0 2px; }
@@ -2983,9 +3000,9 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 
 /* Shared destinations keep their normal layout and hit targets. */
 .set-card h2, .subpage-heading h1 { width: fit-content; max-width: 100%; }
-:is(.subject-card, .exam-card, .folder-card, .set-card).sharing-symbol { overflow: visible; z-index: 2; }
+:is(.exam-card, .folder-card, .set-card).sharing-symbol { overflow: visible; z-index: 2; }
 .motion-connecting { pointer-events: none; }
-:is(.set-card, .folder-card):has(.item-menu[open]) { z-index: 16; }
+:is(.subject-card, .set-card, .folder-card):has(.item-menu[open]) { z-index: 16; }
 .sidebar-folder-list.resizing { overflow: clip; }
 @media (prefers-reduced-motion: no-preference) {
   .guide-panel:not([hidden]) .guide-panel-head, .import-description:not([hidden]),

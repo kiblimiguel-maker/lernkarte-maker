@@ -231,7 +231,8 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(view!=='library')return null;
     if(activeSet)return {type:'set',id:activeSet};
     if(activeFolder)return {type:'folder',id:activeFolder};
-    return activeSubject?{type:'subject',id:activeSubject}:null;
+    // The subject symbol stays in place on both the grid and the detail page.
+    return null;
   }
   function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
@@ -688,10 +689,10 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const surface=subjectSurface(safeColor(value,fallback));
     return `--subject-surface:${surface};--subject-ink:${colourInk(surface)}`;
   }
-  function subjectCardContents(item,fallbackIcon){
+  function subjectCardContents(item,fallbackIcon,actions=false){
     const sets=item.id?subjectSets(item.id):[];
     const count=sets.reduce((sum,set)=>sum+countSetCards(set.id),0);
-    return `<div class="subject-card-top">${subjectSymbol(item,fallbackIcon)}<span class="card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></span></div><div class="subject-card-copy"><h2>${esc(item.name)}</h2><p>${sets.length} Lernstapel · ${count} ${count===1?'Karte':'Karten'}</p></div>`;
+    return `<div class="subject-card-top">${subjectSymbol(item,fallbackIcon)}${actions?itemActions('subject',item):'<span class="subject-preview-dots" aria-hidden="true">'+actionDots+'</span>'}</div><div class="subject-card-copy"><h2>${esc(item.name)}</h2><p>${sets.length} Lernstapel · ${count} ${count===1?'Karte':'Karten'}</p></div>`;
   }
   function folderSymbol(){
     return '<svg viewBox="0 0 64 52" fill="none" aria-hidden="true"><path d="M4 13a6 6 0 0 1 6-6h15l6 6h23a6 6 0 0 1 6 6v25a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V13Z" fill="currentColor"/><path d="M4 20a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V20Z" fill="currentColor" stroke="white" stroke-opacity=".22"/><path d="M10 18h44" stroke="white" stroke-opacity=".28" stroke-linecap="round"/></svg>';
@@ -710,8 +711,21 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }
     return markup.join('');
   }
+  const actionDots='<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
   function itemActions(type,item){
-    return `<details class="item-menu"><summary aria-label="Aktionen für ${esc(item.name)}" title="Aktionen"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></summary><div class="item-menu-panel"><button data-move-item="${type}" data-item-id="${esc(item.id)}">Verschieben …</button><button data-item-edit="${type}" data-item-id="${esc(item.id)}">${type==='folder'?'Name & Farbe ändern':'Bearbeiten & Design'}</button>${shareButton(type,item)}<button class="danger-action" data-item-delete="${type}" data-item-id="${esc(item.id)}">${type==='folder'?'Ordner':'Lernstapel'} löschen</button></div></details>`;
+    const id=esc(item.id);
+    const isSubject=type==='subject';
+    const title=isSubject?'Fach':type==='folder'?'Ordner':'Lernstapel';
+    const editLabel=isSubject?'Fach bearbeiten':type==='folder'?'Name & Farbe ändern':'Bearbeiten & Design';
+    const edit=`<button type="button" data-item-edit="${type}" data-item-id="${id}">${editLabel}</button>`;
+    const move=`<button type="button" data-move-item="${type}" data-item-id="${id}" ${isSubject&&data.subjects.length<2?'disabled':''}>Verschieben …</button>`;
+    return `<details class="item-menu">
+      <summary aria-label="Aktionen für ${esc(item.name)}" title="Aktionen">${actionDots}</summary>
+      <div class="item-menu-panel">
+        ${isSubject?edit+move:move+edit+shareButton(type,item)}
+        <button type="button" class="danger-action" data-item-delete="${type}" data-item-id="${id}">${title} löschen</button>
+      </div>
+    </details>`;
   }
   function shareButton(kind,item,detail=false){
     return `<button type="button" class="library-share-button${detail?' quiet-button':''}" data-share-kind="${kind}" data-item-id="${esc(item.id)}" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-2"/></svg>Teilen</button>`;
@@ -727,7 +741,16 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const move=event.target.closest('[data-move-item]');
     if(move){event.preventDefault();event.stopPropagation();const menu=move.closest('details');if(menu?.open)closeLibraryMenu(menu);openMoveDialog(move.dataset.moveItem,move.dataset.itemId);return}
     const remove=event.target.closest('[data-item-delete]');
-    if(remove){event.preventDefault();const menu=remove.closest('details');if(menu?.open)closeLibraryMenu(menu);if(remove.dataset.itemDelete==='folder')deleteFolder(remove.dataset.itemId);else deleteSet(remove.dataset.itemId);return}
+    if(remove){
+      event.preventDefault();
+      const menu=remove.closest('details');
+      if(menu?.open)closeLibraryMenu(menu);
+      const {itemDelete,itemId}=remove.dataset;
+      if(itemDelete==='subject')deleteSubject(itemId);
+      else if(itemDelete==='folder')deleteFolder(itemId);
+      else if(itemDelete==='set')deleteSet(itemId);
+      return;
+    }
     const edit=event.target.closest('[data-item-edit]');
     if(edit){event.preventDefault();event.stopPropagation();const menu=edit.closest('details');if(menu?.open)closeLibraryMenu(menu);editEntity(edit.dataset.itemEdit,edit.dataset.itemId);return}
     const share=event.target.closest('[data-share-kind]');
@@ -751,8 +774,12 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const top=viewport?.offsetTop??0;
     const bottom=top+(viewport?.height??window.innerHeight);
     const visibleTop=Math.max(top,$('.topbar').getBoundingClientRect().bottom);
-    const above=trigger.top-visibleTop-14;
-    const below=bottom-trigger.bottom-14;
+    // A context click can target the lower half of a partly scrolled tile.
+    const shift=Math.max(visibleTop+2-trigger.bottom,Math.min(0,bottom-2-trigger.top));
+    panel.style.marginBlockStart=shift>0?shift+'px':'';
+    panel.style.marginBlockEnd=shift<0?-shift+'px':'';
+    const above=trigger.top+shift-visibleTop-14;
+    const below=bottom-trigger.bottom-shift-14;
     const opensUp=panel.scrollHeight+2>below&&above>below;
     menu.classList.toggle('opens-up',opensUp);
     menu.style.setProperty('--action-menu-space',`${Math.max(48,Math.floor(opensUp?above:below))}px`);
@@ -777,20 +804,39 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     // Restore the trigger's focus before the action opens a modal.
     if(action)closeLibraryMenu(action.closest('.management-menu'));
   },{capture:true});
-  $('#content').addEventListener('keydown',event=>{
-    if(event.key!=='Escape')return;
-    const menu=event.target.closest(':is(.management-menu,.item-menu)[open]');
-    if(!menu)return;
-    event.preventDefault();
-    closeLibraryMenu(menu);
-  });
-  $('#content').addEventListener('contextmenu',event=>{
-    const tile=event.target.closest('.set-card,.folder-card'),menu=tile?.querySelector('.item-menu');
-    if(!menu||librarySorting||librarySortSaving)return;
-    event.preventDefault();
-    document.querySelectorAll(openActionMenus).forEach(item=>{item.open=false});
+  function openTileActions(tile){
+    const menu=tile?.querySelector('.item-menu');
+    if(!menu?.isConnected||librarySorting||librarySortSaving||$('#content').inert||$('dialog[open]')||document.body.classList.contains('is-organising'))return false;
+    document.querySelectorAll(openActionMenus).forEach(item=>{if(item!==menu)item.open=false});
     openActionMenu(menu);
-    menu.querySelector('button')?.focus({preventScroll:true});
+    menu.querySelector('button:enabled')?.focus({preventScroll:true});
+    return true;
+  }
+  $('#content').addEventListener('contextmenu',event=>{
+    if(openTileActions(event.target.closest('[data-sort-id]')))event.preventDefault();
+  });
+  $('#content').addEventListener('keydown',event=>{
+    if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
+      if(openTileActions(event.target.closest('[data-sort-id]')))event.preventDefault();
+      return;
+    }
+    const menu=event.target.closest(openActionMenus);
+    if(!menu)return;
+    if(event.key==='Escape'){
+      event.preventDefault();
+      closeLibraryMenu(menu);
+    }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+      const actions=[...menu.querySelectorAll('button:enabled')];
+      if(!actions.length)return;
+      event.preventDefault();
+      const index=actions.indexOf(event.target);
+      const next=event.key==='ArrowDown'?index+1:index<=0?actions.length-1:index-1;
+      actions[next%actions.length].focus();
+    }
+  });
+  $('#content').addEventListener('focusout',event=>{
+    const menu=event.target.closest('.subject-card .item-menu[open]');
+    if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
   });
 
   let shareContext=null;
@@ -914,9 +960,27 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function openMoveDialog(type,itemId){
     if(librarySortSaving)return;
     const item=libraryItem(type,itemId);if(!item)return;
-    const currentId=parentId(type,item);
     moveContext={type,id:itemId,owner:data,destinations:new Map()};
     $('#move-item-name').textContent=item.name;
+    const isSubject=type==='subject';
+    $('#move-title').textContent=isSubject?'Fach verschieben':'Verschieben';
+    $('label[for="move-destination"]').textContent=isSubject?'Neue Position':'Neuer Speicherort';
+    $('#move-submit').textContent=isSubject?'Verschieben':'Hierher verschieben';
+    if(isSubject){
+      // A subject can only change its position among the top-level subjects.
+      const current=data.subjects.indexOf(item);
+      $('#move-origin').textContent=`Position ${current+1} von ${data.subjects.length}`;
+      $('#move-destination').innerHTML=data.subjects.map((target,index)=>{
+        if(index===current)return `<option value="" selected>${index+1} · Aktuelle Position</option>`;
+        const earlier=index<current;
+        moveContext.destinations.set(target.id,{type,id:itemId,targetId:target.id,placement:earlier?'before':'after'});
+        return `<option value="${esc(target.id)}">${index+1} · ${earlier?'Vor':'Nach'} ${esc(target.name)}</option>`;
+      }).join('');
+      updateMoveDestination();
+      openFormDialog(moveDialog);
+      return;
+    }
+    const currentId=parentId(type,item);
     $('#move-origin').textContent=`Aktuell: ${subject(item.subjectId)?.name||'Fach'}${currentId?' / '+folderLabel(folder(currentId)):' · direkt im Fach'}`;
     $('#move-destination').innerHTML=data.subjects.map(destination=>{
       const entries=[{id:null,name:'Direkt im Fach'},...subjectFolders(destination.id).map(entry=>({id:entry.id,name:folderLabel(entry)}))];
@@ -934,7 +998,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function updateMoveDestination(){
     const move=moveContext?.destinations.get($('#move-destination').value);
-    $('#move-submit').disabled=!move||!libraryModel.canMoveLibraryItem(data,move);
+    $('#move-submit').disabled=!move||(move.type!=='subject'&&!libraryModel.canMoveLibraryItem(data,move));
   }
   $('#move-destination').addEventListener('change',updateMoveDestination);
   moveDialog.querySelectorAll('[data-cancel-move]').forEach(button=>button.onclick=()=>moveDialog.close());
@@ -942,7 +1006,10 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   $('#move-form').addEventListener('submit',event=>{
     event.preventDefault();if(!moveContext||moveContext.owner!==data||$('#move-submit').disabled)return;
     const move=moveContext.destinations.get($('#move-destination').value);
-    moveDialog.close();performLibraryMove(move);
+    if(!move)return;
+    moveDialog.close();
+    if(move.type==='subject')void reorderItem(move.type,move.id,move.targetId,move.placement);
+    else performLibraryMove(move);
   });
   function performLibraryMove(options,{visual,landing,origin,showParent=false}={}){
     const item=libraryItem(options.type,options.id);if(!item){visual?.finish(null);return Promise.resolve(false)}
@@ -961,6 +1028,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
 
   function dragSource(tile){
     if(librarySortSaving||libraryLoading||recoveryAwaitingChoice||entitySaving||examSaving||$('dialog[open]'))return null;
+    // A drag may consume the subsequent click that normally dismisses a menu.
+    const openMenu=$('.subject-card .item-menu[open]');
+    if(openMenu)openMenu.open=false;
     const {sortType:type,sortId:id}=tile.dataset;
     if (view==='tests' && type==='set' && activeExamId) {
       const indices=new Map(examSets(data,folder(activeExamId)).map((set,index)=>[set.id,index]));
@@ -971,7 +1041,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const item=libraryItem(type,id);
     if(!item)return null;
     const index=type==='subject'?data.subjects.findIndex(entry=>entry.id===id):null;
-    return {type,id,index,owner:data,origin:locationSnapshot(),valid:new Map()};
+    const onHold=type==='subject'&&!librarySorting?()=>openTileActions(tile):null;
+    const hint=type==='subject'?'Ziehe das Fach an die gewünschte Position.':undefined;
+    return {type,id,index,owner:data,origin:locationSnapshot(),valid:new Map(),onHold,hint};
   }
   function dragTile(type,id){
     return $(`#content [data-sort-type="${type}"][data-sort-id="${CSS.escape(id)}"]`);
@@ -1322,7 +1394,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function renderLibrary(){
     activeSubject=null;activeFolder=null;activeSet=null;
-    const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,subjectColors[index%subjectColors.length])}">${subjectCardContents(item,icons[index%icons.length])}${sortControls('subject',item)}</article>`).join('');
+    const subjectCards=data.subjects.map((item,index)=>`<article class="subject-card" ${sortAttributes('subject',item)} tabindex="0" data-open-subject="${esc(item.id)}" style="${subjectCardStyle(item.color,subjectColors[index%subjectColors.length])}">${subjectCardContents(item,icons[index%icons.length],true)}${sortControls('subject',item)}</article>`).join('');
     $('#content').innerHTML=`<div class="page-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">Deine Fächer, Ordner und Lernstapel.</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject"><span class="create-plus" aria-hidden="true">＋</span> Fach anlegen</button><button class="primary-button" id="home-create-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer <span class="count-label">${data.subjects.length}</span></h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
     $('#home-add-subject')?.addEventListener('click',()=>openEntity('subject'));
     $('#home-create-set')?.addEventListener('click',()=>openEntity('set'));
@@ -1641,7 +1713,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function moveCard(key,direction){if(!window.WortwerkModel.moveCardInOrder(setCards(activeSet),key,direction,new Date().toISOString()))return;save();render()}
   function editCard(key){const c=data.cards.find(x=>x.id===key);if(!c)return;formContext={type:'card',key};fillForm('card',c);openFormDialog($('#form-dialog'))}
   function deleteCard(key){const card=data.cards.find(c=>c.id===key);if(!card||!confirm('Diese Lernkarte dauerhaft löschen?'))return;data.cards=data.cards.filter(c=>c.id!==key);save();render()}
-  function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Lernstapeln und Karten löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
+  function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Tests, Lernstapeln und Karten dauerhaft löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
   function deleteFolder(key){const f=folder(key);if(!f||!confirm(`Ordner „${f.name}“ löschen? Lernstapel und Unterordner bleiben erhalten und werden eine Ebene nach oben verschoben.`))return;data.folders=data.folders.filter(x=>x.id!==key);data.sets.forEach(s=>{if(s.folderId===key){s.folderId=f.parentId||null;s.position=window.WortwerkModel.nextLibraryPosition(data,'set',s)}});data.folders.forEach(child=>{if(child.parentId===key){child.parentId=f.parentId||null;child.position=window.WortwerkModel.nextLibraryPosition(data,'folder',child)}});if(activeFolder===key)activeFolder=f.parentId||null;refreshLibraryOrder();save();render();toast('Ordner gelöscht')}
   function deleteSet(key){const s=setById(key);if(!s||!confirm(`„${s.name}“ und alle zugehörigen Karten löschen?`))return;data.sets=data.sets.filter(x=>x.id!==key);data.cards=data.cards.filter(c=>c.setId!==key);data.recent=data.recent.filter(r=>r.setId!==key);delete data.studySessions[key];data.studyHistory=data.studyHistory.filter(entry=>entry.setId!==key);activeSet=null;save();render();toast('Lernstapel gelöscht')}
   function swapSetSides(key){const item=setById(key),cards=setCards(key);if(!item)return;if(!cards.length){toast('In diesem Lernstapel gibt es keine Karten.');return}if(session?.setId===key){toast('Beende zuerst die laufende Lerneinheit, damit die Karten konsistent bleiben.');return}if(!confirm(`Vorder- und Rückseiten aller ${cards.length} Karten im Lernstapel „${item.name}“ vertauschen?`))return;const count=window.WortwerkModel.swapSetCardSides(data.cards,key,new Date().toISOString());if(!count)return;

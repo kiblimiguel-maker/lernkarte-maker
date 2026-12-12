@@ -2,7 +2,6 @@ import { allowsMotion, play, stopMotion } from './motion.mjs';
 
 const settle = 'cubic-bezier(.2,.83,.27,1)';
 const tileParts = {
-  subject: ['.subject-icon', '.subject-heading .subject-icon'],
   folder: ['.folder-icon', '.library-folder-heading .subject-icon'],
   set: ['h2', '.subpage-heading h1'],
   exam: ['.exam-symbol', '.exam-detail-heading .exam-symbol']
@@ -32,7 +31,7 @@ function connect(from, target, text = false) {
   if (Math.hypot(x, y) > 860 || scale < .45 || scale > 2.2) return false;
   // Titles with different line breaks are clearer with a simple reveal.
   if (text && (to.height > 46 || from.height > 46 || Math.abs(to.width * scale - from.width) > 44)) return false;
-  const card = target.closest('.subject-card, .exam-card, .set-card, .folder-card');
+  const card = target.closest('.exam-card, .set-card, .folder-card');
   card?.classList.add('sharing-symbol');
   target.classList.add('motion-connecting');
   play(target, [

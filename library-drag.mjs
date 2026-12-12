@@ -3,6 +3,7 @@ import { createLibraryDragVisuals } from './library-drag-visuals.mjs';
 const tileSelector = '#content [data-sort-id]';
 const interactive = 'button, a, summary, details, input, select, textarea, [contenteditable]';
 const holdTime = 330;
+const touchSlop = 9;
 const springTime = 700;
 
 export function bindLibraryDrag({ identify, targets, resolve, destinations, navigate, cancelNavigation, drop }) {
@@ -10,6 +11,13 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   let suppressClickUntil = 0;
 
   function position(state, x, y) {
+    // A steadied finger can drift a few pixels. Once it leaves the pickup
+    // radius, even returning to the starting tile remains a drag.
+    if (state.holdAction) {
+      if (Math.hypot(x - state.startX, y - state.startY) < touchSlop) return;
+      state.holdAction = null;
+      state.visual.highlight(null, state.source.hint);
+    }
     if (state.x !== x || state.y !== y) state.dirty = true;
     state.x = x;
     state.y = y;
@@ -104,7 +112,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   }
 
   function scheduleFrame(state) {
-    if (state.frame != null) return;
+    if (state.holdAction || state.frame != null) return;
     state.frame = requestAnimationFrame(() => {
       state.frame = null;
       if (state !== drag) return;
@@ -120,6 +128,10 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     if (state !== drag || !state.tile.isConnected) return;
     clearTimeout(state.holdTimer);
     state.visual = createLibraryDragVisuals(state.tile, { x: state.startX, y: state.startY });
+    if (state.pointerType !== 'mouse' && state.source.onHold) {
+      state.holdAction = state.source.onHold;
+      state.visual.highlight(null, 'Für Aktionen loslassen · Zum Verschieben ziehen');
+    }
     state.bar = destinations(state.source);
     state.compactSidebar = window.matchMedia('(max-height: 380px)');
     try { document.body.setPointerCapture(state.pointerId); } catch { /* Pointer may have been released. */ }
@@ -137,6 +149,13 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     suppressClickUntil = performance.now() + 450;
     if (document.body.hasPointerCapture(state.pointerId)) document.body.releasePointerCapture(state.pointerId);
     state.bar?.remove();
+    if (commit && state.holdAction) {
+      // Restore the tile before opening its menu, without hiding it under
+      // the usual landing animation. The synthetic tap stays suppressed.
+      state.visual.finish(null);
+      state.holdAction();
+      return;
+    }
     if (!commit || !state.target) {
       const arrival = state.navigated ? cancelNavigation(state.source) : state.tile;
       state.visual.finish(arrival || null);
@@ -146,6 +165,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   }
 
   document.addEventListener('pointerdown', event => {
+    if (!event.isPrimary && drag?.source.onHold && drag.pointerType === event.pointerType) finish();
     if (drag || event.button !== 0 || !event.isPrimary || !(event.target instanceof Element)) return;
     suppressClickUntil = 0;
     const tile = event.target.closest(tileSelector);
@@ -168,7 +188,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
       if (state.dirty) scheduleFrame(state);
       return;
     }
-    if (Math.hypot(state.x - state.startX, state.y - state.startY) < (state.pointerType === 'mouse' ? 7 : 9)) return;
+    if (Math.hypot(state.x - state.startX, state.y - state.startY) < (state.pointerType === 'mouse' ? 7 : touchSlop)) return;
     if (state.pointerType === 'mouse') start(state);
     else finish();
   });
@@ -182,7 +202,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   document.addEventListener('pointerup', event => {
     if (!drag || drag.pointerId !== event.pointerId) return;
     position(drag, event.clientX, event.clientY);
-    if (drag.visual) {
+    if (drag.visual && !drag.holdAction) {
       if (drag.dirty || drag.frame != null || drag.waitingForLayout) refreshTarget(drag, document.elementFromPoint(drag.x, drag.y));
       drag.visual.move(drag.x, drag.y);
     }
@@ -212,7 +232,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     }
   }, true);
   document.addEventListener('contextmenu', event => {
-    if (drag?.visual || drag?.pointerType === 'touch' || performance.now() < suppressClickUntil) {
+    if (drag?.visual || drag?.pointerType === 'touch' || drag?.pointerType === 'pen' || performance.now() < suppressClickUntil) {
       event.preventDefault();
       event.stopImmediatePropagation();
     }

@@ -136,3 +136,79 @@ for (const [value, expected] of [['.12s', 120], ['125ms', 125], ['0ms', 0], ['16
 assert.equal(preferenceListeners.size, 0);
 
 console.log('Drag visual checks passed: pressed-source geometry, live reduced motion, landing cancellation and cleanup.');
+
+// Exercise the same pointer lifecycle as the real grid with a controlled clock.
+const { bindLibraryDrag } = await import('./library-drag.mjs');
+const listeners = {};
+const listen = (name, fn) => { listeners[name] = fn; };
+let held, menus = 0, drops = 0;
+globalThis.Element = TestElement;
+window.addEventListener = listen;
+document.addEventListener = listen;
+document.elementFromPoint = () => body;
+body.closest = () => null;
+body.setPointerCapture = () => {};
+body.hasPointerCapture = () => false;
+source.closest = selector => selector.includes('[data-sort-id]') ? source : null;
+const originals = { setTimeout, clearTimeout };
+globalThis.setTimeout = (fn, time) => {
+  assert.equal(time, 330);
+  held = fn;
+  return fn;
+};
+globalThis.clearTimeout = timer => { if (timer === held) held = null; };
+globalThis.requestAnimationFrame = () => 1;
+globalThis.cancelAnimationFrame = () => {};
+setReducedMotion(true);
+bindLibraryDrag({
+  identify: () => ({ onHold: () => menus++, hint: 'Fach ziehen' }),
+  destinations: () => null, targets: () => [],
+  resolve: (_, hit, x) => x > 100 ? { element: hit, label: 'Ziel' } : null,
+  drop: (_, target, visual) => { drops++; visual.finish(null); }
+});
+function pointer(event, x = 30, pointerType = 'touch') {
+  listeners['pointer' + event]({
+    target: source, pointerId: 1, pointerType, button: 0, isPrimary: true, clientX: x, clientY: 30
+  });
+}
+try {
+  pointer('down');
+  pointer('up');
+  assert.ok(!held && !menus, 'a short tap stays a normal click');
+  pointer('down');
+  pointer('move', 50);
+  assert.ok(!held && !menus, 'scrolling before pickup clears the timer');
+  pointer('down');
+  held();
+  pointer('move', 33);
+  pointer('up', 32);
+  assert.equal(menus, 1, 'a steady long press tolerates small finger movements');
+  assert.deepEqual(body.children, [source], 'the actual tile is visible for the menu');
+  let suppressed = false;
+  listeners.click({ detail: 1, preventDefault() { suppressed = true; }, stopImmediatePropagation() {} });
+  assert.ok(suppressed, 'a compatibility click must not open the subject');
+  pointer('down');
+  held();
+  pointer('move', 75);
+  pointer('up');
+  assert.equal(menus, 1, 'a drag back to the source cannot open a menu');
+  for (const type of ['touch', 'mouse']) {
+    pointer('down', 30, type);
+    if (type === 'touch') held();
+    pointer('move', 130, type);
+    pointer('up', 130, type);
+  }
+  assert.equal(drops, 2, 'mouse and touch drops both commit');
+  for (const cancel of [() => pointer('cancel'), () => listeners.blur()]) {
+    pointer('down');
+    held();
+    cancel();
+    pointer('up');
+  }
+  assert.equal(menus, 1);
+  assert.equal(drops, 2);
+  assert.deepEqual(body.children, [source]);
+} finally {
+  Object.assign(globalThis, originals);
+}
+console.log('Subject checks passed: touch slop, tap suppression, drop, return, scroll and cancellation.');
