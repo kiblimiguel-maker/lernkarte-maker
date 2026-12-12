@@ -8,6 +8,9 @@ import { getAnalytics } from './analytics.mjs';
 import { analyticsConfig } from './analytics-config.mjs';
 import { createVercelAnalytics } from './vercel-analytics.mjs';
 import './privacy-actions.css';
+import { bindControlFeedback, swapText } from './motion.mjs';
+
+bindControlFeedback(document);
 
 // Apply the same saved surface during authentication and in the library.
 getAppAppearance();
@@ -168,7 +171,7 @@ function setError(message = '') {
 function updateGoogleButton() {
   googleButton.disabled = !isSupabaseConfigured || Boolean(signingIn);
   googleButton.setAttribute('aria-busy', String(Boolean(signingIn)));
-  googleButton.querySelector('span').textContent = signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden';
+  swapText(googleButton.querySelector('span'), signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden');
   signInStatus.textContent = signingIn ? 'Die Google-Anmeldung wird geöffnet.' : '';
 }
 
@@ -176,11 +179,11 @@ function updateAccountActions() {
   const busy = signingOut || switchingAccount;
   signOutButton.disabled = busy;
   signOutButton.setAttribute('aria-busy', String(signingOut));
-  signOutButton.querySelector('span').textContent = signingOut ? 'Wird abgemeldet …' : 'Abmelden';
+  swapText(signOutButton.querySelector('span'), signingOut ? 'Wird abgemeldet …' : 'Abmelden');
   document.querySelectorAll('[data-privacy-action]').forEach(button=>{button.disabled=busy;});
   switchAccountButton.disabled = busy;
   switchAccountButton.setAttribute('aria-busy', String(switchingAccount));
-  switchAccountButton.querySelector('span').textContent = switchingAccount ? 'Weiter zu Google …' : 'Konto wechseln';
+  swapText(switchAccountButton.querySelector('span'), switchingAccount ? 'Weiter zu Google …' : 'Konto wechseln');
 }
 
 function setAccountError(message = '') {

@@ -1,5 +1,6 @@
 import { createPairGame, choosePairTile, advancePairRound } from './study-pairs.mjs';
 import './study-pairs.css';
+import { celebrate, shake, swapText, updateCount } from './motion.mjs';
 
 const roundDelay = 400;
 
@@ -51,13 +52,13 @@ export function bindStudyPairs(dialog, applyCardTheme) {
 
   function updateStats() {
     panel.dataset.status = game.status;
-    round.textContent = 'Runde ' + game.round;
-    progress.textContent = game.matchedCount + ' / ' + game.totalPairs + (game.totalPairs === 1 ? ' Paar' : ' Paare');
-    lives.textContent = game.lives;
+    swapText(round, 'Runde ' + game.round);
+    updateCount(progress, game.matchedCount + ' / ' + game.totalPairs + (game.totalPairs === 1 ? ' Paar' : ' Paare'));
+    updateCount(lives, game.lives);
   }
 
   function announce(text, kind = '') {
-    feedback.textContent = text;
+    swapText(feedback, text);
     feedback.dataset.kind = kind;
   }
 
@@ -182,6 +183,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
       if (game.status === 'lost') { showResult(); return; }
       previous.classList.add('is-wrong');
       button.classList.add('is-wrong');
+      shake(button);
       wrongTimer = setTimeout(() => {
         previous.classList.remove('is-wrong');
         button.classList.remove('is-wrong');
@@ -192,7 +194,11 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     const moveFocus = board.contains(document.activeElement);
     markMatched(previous);
     markMatched(button);
-    if (game.status === 'won') { showResult(); return; }
+    if (game.status === 'won') {
+      showResult();
+      celebrate(resultTitle);
+      return;
+    }
     if (game.status === 'round-complete') {
       announce('Runde ' + game.round + ' geschafft!', 'correct');
       roundTimer = setTimeout(() => {

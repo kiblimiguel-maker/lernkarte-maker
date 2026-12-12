@@ -1,4 +1,5 @@
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
+import { shake, stopMotion, swapText } from './motion.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
 
 function writingExercise(front, back) {
@@ -65,13 +66,14 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
 
   function clearAnswer() {
     confirmingComposition = false;
+    stopMotion(input);
     input.value = '';
     input.readOnly = false;
     rows = [];
     if (heading.parentElement === verbFields) form.before(heading);
     verbFields.replaceChildren();
     submit.disabled = true;
-    submit.textContent = 'Prüfen';
+    swapText(submit, 'Prüfen');
     submit.removeAttribute('aria-describedby');
     delete panel.dataset.result;
     feedback.hidden = true;
@@ -174,7 +176,8 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     panel.dataset.result = correct ? 'correct' : 'incorrect';
     const finished = onGrade(correct);
     feedback.hidden = false;
-    submit.textContent = finished ? 'Ergebnis anzeigen' : 'Weiter';
+    swapText(submit, finished ? 'Ergebnis anzeigen' : 'Weiter');
+    if (!correct) shake(rows.find(item => item.row.dataset.result === 'incorrect')?.input ?? input);
     submit.setAttribute('aria-describedby', feedback.id);
     submit.focus({ preventScroll: true });
   });
