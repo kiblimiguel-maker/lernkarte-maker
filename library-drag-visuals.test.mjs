@@ -141,7 +141,7 @@ console.log('Drag visual checks passed: pressed-source geometry, live reduced mo
 const { bindLibraryDrag } = await import('./library-drag.mjs');
 const listeners = {};
 const listen = (name, fn) => { listeners[name] = fn; };
-let held, menus = 0, drops = 0;
+let held, menus = 0, drops = 0, menuOnly = false;
 globalThis.Element = TestElement;
 window.addEventListener = listen;
 document.addEventListener = listen;
@@ -161,7 +161,7 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
 setReducedMotion(true);
 bindLibraryDrag({
-  identify: () => ({ onHold: () => menus++, hint: 'Fach ziehen' }),
+  identify: () => ({ menuOnly, onHold: () => menus++, hint: 'Fach ziehen' }),
   destinations: () => null, targets: () => [],
   resolve: (_, hit, x) => x > 100 ? { element: hit, label: 'Ziel' } : null,
   drop: (_, target, visual) => { drops++; visual.finish(null); }
@@ -208,6 +208,24 @@ try {
   assert.equal(menus, 1);
   assert.equal(drops, 2);
   assert.deepEqual(body.children, [source]);
+  menuOnly = true;
+  pointer('down');
+  held();
+  assert.ok(source.classList.contains('is-held'));
+  assert.deepEqual(body.children, [source], 'A date-sorted test has no drag preview.');
+  pointer('up');
+  assert.ok(!source.classList.contains('is-held'));
+  assert.equal(menus, 2);
+  pointer('down');
+  held();
+  pointer('move', 130);
+  pointer('up', 130);
+  assert.ok(!source.classList.contains('is-held'));
+  pointer('down', 30, 'mouse');
+  pointer('move', 130, 'mouse');
+  pointer('up', 130, 'mouse');
+  assert.equal(menus, 2, 'Scrolling a test must not open its menu.');
+  assert.equal(drops, 2, 'Tests remain date-sorted on touch and mouse.');
 } finally {
   Object.assign(globalThis, originals);
 }

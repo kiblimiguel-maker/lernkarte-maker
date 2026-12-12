@@ -106,7 +106,7 @@ export function revealPage(root, transition = {}) {
 
 export function resetBoot(screen) {
   stopMotion(screen);
-  screen.classList.remove('boot-exit', 'logo-linked');
+  screen.classList.remove('boot-exit');
   screen.inert = false;
   screen.hidden = false;
 }
@@ -116,16 +116,13 @@ export function resetBoot(screen) {
 export function finishBoot(screen, destination) {
   const panel = screen.querySelector('.boot-panel');
   const departing = !screen.hidden && allowsMotion() && Number(getComputedStyle(panel).opacity) > .65;
-  const logo = departing && visibleBox(panel.querySelector('img'));
   screen.hidden = true;
   destination.hidden = false;
   if (!departing) return;
   screen.inert = true;
   screen.classList.add('boot-exit');
-  const target = destination.querySelector('.wordmark img');
-  if (connect(logo, target)) screen.classList.add('logo-linked');
   play(screen, [{ opacity: 1 }, { opacity: 0 }], 165, 'ease-out', () => {
-    screen.classList.remove('boot-exit', 'logo-linked');
+    screen.classList.remove('boot-exit');
   });
 }
 

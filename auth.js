@@ -289,9 +289,8 @@ const lifecycle = createAuthLifecycle({
     sharedLibrary.setAuth('loading', { id: accountUserId });
     const welcome = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
     bootScreen.classList.toggle('auth-confirmed', welcome);
-    bootScreen.querySelector('.auth-loading > span:last-child').textContent = welcome
-      ? 'Angemeldet. Bibliothek lädt …'
-      : 'Dein Lernraum wird geöffnet …';
+    bootScreen.querySelector('.auth-loading .sr-only').textContent = welcome ? 'Angemeldet. ' : '';
+    bootScreen.querySelector('.auth-loading > span:last-child').textContent = 'Bibliothek wird geladen …';
     authScreen.hidden = true;
     resetBoot(bootScreen);
     appShell.hidden = true;

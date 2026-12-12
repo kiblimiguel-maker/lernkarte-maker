@@ -1,3 +1,4 @@
+import { itemActions } from './item-menu.mjs';
 import { examDateStatus, examSets } from './exams.mjs';
 
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -11,8 +12,6 @@ export function examIcon(size = 20) {
 }
 
 const calendarIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></svg>';
-const editIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 4 5 5M4 20l4.5-1 12-12a1.6 1.6 0 0 0 0-2.3l-1.7-1.7a1.6 1.6 0 0 0-2.3 0l-12 12L4 20Z"/></svg>';
-const deleteIcon = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 14h10l1-14M10 10v6m4-6v6"/></svg>';
 const linkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4m-6 7-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m4-1 2-2a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(1 0)"/></svg>';
 
 function dateText(value, today) {
@@ -53,7 +52,7 @@ function examCard(library, exam, subjects, today) {
     </button>
     <div class="exam-card-footer">
       <span class="exam-card-summary">${sets.length} Lernstapel${extra ? ` · ${extra} ${extra === 1 ? 'weitere Unterlage' : 'weitere Unterlagen'}` : ''}</span>
-      <span class="exam-card-actions"><button type="button" class="icon-button" data-exam-edit="${escapeText(exam.id)}" aria-label="${escapeText(exam.name)} bearbeiten" title="Test bearbeiten">${editIcon}</button><button type="button" class="icon-button exam-delete-action" data-exam-delete="${escapeText(exam.id)}" aria-label="${escapeText(exam.name)} löschen" title="Test löschen">${deleteIcon}</button></span>
+      ${itemActions('exam',exam,{count:subjects.size})}
     </div>
   </article>`;
 }

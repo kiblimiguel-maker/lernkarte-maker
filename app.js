@@ -2,6 +2,7 @@ import { supabase } from './supabaseClient.js';
 import { showCardVersions } from './card-conflict-view.mjs';
 import { getAnalytics } from './analytics.mjs';
 import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.mjs';
+import { actionDots, itemActions, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { bindStudyScroll } from './study-scroll.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
@@ -361,7 +362,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       if(examSubjectFilter)examSubjectFilter=item.subjectId;
       const sets=examSets(data,item);
       const missedCards=sets.flatMap(set=>(cardsBySet.get(set.id)||[]).filter(window.WortwerkModel.lastAnswerWasMissed));
-      $('#content').innerHTML=renderExamDetail({exam:item,missedCount:missedCards.length,subject:subject(item.subjectId),sets,setsMarkup:sets.map(setCard).join(''),orderingMarkup:sets.length>1?sortingButton():''});
+      const contained=new Set(examSets(data,{...item,examSetIds:[]}).map(set=>set.id));
+      const setsMarkup=sets.map((set,index)=>setCard(set,index,sets,!contained.has(set.id))).join('');
+      $('#content').innerHTML=renderExamDetail({exam:item,missedCount:missedCards.length,subject:subject(item.subjectId),sets,setsMarkup,orderingMarkup:sets.length>1?sortingButton():''});
       $('.exam-detail').setAttribute('data-drop-subject',item.subjectId);$('.exam-detail').setAttribute('data-drop-folder',item.id);
       crumbs([{label:'Tests',level:'tests'},{label:item.name,level:'exam',id:item.id}]);
       $('[data-exam-back]').onclick=()=>{activeExamId=null;activeSubject=null;activeFolder=null;activeSet=null;render()};
@@ -381,6 +384,12 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     root.querySelectorAll('[data-exam-open]').forEach(button=>button.onclick=()=>openExam(button.dataset.examOpen));
     root.querySelectorAll('[data-exam-create]').forEach(button=>button.onclick=()=>openExamForm());
     root.querySelectorAll('[data-exam-edit]').forEach(button=>button.onclick=()=>openExamForm(button.dataset.examEdit));
+    root.querySelectorAll('[data-exam-change-subject]').forEach(button=>button.onclick=()=>{
+      openExamForm(button.dataset.examChangeSubject);
+      if(examDialog.open)$('#exam-subject').focus();
+    });
+    root.querySelectorAll('[data-exam-manage]').forEach(button=>button.onclick=()=>openExamForm(button.dataset.examManage,true));
+    root.querySelectorAll('[data-unlink-set]').forEach(button=>button.onclick=()=>unlinkExamSet(button.dataset.unlinkSet));
     root.querySelectorAll('[data-exam-delete]').forEach(button=>button.onclick=()=>deleteExam(button.dataset.examDelete));
   }
   const examDialog=document.createElement('dialog');
@@ -692,7 +701,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function subjectCardContents(item,fallbackIcon,actions=false){
     const sets=item.id?subjectSets(item.id):[];
     const count=sets.reduce((sum,set)=>sum+countSetCards(set.id),0);
-    return `<div class="subject-card-top">${subjectSymbol(item,fallbackIcon)}${actions?itemActions('subject',item):'<span class="subject-preview-dots" aria-hidden="true">'+actionDots+'</span>'}</div><div class="subject-card-copy"><h2>${esc(item.name)}</h2><p>${sets.length} Lernstapel · ${count} ${count===1?'Karte':'Karten'}</p></div>`;
+    return `<div class="subject-card-top">${subjectSymbol(item,fallbackIcon)}${actions?itemActions('subject',item,{count:data.subjects.length}):'<span class="subject-preview-dots" aria-hidden="true">'+actionDots+'</span>'}</div><div class="subject-card-copy"><h2>${esc(item.name)}</h2><p>${sets.length} Lernstapel · ${count} ${count===1?'Karte':'Karten'}</p></div>`;
   }
   function folderSymbol(){
     return '<svg viewBox="0 0 64 52" fill="none" aria-hidden="true"><path d="M4 13a6 6 0 0 1 6-6h15l6 6h23a6 6 0 0 1 6 6v25a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V13Z" fill="currentColor"/><path d="M4 20a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V20Z" fill="currentColor" stroke="white" stroke-opacity=".22"/><path d="M10 18h44" stroke="white" stroke-opacity=".28" stroke-linecap="round"/></svg>';
@@ -710,25 +719,6 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       for(let i=children.length-1;i>=0;i--)pending.push({item:children[i],depth:depth+1});
     }
     return markup.join('');
-  }
-  const actionDots='<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>';
-  function itemActions(type,item){
-    const id=esc(item.id);
-    const isSubject=type==='subject';
-    const title=isSubject?'Fach':type==='folder'?'Ordner':'Lernstapel';
-    const editLabel=isSubject?'Fach bearbeiten':type==='folder'?'Name & Farbe ändern':'Bearbeiten & Design';
-    const edit=`<button type="button" data-item-edit="${type}" data-item-id="${id}">${editLabel}</button>`;
-    const move=`<button type="button" data-move-item="${type}" data-item-id="${id}" ${isSubject&&data.subjects.length<2?'disabled':''}>Verschieben …</button>`;
-    return `<details class="item-menu">
-      <summary aria-label="Aktionen für ${esc(item.name)}" title="Aktionen">${actionDots}</summary>
-      <div class="item-menu-panel">
-        ${isSubject?edit+move:move+edit+shareButton(type,item)}
-        <button type="button" class="danger-action" data-item-delete="${type}" data-item-id="${id}">${title} löschen</button>
-      </div>
-    </details>`;
-  }
-  function shareButton(kind,item,detail=false){
-    return `<button type="button" class="library-share-button${detail?' quiet-button':''}" data-share-kind="${kind}" data-item-id="${esc(item.id)}" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 11H5a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1h-2"/></svg>Teilen</button>`;
   }
   function libraryDetailActions(kind,item,markup){
     return `<div class="library-detail-actions">${shareButton(kind,item,true)}${managementActions(markup)}</div>`;
@@ -786,6 +776,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function openActionMenu(menu){
     accountMenu.open=false;
+    document.querySelectorAll(openActionMenus).forEach(item=>{if(item!==menu)item.open=false});
     menu.open=true;
     // Read the uncollapsed menu during activation, before it can paint offscreen.
     positionActionMenu(menu);
@@ -800,24 +791,23 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
       event.preventDefault();
       openActionMenu(summary.parentElement);
     }
-    const action=event.target.closest('.management-menu-panel button:not(:disabled)');
-    // Restore the trigger's focus before the action opens a modal.
-    if(action)closeLibraryMenu(action.closest('.management-menu'));
+    // Restore focus before opening an editor, a confirmation or a share sheet.
+    const action=event.target.closest(':is(.management-menu-panel,.item-menu-panel) button:enabled');
+    if(action)closeLibraryMenu(action.closest('details'));
   },{capture:true});
   function openTileActions(tile){
     const menu=tile?.querySelector('.item-menu');
     if(!menu?.isConnected||librarySorting||librarySortSaving||$('#content').inert||$('dialog[open]')||document.body.classList.contains('is-organising'))return false;
-    document.querySelectorAll(openActionMenus).forEach(item=>{if(item!==menu)item.open=false});
     openActionMenu(menu);
     menu.querySelector('button:enabled')?.focus({preventScroll:true});
     return true;
   }
   $('#content').addEventListener('contextmenu',event=>{
-    if(openTileActions(event.target.closest('[data-sort-id]')))event.preventDefault();
+    if(openTileActions(event.target.closest('[data-sort-id],.exam-card')))event.preventDefault();
   });
   $('#content').addEventListener('keydown',event=>{
     if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
-      if(openTileActions(event.target.closest('[data-sort-id]')))event.preventDefault();
+      if(openTileActions(event.target.closest('[data-sort-id],.exam-card')))event.preventDefault();
       return;
     }
     const menu=event.target.closest(openActionMenus);
@@ -835,7 +825,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }
   });
   $('#content').addEventListener('focusout',event=>{
-    const menu=event.target.closest('.subject-card .item-menu[open]');
+    const menu=event.target.closest('#content .item-menu[open]');
     if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
   });
 
@@ -962,18 +952,20 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const item=libraryItem(type,itemId);if(!item)return;
     moveContext={type,id:itemId,owner:data,destinations:new Map()};
     $('#move-item-name').textContent=item.name;
-    const isSubject=type==='subject';
-    $('#move-title').textContent=isSubject?'Fach verschieben':'Verschieben';
-    $('label[for="move-destination"]').textContent=isSubject?'Neue Position':'Neuer Speicherort';
-    $('#move-submit').textContent=isSubject?'Verschieben':'Hierher verschieben';
-    if(isSubject){
-      // A subject can only change its position among the top-level subjects.
-      const current=data.subjects.indexOf(item);
-      $('#move-origin').textContent=`Position ${current+1} von ${data.subjects.length}`;
-      $('#move-destination').innerHTML=data.subjects.map((target,index)=>{
+    const examId=type==='set'&&view==='tests'?activeExamId:null;
+    const reorder=type==='subject'||Boolean(examId);
+    $('#move-title').textContent=examId?'Im Test verschieben':reorder?'Fach verschieben':'Verschieben';
+    $('label[for="move-destination"]').textContent=reorder?'Neue Position':'Neuer Speicherort';
+    $('#move-submit').textContent=reorder?'Verschieben':'Hierher verschieben';
+    $('#move-help').textContent=examId?'Nur die Reihenfolge in diesem Test ändert sich.':'Inhalte und Lernfortschritt bleiben erhalten.';
+    if(reorder){
+      const items=examId?examSets(data,folder(examId)):data.subjects;
+      const current=items.indexOf(item);
+      $('#move-origin').textContent=`Position ${current+1} von ${items.length}`;
+      $('#move-destination').innerHTML=items.map((target,index)=>{
         if(index===current)return `<option value="" selected>${index+1} · Aktuelle Position</option>`;
         const earlier=index<current;
-        moveContext.destinations.set(target.id,{type,id:itemId,targetId:target.id,placement:earlier?'before':'after'});
+        moveContext.destinations.set(target.id,{type,id:itemId,examId,targetId:target.id,placement:earlier?'before':'after'});
         return `<option value="${esc(target.id)}">${index+1} · ${earlier?'Vor':'Nach'} ${esc(target.name)}</option>`;
       }).join('');
       updateMoveDestination();
@@ -998,7 +990,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   }
   function updateMoveDestination(){
     const move=moveContext?.destinations.get($('#move-destination').value);
-    $('#move-submit').disabled=!move||(move.type!=='subject'&&!libraryModel.canMoveLibraryItem(data,move));
+    $('#move-submit').disabled=!move||(!move.targetId&&!libraryModel.canMoveLibraryItem(data,move));
   }
   $('#move-destination').addEventListener('change',updateMoveDestination);
   moveDialog.querySelectorAll('[data-cancel-move]').forEach(button=>button.onclick=()=>moveDialog.close());
@@ -1008,7 +1000,8 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     const move=moveContext.destinations.get($('#move-destination').value);
     if(!move)return;
     moveDialog.close();
-    if(move.type==='subject')void reorderItem(move.type,move.id,move.targetId,move.placement);
+    if(move.examId)void reorderExamSet(move.examId,move);
+    else if(move.type==='subject')void reorderItem(move.type,move.id,move.targetId,move.placement);
     else performLibraryMove(move);
   });
   function performLibraryMove(options,{visual,landing,origin,showParent=false}={}){
@@ -1029,19 +1022,22 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   function dragSource(tile){
     if(librarySortSaving||libraryLoading||recoveryAwaitingChoice||entitySaving||examSaving||$('dialog[open]'))return null;
     // A drag may consume the subsequent click that normally dismisses a menu.
-    const openMenu=$('.subject-card .item-menu[open]');
+    const openMenu=$('#content .item-menu[open]');
     if(openMenu)openMenu.open=false;
+    const onHold=librarySorting?null:()=>openTileActions(tile);
+    // Tests are ordered by date. A single deck has no reorder destination.
+    if(tile.matches('.exam-card'))return onHold?{menuOnly:true,onHold}:null;
     const {sortType:type,sortId:id}=tile.dataset;
     if (view==='tests' && type==='set' && activeExamId) {
       const indices=new Map(examSets(data,folder(activeExamId)).map((set,index)=>[set.id,index]));
-      if (indices.size<2 || !indices.has(id)) return null;
-      return {type,id,index:indices.get(id),owner:data,examId:activeExamId,indices,hint:'Ziehe den Stapel an eine neue Position in diesem Test.'};
+      if(!indices.has(id))return null;
+      if(indices.size<2)return onHold?{menuOnly:true,onHold}:null;
+      return {type,id,index:indices.get(id),owner:data,examId:activeExamId,indices,onHold,hint:'Ziehe den Stapel an eine neue Position in diesem Test.'};
     }
     if (view!=='library') return null;
     const item=libraryItem(type,id);
     if(!item)return null;
     const index=type==='subject'?data.subjects.findIndex(entry=>entry.id===id):null;
-    const onHold=type==='subject'&&!librarySorting?()=>openTileActions(tile):null;
     const hint=type==='subject'?'Ziehe das Fach an die gewünschte Position.':undefined;
     return {type,id,index,owner:data,origin:locationSnapshot(),valid:new Map(),onHold,hint};
   }
@@ -1275,8 +1271,20 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(!isExam(exam)||librarySortSaving||examSaving||entitySaving||recoveryAwaitingChoice){visual?.finish();return}
     const order=reorderedExamSetIds(examSets(data,exam),id,targetId,placement);
     if(!order){visual?.finish();return}
-    const owner=data;
-    const updated={...exam,examSetOrder:order,updatedAt:new Date().toISOString()};
+    return saveExamSets(exam,{examSetOrder:order},id,visual);
+  }
+  function unlinkExamSet(id){
+    const exam=folder(activeExamId),set=setById(id);
+    if(!set||!isExam(exam)||librarySortSaving||examSaving||entitySaving||recoveryAwaitingChoice)return;
+    if(!exam.examSetIds?.includes(id)||examSets(data,{...exam,examSetIds:[]}).includes(set))return;
+    if(!confirm(`„${set.name}“ aus „${exam.name}“ entfernen? Der Lernstapel und alle Karten bleiben in deiner Bibliothek.`))return;
+    const examSetIds=exam.examSetIds.filter(key=>key!==id);
+    const examSetOrder=examSets(data,{...exam,examSetIds}).map(item=>item.id);
+    return saveExamSets(exam,{examSetIds,examSetOrder},id);
+  }
+  async function saveExamSets(exam,changes,id,visual){
+    const owner=data,examId=exam.id;
+    const updated={...exam,...changes,updatedAt:new Date().toISOString()};
     data.folders=data.folders.map(item=>item===exam?updated:item);
     librarySortSaving=true;
     render();
@@ -1285,12 +1293,12 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     try{
       await save();
       saved=true;
-      if(data===owner)toast('Reihenfolge im Test gespeichert.','success');
+      if(data===owner)toast(changes.examSetIds?'Aus dem Test entfernt. Der Lernstapel bleibt erhalten.':'Reihenfolge im Test gespeichert.','success');
     }catch{
       if(data!==owner)return;
       data.folders=data.folders.map(item=>item===updated?exam:item);
       window.WortwerkRepository.stagePendingRecovery?.(data);
-      toast('Die Reihenfolge im Test konnte nicht gespeichert werden. Bitte versuche es erneut.','error');
+      toast(changes.examSetIds?'Die Verknüpfung konnte nicht entfernt werden.':'Die Reihenfolge im Test konnte nicht gespeichert werden. Bitte versuche es erneut.','error');
     }finally{
       if(data===owner){
         librarySortSaving=false;
@@ -1298,7 +1306,10 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
         if(view==='tests'&&activeExamId===examId){
           if(!saved||librarySorting)render();
           else $('#content [data-toggle-sort]')?.removeAttribute('disabled');
-          if(!visual)dragTile('set',id)?.querySelector('[data-sort-handle]')?.focus({preventScroll:true});
+          if(!visual){
+            const tile=dragTile('set',id);
+            (tile?.querySelector('[data-sort-handle]')||tile||$('[data-exam-materials]'))?.focus({preventScroll:true});
+          }
         }
       }
     }
@@ -1421,11 +1432,11 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     render();
     fillMeter($(selector),previous);
   }
-  function setCard(set,index,group){
+  function setCard(set,index,group,linked=false){
     const parent=folder(set.folderId),sub=subject(set.subjectId),theme=cardThemes.getTheme(cardThemes.resolveSetThemeId(set,activeCardThemeId));
     const total=countSetCards(set.id),round=window.WortwerkModel.getLastFullRound(set);
     return `<article class="set-card" ${sortAttributes('set',set)} tabindex="0" data-open-set="${esc(set.id)}" style="--set-front:${theme.front.surface};--set-back:${theme.back.surface}">
-      <div class="set-card-top"><span class="set-cover" data-organise-handle aria-hidden="true"><span></span><span></span></span>${view==='tests'?'':itemActions('set',set)}</div>
+      <div class="set-card-top"><span class="set-cover" data-organise-handle aria-hidden="true"><span></span><span></span></span>${itemActions('set',set,{inExam:view==='tests',linked,count:group?.length})}</div>
       <div class="set-card-meta">${esc(view==='tests'&&sub?[sub.name,parent?.name].filter(Boolean).join(' / '):parent?.name||sub?.name||'Fach')}</div>
       <h2>${esc(set.name)}</h2>
       <div class="set-card-bottom">

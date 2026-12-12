@@ -48,15 +48,16 @@
   <link rel="stylesheet" href="french-verb-card.css">
 </head>
 <body>
-  <main class="auth-screen" id="boot-screen" aria-live="polite">
-    <section class="auth-panel boot-panel">
-      <div class="wordmark auth-wordmark">
-        <img src="/icons/icon-192.png" alt="" width="40" height="40">
-        <span class="brand-copy"><span class="brand-name">Lernkarten Maker</span><small>DEIN LERNRAUM</small></span>
+  <main class="auth-screen" id="boot-screen">
+    <div class="boot-panel">
+      <div class="boot-stack" aria-hidden="true">
+        <span></span><span></span>
+        <span><svg viewBox="0 0 34 44" width="30" height="40" fill="currentColor"><path d="M4 2a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v32h17a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/></svg></span>
       </div>
-      <div class="boot-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-      <div class="auth-loading" role="status"><span class="loading-mark" aria-hidden="true"></span><span>Dein Lernraum wird geöffnet …</span></div>
-    </section>
+      <h1>Lernkarten Maker</h1>
+      <p class="auth-loading" role="status" aria-atomic="true"><span class="sr-only"></span><span>Lernraum wird geladen …</span></p>
+      <div class="boot-track" aria-hidden="true"><span></span></div>
+    </div>
   </main>
   <main class="auth-screen" id="auth-screen" aria-labelledby="auth-title" hidden>
     <section class="auth-panel auth-login">
