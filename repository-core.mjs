@@ -1,5 +1,8 @@
-import { plainRecord, sameRecord, previousSessionStep, matchesPreviousSession, validStoredChange } from './recovery-versions.mjs';
 import { reconcileCardRevision } from './card-revisions.mjs';
+import { plainRecord, sameRecord, previousSessionStep, matchesPreviousSession } from './recovery-versions.mjs';
+import { LIBRARY_STORAGE_KEY, LEGACY_MIGRATION_KEY, userLibraryCacheKey } from './pending-recovery.mjs';
+export { LIBRARY_STORAGE_KEY, LEGACY_MIGRATION_KEY, userLibraryCacheKey };
+export { createPendingRecovery, userLibraryPendingKey } from './pending-recovery.mjs';
 
 export const LIBRARY_TABLE_FIELDS = { study_sessions: 'studySessions', study_history: 'studyHistory' };
 export function libraryFromRows(rawRows) {
@@ -13,7 +16,7 @@ export function libraryFromRows(rawRows) {
       if (table === 'sets' && (record.folderId ?? null) !== (row.folder_id ?? null)) {
         record = { ...record, folderId: row.folder_id ?? null };
       }
-      if (table === 'cards' && typeof row.set_id === 'string' && record.setId !== row.set_id) {
+      if ((table === 'cards' || table === 'study_sessions' || table === 'study_history') && typeof row.set_id === 'string' && record.setId !== row.set_id) {
         record = { ...record, setId: row.set_id };
       }
       return record;
@@ -45,17 +48,39 @@ export function libraryFromRows(rawRows) {
   return result;
 }
 
-export function toLibraryRows(table, library, userId) {
-  const key = LIBRARY_TABLE_FIELDS[table];
-  const records = key === 'studySessions' ? Object.values(library[key] || {}) : library[key || table] || [];
-  return records.map(record => ({ user_id: userId, id: record.id, ...(table === 'folders' ? { subject_id: record.subjectId } : {}), ...(table === 'sets' ? { subject_id: record.subjectId, folder_id: record.folderId || null } : {}), ...(table === 'cards' ? { set_id: record.setId } : {}), ...(table === 'study_sessions' || table === 'study_history' ? { set_id: record.setId } : {}), data: record }));
+function libraryRow(table, record, userId) {
+  const row = { user_id: userId, id: record.id };
+  if (table === 'folders' || table === 'sets') row.subject_id = record.subjectId;
+  if (table === 'sets') row.folder_id = record.folderId || null;
+  if (table === 'cards' || table === 'study_sessions' || table === 'study_history') row.set_id = record.setId;
+  row.data = record;
+  return row;
 }
 
-export const LIBRARY_STORAGE_KEY = 'wortwerk-library-v1';
-export const LEGACY_MIGRATION_KEY = `${LIBRARY_STORAGE_KEY}:migrated`;
+function recordsFor(table, library) {
+  const key = LIBRARY_TABLE_FIELDS[table] || table;
+  return key === 'studySessions' ? Object.values(library[key] || {}) : library[key] || [];
+}
+
+export function toLibraryRows(table, library, userId) {
+  return recordsFor(table, library).map(record => libraryRow(table, record, userId));
+}
+
+function encode(library, userId) {
+  const snapshot = new Map();
+  for (const table of LIBRARY_TABLES) {
+    const rows = new Map();
+    for (const record of recordsFor(table, library)) {
+      rows.set(record.id, JSON.stringify(libraryRow(table, record, userId)));
+    }
+    snapshot.set(table, rows);
+  }
+  return snapshot;
+}
+
 export const LIBRARY_PAGE_SIZE = 500;
-export const userLibraryCacheKey = userId => `${LIBRARY_STORAGE_KEY}:${userId}`;
-export const userLibraryPendingKey = userId => `${userLibraryCacheKey(userId)}:pending`;
+// PostgREST .in() filters encode IDs in the URL, unlike JSON RPC bodies.
+const FILTER_BATCH_SIZE = 50;
 const recordList = value => Array.isArray(value) ? value.filter(record => record && typeof record === 'object') : [];
 const recoveryTables = ['subjects', 'folders', 'sets', 'cards', 'studySessions', 'studyHistory'];
 const organisationFields = { subjects: ['position'], folders: ['position', 'subjectId', 'parentId'], sets: ['position', 'subjectId', 'folderId'] };
@@ -68,6 +93,19 @@ function withServerOrganisation(key, record, current) {
     else delete restored[field];
   }
   return restored;
+}
+
+// Completing a round and renaming its deck on another device are independent.
+// Two different results for the same deck still require manual resolution.
+function mergeDeckResult(before, local, remote) {
+  if (!before || !remote || before.id !== local.id || remote.id !== local.id) return null;
+  const resultOnly = record => Object.hasOwn(record, 'lastFullRound') &&
+    sameRecord({ ...before, lastFullRound: record.lastFullRound }, record);
+  const compatible = (record, other) => sameRecord(other.lastFullRound, before.lastFullRound) ||
+    sameRecord(other.lastFullRound, record.lastFullRound);
+  if (resultOnly(local) && compatible(local, remote)) return { ...remote, lastFullRound: local.lastFullRound };
+  if (resultOnly(remote) && compatible(remote, local)) return { ...local, lastFullRound: remote.lastFullRound };
+  return null;
 }
 
 function mergeRecoveryChanges(server, changes, preserveOrganisation, cardChoices) {
@@ -94,7 +132,9 @@ function mergeRecoveryChanges(server, changes, preserveOrganisation, cardChoices
         // metadata rather than treating that timestamp as a second text conflict.
         if (key === 'sets' && before && current && sameRecord({ ...before, updatedAt: after.updatedAt }, after)
             && !sameRecord(before, after)) continue;
-        const revision = key === 'cards' && !sameRecord(before, after) && reconcileCardRevision(before, after, current, cardChoices?.get(id));
+        const result = key === 'sets' && !sameRecord(before, after) && mergeDeckResult(expected, desired, current);
+        const revision = result ? { merged: result } :
+          key === 'cards' && !sameRecord(before, after) && reconcileCardRevision(before, after, current, cardChoices?.get(id));
         if (!revision?.merged) {
           if (revision?.conflict) cardConflicts.push(revision.conflict);
           conflictCount += 1;
@@ -123,6 +163,11 @@ function mergeRecoveryChanges(server, changes, preserveOrganisation, cardChoices
   }
   const merged = { ...server };
   for (const [key, records] of maps) merged[key] = key === 'studySessions' ? Object.fromEntries(records) : [...records.values()];
+  // Restoring a completion should not reopen the very same round. A different
+  // round begun on another device must remain resumable.
+  for (const { setId, id } of merged.studyHistory) {
+    if (merged.studySessions[setId]?.id === id) delete merged.studySessions[setId];
+  }
   merged.recent = deriveRecentStudySets(merged);
   return merged;
 }
@@ -151,100 +196,6 @@ export function deriveRecentStudySets(library) {
   for (const session of recordList(Object.values(library.studySessions || {}))) add(session.setId, session.startedAt);
   for (const entry of recordList(library.studyHistory)) add(entry.setId, entry.completedAt || entry.startedAt);
   return [...recent.values()].sort((a, b) => b.timestamp - a.timestamp).slice(0, 30).map(({ setId, at }) => ({ setId, at }));
-}
-
-export function createPendingRecovery({ storage, now = () => new Date().toISOString() }) {
-  let sequence = 0;
-  const instance = Math.random().toString(36).slice(2);
-  const memory = new Map();
-  const stored = userId => JSON.parse(storage?.getItem(userLibraryPendingKey(userId)) || 'null');
-  function write(userId, value) {
-    const encoded = JSON.stringify(value);
-    if (storage) {
-      try {
-        storage.setItem(userLibraryPendingKey(userId), encoded);
-        memory.delete(userId);
-        return;
-      } catch {
-        console.warn('Ungespeicherter Lernstand ist nur in diesem geöffneten Tab gesichert.');
-      }
-    }
-    const previousMemory = memory.get(userId);
-    let replacedToken = previousMemory?.replacedToken;
-    if (!previousMemory) {
-      try {
-        const token = stored(userId)?.token;
-        if (typeof token === 'string' && token.startsWith(`${instance}:`)) replacedToken = token;
-      }
-      catch { /* An inaccessible or invalid stored draft cannot be acknowledged. */ }
-    }
-    memory.set(userId, { pending: JSON.parse(encoded), replacedToken });
-  }
-  return {
-    stage(userId, library, { preserveOrganisation = false, changes } = {}) {
-      if (!userId) return null;
-      const token = `${instance}:${++sequence}`;
-      try {
-        const content = changes ? { version: 2, changes } : { version: 1, library };
-        write(userId, { ...content, token, savedAt: now(), ...(preserveOrganisation && { preserveOrganisation }) });
-        return token;
-      } catch {
-        console.warn('Ungespeicherter Lernstand konnte nicht zusätzlich im Browser gesichert werden.');
-        return null;
-      }
-    },
-    get(userId) {
-      if (!userId) return null;
-      try {
-        const inMemory = memory.get(userId);
-        const pending = inMemory?.pending ?? stored(userId);
-        if (!pending?.token) return null;
-        const validChanges = pending.version === 2 && plainRecord(pending.changes) &&
-          Object.entries(pending.changes).every(([key, entries]) => recoveryTables.includes(key) && Array.isArray(entries) &&
-            entries.every(entry => validStoredChange(key, entry)));
-        const content = validChanges ? { changes: pending.changes } : pending.version === 1 && plainRecord(pending.library) ? { library: pending.library } : null;
-        return content && { ...content, savedAt: pending.savedAt, token: pending.token,
-          ...(inMemory && { inMemoryOnly: true }), ...(pending.preserveOrganisation === true && { preserveOrganisation: true }) };
-      } catch { return null; }
-    },
-    preserveOrganisation(userId) {
-      const pending = this.get(userId);
-      if (!pending || pending.preserveOrganisation) return;
-      try {
-        const { inMemoryOnly, ...value } = pending;
-        write(userId, { version: value.changes ? 2 : 1, ...value, preserveOrganisation: true });
-      } catch {
-        console.warn('Der gesicherte Lernstand konnte nicht aktualisiert werden.');
-      }
-    },
-    acknowledge(userId, token) {
-      if (!token || !userId) return;
-      const inMemory = memory.get(userId);
-      const matchingDraft = inMemory?.pending.token === token;
-      if (matchingDraft) memory.delete(userId);
-      try {
-        const storedToken = stored(userId)?.token;
-        if (storedToken && (storedToken === token || (matchingDraft && storedToken === inMemory.replacedToken))) {
-          storage.removeItem(userLibraryPendingKey(userId));
-        }
-      } catch { /* Storage can be unavailable even after the server accepted a save. */ }
-    },
-    discard(userId, expectedToken) {
-      if (!userId || (expectedToken && this.get(userId)?.token !== expectedToken)) return false;
-      try {
-        const inMemory = memory.get(userId);
-        const storedToken = stored(userId)?.token;
-        if (storedToken && (!expectedToken || storedToken === expectedToken || storedToken === inMemory?.replacedToken)) {
-          storage.removeItem(userLibraryPendingKey(userId));
-        }
-        memory.delete(userId);
-        return true;
-      } catch {
-        // An in-memory draft can be discarded even when browser storage is unavailable.
-        return memory.delete(userId);
-      }
-    }
-  };
 }
 
 export const LIBRARY_TABLES = ['subjects', 'folders', 'sets', 'cards', 'study_sessions', 'study_history'];
@@ -391,8 +342,8 @@ async function reconcileWrite(client, userId, { table, attempted }, known, store
   const ids = [...attempted.keys()];
   const columns = libraryColumns[table], fields = columns.split(',');
   // UUIDs are sent in the query string. Bound the URL length on large saves.
-  for (let offset = 0; offset < ids.length; offset += 50) {
-    const batch = ids.slice(offset, offset + 50);
+  for (let offset = 0; offset < ids.length; offset += FILTER_BATCH_SIZE) {
+    const batch = ids.slice(offset, offset + FILTER_BATCH_SIZE);
     assertOwner();
     const { data, error } = await client.from(table).select(columns).eq('user_id', userId).in('id', batch);
     assertOwner();
@@ -420,6 +371,23 @@ async function reconcileWrite(client, userId, { table, attempted }, known, store
   }
 }
 
+// Navigation changes a round and grading additionally changes one card. Capture
+// only those existing records, including any unacknowledged earlier answers.
+// Structural edits, new rounds and completions always take a full snapshot.
+function studySnapshot(userId, change, baseline, prior) {
+  if (!change || !baseline || (prior && !prior.partial)) return null;
+  const { card, round } = change;
+  if ((!card && !round) || (card && !baseline.get('cards').has(card.id)) ||
+      (round && !baseline.get('study_sessions').has(round.id))) return null;
+  const rows = new Map();
+  for (const [table, record] of [['cards', card], ['study_sessions', round]]) {
+    const group = new Map(prior?.partial.get(table));
+    if (record) group.set(record.id, JSON.stringify(libraryRow(table, record, userId)));
+    if (group.size) rows.set(table, group);
+  }
+  return rows;
+}
+
 // Compare with the library this browser actually loaded. A snapshot from an
 // older tab must not delete records that another tab added in the meantime.
 export function createLibraryWriter({ client, onStart = () => {}, onSuccess = () => {}, onError = () => {} }) {
@@ -430,11 +398,9 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
   // application baseline (legacy defaults, or metadata omitted by a move).
   const storedOverrides = new Map();
   const queuedDrafts = new Map();
+  const latestSave = new Map();
   const unconfirmed = new Map();
   const organisationBaselines = new Map();
-  const encode = (library, userId) => new Map(LIBRARY_TABLES.map(table => [table,
-    new Map(toLibraryRows(table, library, userId).map(row => [row.id, JSON.stringify(row)]))
-  ]));
   function assertCurrentOwner(isCurrentOwner) {
     if (isCurrentOwner && !isCurrentOwner()) throw new Error('Die aktive Sitzung hat sich geändert. Bitte lade deine Bibliothek erneut.');
   }
@@ -452,11 +418,13 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
         storedOverrides.clear();
         organisationBaselines.clear();
         queuedDrafts.clear();
+        latestSave.clear();
         unconfirmed.clear();
       });
     },
     prime(userId, library, rawRows) {
       queuedDrafts.delete(userId);
+      latestSave.delete(userId);
       unconfirmed.delete(userId);
       const known = encode(library, userId);
       baselines.set(userId, known);
@@ -515,10 +483,13 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
     recoveryChanges(library, userId) {
       return pendingChanges(encode(library, userId), baselines.get(userId), queuedDrafts.get(userId));
     },
-    save(library, userId, { onRecoveryChanges, isCurrentOwner } = {}) {
+    save(library, userId, { onRecoveryChanges, isCurrentOwner, studyChange } = {}) {
       // Capture immutable rows once when enqueuing. Decode only changed rows
       // when writing or staging recovery, keeping the comparison cheap.
-      const next = encode(library, userId);
+      const partial = studySnapshot(userId, studyChange, baselines.get(userId), latestSave.get(userId));
+      const next = partial || encode(library, userId);
+      const ticket = { partial };
+      latestSave.set(userId, ticket);
       let draft;
       if (onRecoveryChanges) {
         draft = pendingChanges(next, baselines.get(userId), queuedDrafts.get(userId));
@@ -540,18 +511,20 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
           unconfirmed.delete(userId);
         }
         const plan = new Map();
-        for (const table of LIBRARY_TABLES) {
-          const known = previous.get(table), nextRows = next.get(table);
+        for (const [table, nextRows] of next) {
+          const known = previous.get(table);
           const writes = [], removed = [];
           for (const [id, row] of nextRows) if (known.get(id) !== row) writes.push(row);
-          for (const id of known.keys()) if (!nextRows.has(id)) removed.push(id);
+          if (!partial) {
+            for (const id of known.keys()) if (!nextRows.has(id)) removed.push(id);
+          }
           plan.set(table, { writes, removed });
         }
         if (![...plan.values()].some(({ writes, removed }) => writes.length || removed.length)) return;
         if (!uncertain) await verifyCurrentUser(userId, isCurrentOwner);
         organisationBaselines.set(userId, organisation);
         baselines.set(userId, previous);
-        for (const table of LIBRARY_TABLES) {
+        for (const table of plan.keys()) {
           const known = previous.get(table);
           const raw = organisation.get(table);
           const rows = plan.get(table).writes.map(row => JSON.parse(row));
@@ -568,7 +541,11 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
               } else if (compare) {
                 result = await client.rpc('save_library_organisation_rows', {
                   p_table: table,
-                  p_rows: batch.map(row => ({ expected: raw.get(row.id), row }))
+                  p_rows: batch.map(row => ({
+                    expected: raw.get(row.id),
+                    expected_data: JSON.parse(storedOverrides.get(userId)?.get(table).get(row.id) ?? known.get(row.id)).data,
+                    row
+                  }))
                 });
               } else {
                 result = await client.from(table).upsert(batch, { onConflict: 'user_id,id' });
@@ -583,11 +560,12 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
             }
           }
         }
-        for (const table of [...LIBRARY_TABLES].reverse()) {
+        for (const table of [...plan.keys()].reverse()) {
           const { removed } = plan.get(table);
-          for (let offset = 0; offset < removed.length; offset += LIBRARY_PAGE_SIZE) {
+          const limit = table === 'cards' ? LIBRARY_PAGE_SIZE : FILTER_BATCH_SIZE;
+          for (let offset = 0; offset < removed.length; offset += limit) {
             assertCurrentOwner(isCurrentOwner);
-            const batch = removed.slice(offset, offset + LIBRARY_PAGE_SIZE);
+            const batch = removed.slice(offset, offset + limit);
             inFlight = () => ({ table, attempted: new Map(batch.map(id => [id, null])) });
             const { error } = table === 'cards'
               ? await writeCardChanges(client, userId, batch, next.get(table), previous.get(table), storedOverrides.get(userId)?.get(table))
@@ -603,9 +581,10 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
         }
         // Successful batches are tracked even after a later failure. A retry
         // sends pending changes; a local rollback restores already-written rows.
-        baselines.set(userId, next);
+        if (!partial) baselines.set(userId, next);
       });
       queue = operation.then(() => {
+        if (latestSave.get(userId) === ticket) latestSave.delete(userId);
         if (queuedDrafts.get(userId) === draft) queuedDrafts.delete(userId);
         pending -= 1;
         onSuccess({ pending, userId });
@@ -659,8 +638,9 @@ export async function deleteStaleRows(client, table, userId, keepIds, pageSize =
   const existingRows = await readAllRows(client.from(table).select('id').eq('user_id', userId).order('id', { ascending: true }), pageSize);
   const keep = new Set(keepIds);
   const staleIds = existingRows.map(row => row.id).filter(id => !keep.has(id));
-  for (let offset = 0; offset < staleIds.length; offset += pageSize) {
-    const { error } = await client.from(table).delete().eq('user_id', userId).in('id', staleIds.slice(offset, offset + pageSize));
+  const limit = Math.min(pageSize, FILTER_BATCH_SIZE);
+  for (let offset = 0; offset < staleIds.length; offset += limit) {
+    const { error } = await client.from(table).delete().eq('user_id', userId).in('id', staleIds.slice(offset, offset + limit));
     if (error) throw error;
   }
   return staleIds.length;

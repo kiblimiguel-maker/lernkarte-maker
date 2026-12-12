@@ -21,7 +21,7 @@ import { createStripeWebhookHandler } from './api/stripe-webhook.mjs';
 import { POST as createCheckout, createDonationCheckoutHandler } from './api/support-checkout.mjs';
 import { GET as checkDonationStatus, createDonationStatusHandler } from './api/support-status.mjs';
 import { GET as checkDonationReadiness, isDonationCheckoutConfigured } from './api/support-readiness.mjs';
-import { getAuthenticatedUser, isAllowedAppOrigin } from './server/donation-utils.mjs';
+import { getAuthenticatedUser, getDonationEventStore, isAllowedAppOrigin } from './server/donation-utils.mjs';
 
 assert.deepEqual(DONATION_PRESETS_CENTS, [500, 1000, 2000]);
 const completeDonationConfig = {
@@ -38,6 +38,15 @@ assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_
 assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_URL: 'ftp://localhost:5173' }), false);
 assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_URL: 'https://user@wortwerk.example' }), false);
 assert.equal((await checkDonationReadiness()).status, 200);
+const invalidAddresses = ['http://remote.invalid', 'https://user@project.invalid', 'https://project.invalid/?query=1', 'https://project.invalid/#fragment'];
+for (const SUPABASE_URL of invalidAddresses) {
+  const env = { ...completeDonationConfig, SUPABASE_URL };
+  assert.equal(isDonationCheckoutConfigured(env), false);
+  assert.throws(() => getDonationEventStore(env), /SUPABASE_SERVER_KEY_NOT_CONFIGURED/);
+}
+for (const SUPABASE_URL of ['http://localhost:54321', 'http://127.0.0.1:54321', 'http://[::1]:54321']) {
+  assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, SUPABASE_URL }), true);
+}
 assert.equal(parseDonationAmountCents('0.50'), 50);
 assert.equal(parseDonationAmountCents('12,5'), 1250);
 assert.equal(parseDonationAmountCents('999999.99'), DONATION_MAX_CENTS);
@@ -198,7 +207,18 @@ assert.notEqual(checkoutCalls[2].options.idempotencyKey, checkoutCalls[0].option
 assert.equal(checkoutCalls[2].params.line_items[0].price_data.unit_amount, 1000);
 const invalidAmountResponse = await checkoutHandler(checkoutRequest(49, requestA));
 assert.equal(invalidAmountResponse.status, 400);
-assert.equal(checkoutCalls.length, 3, 'invalid amounts never reach Stripe');
+const paddedRequest = checkoutRequest(500, requestA);
+const paddedBody = JSON.stringify({ ...await paddedRequest.json(), padding: 'x'.repeat(4096) });
+for (const [headers, body, status] of [
+  [{ 'content-type': 'application/json' }, paddedBody, 413],
+  [{ 'content-type': 'application/json', 'content-length': '99999' }, '{}', 413],
+  [{ 'content-type': 'text/plain' }, '{}', 415],
+  [{ 'content-type': 'application/json' }, '{', 400]
+]) {
+  const response = await checkoutHandler(new Request(paddedRequest.url, { method: 'POST', headers, body }));
+  assert.equal(response.status, status);
+}
+assert.equal(checkoutCalls.length, 3, 'invalid checkout requests never reach Stripe');
 let attemptedUnconfirmedCheckout = false;
 const checkoutWithoutLedger = createDonationCheckoutHandler({
   authenticate: async () => ({ user: { id: userId } }),
@@ -272,6 +292,21 @@ try {
   process.env.SUPABASE_URL = 'https://supabase.example';
   process.env.SUPABASE_PUBLISHABLE_KEY = 'fixture-public-key';
   const authenticatedRequest = new Request('https://wortwerk.test/api/support-status', { headers: { authorization: 'Bearer fixture-only' } });
+  let authCalls = 0;
+  globalThis.fetch = async () => { authCalls++; return Response.json({ id: userId }); };
+  for (const url of invalidAddresses) {
+    process.env.SUPABASE_URL = url;
+    await assert.rejects(getAuthenticatedUser(authenticatedRequest), /SUPABASE_NOT_CONFIGURED/);
+  }
+  assert.equal(authCalls, 0, 'blocked configuration must not send a bearer token');
+  process.env.SUPABASE_URL = 'https://supabase.example';
+  assert.equal((await getAuthenticatedUser(authenticatedRequest)).user.id, userId);
+  for (const payload of [{}, { id: null }, { id: 'invalid' }]) {
+    globalThis.fetch = async () => Response.json(payload);
+    const auth = await getAuthenticatedUser(authenticatedRequest);
+    assert.equal(auth.error.status, 503);
+    assert.equal(auth.user, undefined);
+  }
   for (const [providerStatus, applicationStatus] of [[503, 503], [429, 503], [401, 401]]) {
     globalThis.fetch = async url => {
       assert.equal(new URL(url).origin, 'https://supabase.example');

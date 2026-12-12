@@ -3,11 +3,14 @@
 
   function parseExampleSide(value) {
     const text = String(value ?? '').trim();
-    const match = text.match(/^(.*?)\s*\(\(([\s\S]*)\)\)\s*$/);
-    if (!match) return null;
-
-    const term = match[1].trim();
-    const exampleSentence = match[2].trim();
+    // Use the first opener and final closer. A failed match must stay linear
+    // even when pasted text has long runs of spaces or unmatched parentheses.
+    if (!text.endsWith('))')) return null;
+    const start = text.indexOf('((');
+    if (start <= 0) return null;
+    const term = text.slice(0, start).trimEnd();
+    if (/[\r\n\u2028\u2029]/u.test(term)) return null;
+    const exampleSentence = text.slice(start + 2, -2).trim();
     return term && exampleSentence ? { term, exampleSentence } : null;
   }
 

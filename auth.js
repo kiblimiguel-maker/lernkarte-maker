@@ -258,22 +258,11 @@ function showSignedOut(message = '') {
   sharedLibrary.setAuth('signed-out', { message: notice });
 }
 
-async function loadExistingApp() {
-  const [repository] = await Promise.all([
-    import('./repository.js'),
-    import('./parser.js'),
-    import('./presentation.js'),
-    import('./card-themes.js'),
-    import('./model.js')
-  ]);
-  window.WortwerkRepository = repository;
-  await import('./app.js');
-  await window.WortwerkAppReady;
-}
-
+// Import the workspace once. Starting an account-specific library load is
+// deliberately separate so a sign-out during the import cannot start a read.
 const lifecycle = createAuthLifecycle({
-  loadApp: loadExistingApp,
-  reloadApp: () => window.WortwerkReloadLibrary?.(),
+  loadApp: () => import('./app.js'),
+  loadLibrary: expectedUserId => window.WortwerkReloadLibrary({ expectedUserId }),
   updateAccount(user) {
     setError('');
     if (accountUserId !== user.id) {

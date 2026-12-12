@@ -37,6 +37,8 @@ const reflexive = 'sich anziehen | s’habiller | habill- | ÊTRE | habillé | j
 const vowel = 'lieben | aimer | aim- | avoir | aimé | j’aime | tu aimes | il aime | nous aimons | vous aimez | ils aiment';
 assert.equal(detectImportFormat(`\uFEFF\r\n${frenchVerbExample}\u2028${vowel}`), 'french-verbs');
 assert.equal(detectImportFormat(irregular), 'french-verbs');
+assert.deepEqual(parseFrenchVerbImport(irregular.replace('ÊTRE', 'E\u0302TRE')), parseFrenchVerbImport(irregular),
+  'pasted auxiliaries with decomposed accents are equivalent');
 assert.equal(detectImportFormat(frenchVerbExample.replace(' | couru', '')), 'french-verbs');
 assert.equal(detectImportFormat(frenchVerbExample.replace(' | avoir | ', ' | aller | ')), 'french-verbs');
 assert.equal(detectImportFormat(frenchVerbExample.replace(' | ils / elles courent', '')), 'french-verbs');

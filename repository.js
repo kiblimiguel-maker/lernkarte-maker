@@ -18,7 +18,7 @@ export function discardPendingRecovery(token) { return recovery.discard(loadGuar
 function stageRecovery(userId, library, changes) {
   return recovery.stage(userId, library, {
     changes,
-    preserveOrganisation: recovery.get(userId)?.preserveOrganisation
+    preserveOrganisation: recovery.get(userId, true)?.preserveOrganisation
   });
 }
 export function stagePendingRecovery(library) {
@@ -42,10 +42,10 @@ const writer = createLibraryWriter({
   }
 });
 
-export async function loadLibrary(normalize, { client = supabase, storage = browserStorage, persist = saveLibrary } = {}) {
+export async function loadLibrary(normalize, { client = supabase, storage = browserStorage, persist = saveLibrary, expectedUserId = loadGuard.recoveryUserId } = {}) {
   const ticket = loadGuard.begin();
   await writer.flush();
-  const user = await loadGuard.verifyOwner(ticket, client);
+  const user = await loadGuard.verifyOwner(ticket, client, expectedUserId);
   const tableResults = await Promise.all(tables.map(async table => {
     const rows = await readLibraryRows(client, table, user.id);
     return [table, rows];
@@ -74,7 +74,7 @@ export async function loadLibrary(normalize, { client = supabase, storage = brow
   return remote;
 }
 
-export function saveLibrary(library, suppliedUserId) {
+export function saveLibrary(library, suppliedUserId, { recoveredToken, studyChange } = {}) {
   const userId = suppliedUserId || loadGuard.activeUserId;
   if (!userId) {
     stagePendingRecovery(library);
@@ -83,10 +83,13 @@ export function saveLibrary(library, suppliedUserId) {
   let token;
   const ownerVersion = loadGuard.ownerVersion;
   return writer.save(library, userId, {
+    studyChange,
     onRecoveryChanges: changes => { token = stageRecovery(userId, library, changes); },
     isCurrentOwner: () => loadGuard.ownerVersion === ownerVersion && (Boolean(suppliedUserId) || loadGuard.recoveryUserId === userId)
   }).then(() => {
     recovery.acknowledge(userId, token);
+    // A restored draft can belong to a different tab or an older app version.
+    if (recoveredToken) recovery.acknowledge(userId, recoveredToken);
   }, error => {
     if (error?.code === '40001') recovery.preserveOrganisation(userId);
     throw error;

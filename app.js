@@ -1,7 +1,12 @@
+import * as repository from './repository.js';
+import './parser.js';
+import './presentation.js';
+import './card-themes.js';
+import './model.js';
 import { supabase } from './supabaseClient.js';
 import { showCardVersions } from './card-conflict-view.mjs';
 import { getAnalytics } from './analytics.mjs';
-import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.mjs';
+import { cardListPage, cardsByDeck, recordsById, recordsBySubject, searchLibrary } from './library-view.mjs';
 import { actionDots, itemActions, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { bindStudyScroll } from './study-scroll.mjs';
@@ -18,7 +23,7 @@ import { detectLearningGoalImport, formatLearningGoalBullets, parseLearningGoalB
 import { detectImportFormat, formatFrenchVerbSide, frenchVerbExample, frenchVerbFormLabels, parseFrenchVerbImport, parseFrenchVerbSide, validateFrenchVerbSide } from './french-verbs.mjs';
 import { frenchVerbCardMarkup } from './french-verb-card.mjs';
 import { DONATION_PRESETS_CENTS, formatDonationAmount, markDonationWelcomeShown, parseDonationAmountCents, shouldShowDonationWelcome, setDonationReminderEnabled, isDonationReminderEnabled } from './donation-values.mjs';
-import { isExam, sortedExams, examSets, reorderedExamSetIds, validateExamInput, planExamSubjectChange } from './exams.mjs';
+import { isExam, sortedExams, examSets, createExamSetLookup, reorderedExamSetIds, validateExamInput, planExamSubjectChange } from './exams.mjs';
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
 import './exam-view.css';
@@ -117,14 +122,18 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     else analytics.navigate(activeSet ? 'deck' : activeFolder ? 'folder' : activeSubject ? 'subject' : 'library');
   }
   window.LernkartenRestoreAnalyticsPage = trackCurrentPage;
-  function save(){const pending=window.WortwerkRepository.saveLibrary(data);pending.catch(()=>{});return pending}
-  const subject = key => data.subjects.find(x=>x.id===key);
-  const folder = key => data.folders.find(x=>x.id===key);
-  const setById = key => data.sets.find(x=>x.id===key);
-  const setCards = key => data.cards.filter(x=>x.setId===key).sort((a,b)=>(a.position??0)-(b.position??0));
+  function save(options){
+    const pending=window.WortwerkRepository.saveLibrary(data,undefined,options);
+    pending.catch(()=>{}); // A rejected background save is surfaced by library-save-error.
+    return pending;
+  }
+  const subject = key => recordsById(data.subjects).get(key);
+  const folder = key => recordsById(data.folders).get(key);
+  const setById = key => recordsById(data.sets).get(key);
+  const setCards = key => (cardsByDeck(data.cards).get(key) || []).slice().sort((a,b)=>(a.position??0)-(b.position??0));
   const countSetCards = key => cardsBySet.get(key)?.length ?? 0;
-  const subjectSets = key => data.sets.filter(x=>x.subjectId===key);
-  const subjectFolders = key => data.folders.filter(x=>x.subjectId===key);
+  const subjectSets = key => recordsBySubject(data.sets).get(key) || [];
+  const subjectFolders = key => recordsBySubject(data.folders).get(key) || [];
   function cardSideContent(card,side){
     const text=String(card?.[side]??'');
     const savedExample=String(card?.[`${side}ExampleSentence`]??'').trim();
@@ -256,7 +265,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const restorePageFocus=navigating&&$('#app-shell').contains(document.activeElement);
     if(renderedLocation==='donations'&&changedLocation&&donationSubmitting)donationCheckoutRequestId=null;
     renderedLocation=location;
-    cardsBySet=libraryCardsBySet(data.cards);
+    cardsBySet=cardsByDeck(data.cards);
     if((view!=='library'&&!(view==='tests'&&isExam(folder(activeExamId))))||activeSet)librarySorting=false;
     renderNav();
     $('#content').classList.toggle('is-sorting',librarySorting);syncLibraryInteractivity();
@@ -379,9 +388,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(activeExamId){
       // Keep the opened test visible when returning to a filtered overview.
       if(examSubjectFilter)examSubjectFilter=item.subjectId;
-      const sets=examSets(data,item);
+      const lookup=createExamSetLookup(data);
+      const sets=lookup(item);
       const missedCards=sets.flatMap(set=>(cardsBySet.get(set.id)||[]).filter(window.WortwerkModel.lastAnswerWasMissed));
-      const contained=new Set(examSets(data,{...item,examSetIds:[]}).map(set=>set.id));
+      const contained=new Set(lookup({...item,examSetIds:[]}).map(set=>set.id));
       const setsMarkup=sets.map((set,index)=>setCard(set,index,sets,!contained.has(set.id))).join('');
       const subjectIndex=data.subjects.findIndex(entry=>entry.id===item.subjectId);
       const examSubject=data.subjects[subjectIndex];
@@ -501,11 +511,11 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       return;
     }
     const owner=data,existing=folder(examContext.id),key=examContext.id,now=new Date().toISOString();
-    let previous=data.folders,moved=false,metadataAttempt=false;
+    let previous=data.folders,moved=false;
     examSaving=true;$('#exam-form').inert=true;$('#exam-form').setAttribute('aria-busy','true');swapText($('#exam-save'),'Wird gespeichert …');syncLibraryInteractivity();
     try{
       if(existing&&existing.subjectId!==result.value.subjectId){
-        const plan=planExamSubjectChange(data,key,result.value.subjectId,window.WortwerkModel,now);
+        const plan=planExamSubjectChange(data,key,result.value.subjectId,window.WortwerkModel);
         if(plan.error)throw new Error(plan.error);
         await window.WortwerkRepository.saveLibraryOrganisation(data,plan.value);
         if(data!==owner)return;
@@ -514,10 +524,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const current=folder(key),record={...current,...result.value,id:key,color:current?.color||defaultFolderColor,createdAt:current?.createdAt||now,updatedAt:now};
       if (Array.isArray(record.examSetOrder)) record.examSetOrder=examSets(data,record).map(set=>set.id);
       record.position=current?.position??window.WortwerkModel.nextLibraryPosition(data,'folder',record);
-      metadataAttempt=true;data.folders=current?data.folders.map(item=>item.id===key?record:item):[...data.folders,record];
+      data.folders=current?data.folders.map(item=>item.id===key?record:item):[...data.folders,record];
       await save();if(data!==owner)return;examContext.subjectMoved=false;examDialog.close();openExam(key);toast('Test gespeichert.','success');
     }
-    catch(error){if(data!==owner)return;data.folders=previous;if(metadataAttempt)window.WortwerkRepository.stagePendingRecovery?.(data);$('#exam-error').textContent=moved?'Das Fach wurde gewechselt. Die übrigen Änderungen sind noch offen. Versuche erneut zu speichern.':error?.code==='40001'?'Die Ablage wurde auf einem anderen Gerät geändert. Schliesse den Dialog und lade deine Bibliothek neu.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.';$('#exam-error').hidden=false}
+    catch(error){if(data!==owner)return;data.folders=previous;$('#exam-error').textContent=moved?'Das Fach wurde gewechselt. Die übrigen Änderungen sind noch offen. Versuche erneut zu speichern.':error?.code==='40001'?'Der Eintrag wurde auf einem anderen Gerät geändert. Schliesse den Dialog und prüfe die Änderungen.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.';$('#exam-error').hidden=false}
     finally{
       if(data===owner){
         examSaving=false;$('#exam-form').inert=false;$('#exam-form').removeAttribute('aria-busy');
@@ -534,16 +544,13 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     examDateInput?.dispose();
     examDateInput=null;
     if(moved){activeSubject=folder(activeExamId)?.subjectId||activeSubject;render()}
+    if(saveFailed&&!recoveryAwaitingChoice)offerPendingRecovery();
   });
   async function deleteExam(key){
     const item=folder(key);if(!isExam(item)||examSaving)return;
     if(!confirm(`Test „${item.name}“ entfernen? Alle Lernstapel und Lernkarten bleiben in deiner Bibliothek erhalten.`))return;
-    const owner=data,previousFolders=data.folders,previousSets=data.sets,parentId=item.parentId||null;
-    let folderPosition=0,setPosition=0;
-    for(const entry of data.folders)if(entry.id!==key&&entry.subjectId===item.subjectId&&(entry.parentId||null)===parentId)folderPosition=Math.max(folderPosition,(entry.position||0)+1);
-    for(const entry of data.sets)if(entry.subjectId===item.subjectId&&(entry.folderId||null)===parentId)setPosition=Math.max(setPosition,(entry.position||0)+1);
-    data.folders=data.folders.filter(entry=>entry.id!==key).map(entry=>entry.parentId===key?{...entry,parentId,position:folderPosition++}:entry);
-    data.sets=data.sets.map(set=>set.folderId===key?{...set,folderId:parentId,position:setPosition++}:set);
+    const owner=data,previousFolders=data.folders,previousSets=data.sets;
+    Object.assign(data,libraryModel.withoutLibraryFolder(data,item));
     examSaving=true;syncLibraryInteractivity();
     try{await save();if(data!==owner)return;if(activeExamId===key){activeExamId=null;activeSubject=null;activeSet=null;activeFolder=null}if(examReturnId===key)examReturnId=null;render();toast('Test entfernt. Lernstapel bleiben erhalten.','success')}
     catch{if(data!==owner)return;data.folders=previousFolders;data.sets=previousSets;window.WortwerkRepository.stagePendingRecovery?.(data);toast('Test konnte nicht gelöscht werden. Versuche es erneut.','error')}
@@ -1082,12 +1089,13 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     const currentId=parentId(type,item);
     $('#move-origin').textContent=`Aktuell: ${subject(item.subjectId)?.name||'Fach'}${currentId?' / '+folderLabel(folder(currentId)):' · direkt im Fach'}`;
+    const canMoveTo=libraryModel.createMoveDestinationCheck(data,type,itemId);
     $('#move-destination').innerHTML=data.subjects.map(destination=>{
       const entries=[{id:null,name:'Direkt im Fach'},...subjectFolders(destination.id).map(entry=>({id:entry.id,name:folderLabel(entry)}))];
       const options=entries.map(entry=>{
         const current=destination.id===item.subjectId&&entry.id===currentId;
         const move={type,id:itemId,subjectId:destination.id,folderId:entry.id};
-        if(!current&&!libraryModel.canMoveLibraryItem(data,move))return '';
+        if(!current&&!canMoveTo(destination.id,entry.id))return '';
         const key=entry.id||`subject:${destination.id}`;
         moveContext.destinations.set(key,move);
         return `<option value="${esc(key)}"${current?' selected':''}>${esc(entry.name)}${current?' (aktueller Speicherort)':''}</option>`;
@@ -1325,7 +1333,14 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const ordered=window.WortwerkModel.normalizeLibrary({subjects,folders,sets});
     Object.assign(data,{subjects:ordered.subjects,folders:ordered.folders,sets:ordered.sets});
   }
-  function folderPath(folderId){const path=[],seen=new Set();let current=folder(folderId);while(current&&!seen.has(current.id)){seen.add(current.id);path.unshift(current);current=folder(current.parentId)}return path}
+  function folderPath(folderId){
+    const path=[],seen=new Set();
+    for(let current=folder(folderId);current&&!seen.has(current.id);current=folder(current.parentId)){
+      seen.add(current.id);
+      path.push(current);
+    }
+    return path.reverse();
+  }
   function folderLabel(item){return folderPath(item?.id).map(part=>part.name).join(' / ')}
   function crumbs(parts){
     const entries=parts.map((part,index)=>typeof part==='string'?{label:part,...(index===0?{level:'library'}:index===1?{level:'subject',id:activeSubject}:{})}:part);
@@ -1901,15 +1916,17 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       }
     }
     if(!form.reportValidity())return;
-    const creationEvent=!formContext.key?{subject:'subject_created',folder:'folder_created',set:'deck_created',card:'flashcard_created'}[type]:null,activityTicket=analyticsTicket();const awaitSave=['subject','folder'].includes(type)||(type==='set'&&!formContext.copyCards?.length),owner=data,snapshot=awaitSave?{subjects:structuredClone(data.subjects),folders:structuredClone(data.folders),sets:structuredClone(data.sets)}:null,previousLocation={activeSubject,activeFolder,activeSet,view,examReturnId};$('#form-save-error').hidden=true;const fd=new FormData(form);let successNotice=null;if(type==='subject'){const v={name:fd.get('name').trim(),color:fd.get('color'),emoji:fd.get('emoji')||'📚'};if(!v.name){toast('Der Fachname darf nicht leer sein.');return} if(formContext.key)Object.assign(subject(formContext.key),v,{updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const s={id:id(),...v,icon:v.emoji,createdAt:timestamp,updatedAt:timestamp};s.position=window.WortwerkModel.nextLibraryPosition(data,'subject',s);data.subjects.push(s);activeSubject=s.id;activeFolder=null}}
-    if(type==='folder'){const name=fd.get('name').trim();if(!name){toast('Der Ordnername darf nicht leer sein.');return}if(!activeSubject||!subject(activeSubject)){toast('Wähle zuerst ein Fach für den Ordner.');return}if(formContext.key)Object.assign(folder(formContext.key),{name,color:fd.get('color'),updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const created={id:id(),name,color:fd.get('color'),subjectId:activeSubject,parentId:activeFolder||null,createdAt:timestamp,updatedAt:timestamp};created.position=window.WortwerkModel.nextLibraryPosition(data,'folder',created);data.folders.push(created)}}
+    // Keep the submitted identity across retries, including a lost server acknowledgement.
+    if(!formContext.key)formContext.newId??=id();
+    const creationEvent=!formContext.key?{subject:'subject_created',folder:'folder_created',set:'deck_created',card:'flashcard_created'}[type]:null,activityTicket=analyticsTicket();const awaitSave=['subject','folder'].includes(type)||(type==='set'&&!formContext.copyCards?.length),owner=data,snapshot=awaitSave?{subjects:structuredClone(data.subjects),folders:structuredClone(data.folders),sets:structuredClone(data.sets)}:null,previousLocation={activeSubject,activeFolder,activeSet,view,examReturnId};$('#form-save-error').hidden=true;const fd=new FormData(form);let successNotice=null;if(type==='subject'){const v={name:fd.get('name').trim(),color:fd.get('color'),emoji:fd.get('emoji')||'📚'};if(!v.name){toast('Der Fachname darf nicht leer sein.');return} if(formContext.key)Object.assign(subject(formContext.key),v,{updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const s={id:formContext.newId,...v,icon:v.emoji,createdAt:timestamp,updatedAt:timestamp};s.position=window.WortwerkModel.nextLibraryPosition(data,'subject',s);data.subjects.push(s);activeSubject=s.id;activeFolder=null}}
+    if(type==='folder'){const name=fd.get('name').trim();if(!name){toast('Der Ordnername darf nicht leer sein.');return}if(!activeSubject||!subject(activeSubject)){toast('Wähle zuerst ein Fach für den Ordner.');return}if(formContext.key)Object.assign(folder(formContext.key),{name,color:fd.get('color'),updatedAt:new Date().toISOString()});else{const timestamp=new Date().toISOString();const created={id:formContext.newId,name,color:fd.get('color'),subjectId:activeSubject,parentId:activeFolder||null,createdAt:timestamp,updatedAt:timestamp};created.position=window.WortwerkModel.nextLibraryPosition(data,'folder',created);data.folders.push(created)}}
     if(type==='set'){
       const existing=formContext.key?setById(formContext.key):null;
       let subjectId=existing?.subjectId||fd.get('subjectId')||formContext.defaultSubjectId||activeSubject||data.subjects[0]?.id||null;
       if(!subject(subjectId)){
         if(data.subjects.length)subjectId=data.subjects[0].id;
         else{
-          const timestamp=new Date().toISOString(),defaultSubject={id:id(),name:'Allgemein',color:subjectColors[0],emoji:'📚',icon:'📚',createdAt:timestamp,updatedAt:timestamp};
+          const timestamp=new Date().toISOString(),defaultSubject={id:formContext.defaultId??=id(),name:'Allgemein',color:subjectColors[0],emoji:'📚',icon:'📚',createdAt:timestamp,updatedAt:timestamp};
           defaultSubject.position=window.WortwerkModel.nextLibraryPosition(data,'subject',defaultSubject);data.subjects.push(defaultSubject);subjectId=defaultSubject.id;
         }
       }
@@ -1923,7 +1940,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const v={name,folderId,cardThemeId:cardThemes.themes.some(theme=>theme.id===selectedTheme)?selectedTheme:null,frenchSpeechSide:['front','back','off'].includes(selectedSpeech)?selectedSpeech:undefined};
       if(existing){const moved=(existing.folderId||null)!==folderId;Object.assign(existing,v,{updatedAt:new Date().toISOString()});if(moved)existing.position=window.WortwerkModel.nextLibraryPosition(data,'set',existing)}
       else{
-        const timestamp=new Date().toISOString(),created={id:id(),...v,subjectId,createdAt:timestamp,updatedAt:timestamp};
+        const timestamp=new Date().toISOString(),created={id:formContext.newId,...v,subjectId,createdAt:timestamp,updatedAt:timestamp};
         created.position=window.WortwerkModel.nextLibraryPosition(data,'set',created);data.sets.push(created);
         if(!formContext.copyCards?.length){if(view==='tests'){examReturnId=activeExamId;view='library'}activeSet=created.id;activeFolder=folderId;activeSubject=subjectId}
         const sourceCards=formContext.copyCards||[];
@@ -1952,7 +1969,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       }
       if(!v.front||!v.back){toast('Vorder- und Rückseite dürfen nicht leer sein.');return}
       if(card){Object.assign(card,v,{updatedAt:timestamp});for(const [key,value] of Object.entries(examples)){if(value)card[key]=value;else delete card[key]}}
-      else data.cards.push({id:id(),setId:activeSet,...v,...Object.fromEntries(Object.entries(examples).filter(([,value])=>value)),position:window.WortwerkModel.nextCardPosition(data.cards,activeSet),correctCount:0,incorrectCount:0,attemptCount:0,lastReviewedAt:null,nextReviewAt:null,createdAt:timestamp,updatedAt:timestamp});
+      else data.cards.push({id:formContext.newId,setId:activeSet,...v,...Object.fromEntries(Object.entries(examples).filter(([,value])=>value)),position:window.WortwerkModel.nextCardPosition(data.cards,activeSet),correctCount:0,incorrectCount:0,attemptCount:0,lastReviewedAt:null,nextReviewAt:null,createdAt:timestamp,updatedAt:timestamp});
       // The card has its own modification time. Rewriting the whole deck here
       // could restore an old full-round result from before this editor opened.
     }
@@ -1962,7 +1979,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(awaitSave){
       entitySaving=true;form.inert=true;form.setAttribute('aria-busy','true');const submitLabel=$('#form-submit').textContent;swapText($('#form-submit'),'Wird gespeichert …');
       try{await save();if(data!==owner)return;if(creationEvent)trackSuccessful(activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();render();toast(successNotice||'Änderungen gespeichert.','success');}
-      catch(error){if(data!==owner)return;Object.assign(data,snapshot);if(error?.code!=='40001')window.WortwerkRepository.stagePendingRecovery?.(data);activeSubject=previousLocation.activeSubject;activeFolder=previousLocation.activeFolder;activeSet=previousLocation.activeSet;view=previousLocation.view;examReturnId=previousLocation.examReturnId;toast(error?.code==='40001'?'Die Ablage hat sich geändert. Schliesse den Dialog und lade die Bibliothek über den Hinweis oben neu.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.');}
+      catch(error){if(data!==owner)return;Object.assign(data,snapshot);activeSubject=previousLocation.activeSubject;activeFolder=previousLocation.activeFolder;activeSet=previousLocation.activeSet;view=previousLocation.view;examReturnId=previousLocation.examReturnId;toast(error?.code==='40001'?'Der Eintrag hat sich geändert. Schliesse den Dialog und prüfe die Änderungen.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.');}
       finally{if(data===owner){entitySaving=false;form.inert=false;form.removeAttribute('aria-busy');swapText($('#form-submit'),submitLabel);}}
     }else{const pending=save();if(creationEvent)trackSaved(pending,owner,activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();if(!keepStudyView)render();if(successNotice)toast(successNotice)}
   }
@@ -1970,7 +1987,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function editCard(key){const c=data.cards.find(x=>x.id===key);if(!c)return;formContext={type:'card',key};fillForm('card',c);openFormDialog($('#form-dialog'))}
   function deleteCard(key){const card=data.cards.find(c=>c.id===key);if(!card||!confirm('Diese Lernkarte dauerhaft löschen?'))return;data.cards=data.cards.filter(c=>c.id!==key);save();render()}
   function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Tests, Lernstapeln und Karten dauerhaft löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
-  function deleteFolder(key){const f=folder(key);if(!f||!confirm(`Ordner „${f.name}“ löschen? Lernstapel und Unterordner bleiben erhalten und werden eine Ebene nach oben verschoben.`))return;data.folders=data.folders.filter(x=>x.id!==key);data.sets.forEach(s=>{if(s.folderId===key){s.folderId=f.parentId||null;s.position=window.WortwerkModel.nextLibraryPosition(data,'set',s)}});data.folders.forEach(child=>{if(child.parentId===key){child.parentId=f.parentId||null;child.position=window.WortwerkModel.nextLibraryPosition(data,'folder',child)}});if(activeFolder===key)activeFolder=f.parentId||null;refreshLibraryOrder();save();render();toast('Ordner gelöscht')}
+  function deleteFolder(key){
+    const item=folder(key);
+    if(!item||!confirm(`Ordner „${item.name}“ löschen? Lernstapel und Unterordner bleiben erhalten und werden eine Ebene nach oben verschoben.`))return;
+    Object.assign(data,libraryModel.withoutLibraryFolder(data,item));
+    if(activeFolder===key)activeFolder=item.parentId||null;
+    refreshLibraryOrder();
+    save();
+    render();
+    toast('Ordner gelöscht');
+  }
   function deleteSet(key){const s=setById(key);if(!s||!confirm(`„${s.name}“ und alle zugehörigen Karten löschen?`))return;data.sets=data.sets.filter(x=>x.id!==key);data.cards=data.cards.filter(c=>c.setId!==key);data.recent=data.recent.filter(r=>r.setId!==key);delete data.studySessions[key];data.studyHistory=data.studyHistory.filter(entry=>entry.setId!==key);activeSet=null;save();render();toast('Lernstapel gelöscht')}
   function swapSetSides(key){const item=setById(key),cards=setCards(key);if(!item)return;if(!cards.length){toast('In diesem Lernstapel gibt es keine Karten.');return}if(session?.setId===key){toast('Beende zuerst die laufende Lerneinheit, damit die Karten konsistent bleiben.');return}if(!confirm(`Vorder- und Rückseiten aller ${cards.length} Karten im Lernstapel „${item.name}“ vertauschen?`))return;const count=window.WortwerkModel.swapSetCardSides(data.cards,key,new Date().toISOString());if(!count)return;
     if(item.frenchSpeechSide!=='off'){
@@ -2268,6 +2294,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(event.currentTarget.open)return;
     if(formContext?.copyCards?.length&&session?.id===formContext.sourceSessionId){session.missedSetPending=false;updateMissedSetActions()}
     formContext=null;
+    if(saveFailed&&!session&&!recoveryAwaitingChoice)offerPendingRecovery();
   });
   $('#import-form').querySelectorAll('[value="cancel"]').forEach(button=>button.addEventListener('click',()=>$('#import-dialog').close()));
   $('#import-submit').addEventListener('click',event=>{
@@ -2325,11 +2352,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(session)session.completionRecorded=true;
     trackSaved(save(),owner,ticket,'study_completed');
   }
-  function saveSessionProgress(rated=false){
+  function saveSessionProgress(card){
     if(!session)return;
-    if(session.examId)return rated?save():undefined;
-    data.studySessions[session.setId]=window.WortwerkModel.serializeStudySession(session);
-    return save();
+    if(session.examId)return card?save({studyChange:{card}}):undefined;
+    const round=window.WortwerkModel.serializeStudySession(session);
+    data.studySessions[session.setId]=round;
+    return save({studyChange:{card,round}});
   }
   let activeSlotIndex = 0;
   let studyTransition = null;
@@ -2401,7 +2429,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       trackSuccessful(activityTicket,'study_started');
     }else{
       const lastStudiedAt=new Date().toISOString();
-      setById(key).lastStudiedAt=lastStudiedAt;data.recent=data.recent.filter(entry=>entry.setId!==key);data.recent.unshift({setId:key,at:lastStudiedAt});data.recent=data.recent.slice(0,30);
+      // The persisted session already identifies the recently studied deck.
+      // Starting it must not rewrite an older copy of the deck's metadata.
+      data.recent=data.recent.filter(entry=>entry.setId!==key);data.recent.unshift({setId:key,at:lastStudiedAt});data.recent=data.recent.slice(0,30);
       $('#study-title').textContent=`${session.isRetry?'Wiederholung · ':''}${setById(key)?.name||'Lernsession'}`;
       const pending=saveSessionProgress();if(!sessionState.id)trackSaved(pending,owner,activityTicket,'study_started');
     }
@@ -2619,6 +2649,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const card=window.WortwerkModel.getStudyCard(session);
     window.WortwerkModel.updateCardAnswer(card,window.WortwerkModel.getStudyResult(session),known,new Date().toISOString());
     window.WortwerkModel.setStudyAnswer(session,card.id,known);
+    return card;
   }
   function nextAfterRating(){
     const remaining=session.shuffleRemainingCardIds.length>0||session.knownCount+session.missedCount<session.cards.length;
@@ -2626,11 +2657,11 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   }
   function scoreCard(known){
     if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode!=='cards')return;
-    recordStudyRating(known);
+    const ratedCard=recordStudyRating(known);
     const nextCardId=nextAfterRating();
     if(nextCardId&&window.WortwerkModel.visitStudyCard(session,nextCardId)){
       showStudyCard(known?1:-1,known);
-      saveSessionProgress(true);
+      saveSessionProgress(ratedCard);
     }else{
       updateStudyScoreCounts();
       finishStudy();
@@ -2699,14 +2730,14 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       renderStudyCard();
     },
     onGrade(known){
-      recordStudyRating(known);
+      const ratedCard=recordStudyRating(known);
       updateStudyScoreCounts(true);
       swapText($('#session-stat'),known?'Diese Karte: gewusst':'Diese Karte: noch üben');
       if(!nextAfterRating()){
         completeCurrentStudyRound();
         return true;
       }
-      saveSessionProgress(true);
+      saveSessionProgress(ratedCard);
       return false;
     },
     onContinue(){
@@ -2916,12 +2947,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   window.addEventListener('library-save-error',event=>{
     unsavedChanges=true;saveFailed=true;
     const code = event.detail?.error?.code;
-    saveRetry.textContent = code === 'WW409' ? 'Änderungen prüfen' : 'Erneut speichern';
-    showSaveStatus(code === 'WW409' ? 'Karte auf anderem Gerät geändert' : code === '40001' ? 'Ablage wurde geändert' : 'Nicht synchronisiert', true);
+    saveRetry.textContent = code === 'WW409' || code === '40001' ? 'Änderungen prüfen' : 'Erneut speichern';
+    showSaveStatus(code === 'WW409' ? 'Karte auf anderem Gerät geändert' : code === '40001' ? 'Eintrag wurde geändert' : 'Nicht synchronisiert', true);
   });
   function retryLibrarySave(){
     if(recoveryAwaitingChoice){$('#recovery-notice [data-recover]')?.focus();return}
-    if(entitySaving||librarySortSaving||libraryLoading||session)return;
+    if(entitySaving||examSaving||librarySortSaving||libraryLoading||session||$('#form-dialog').open||examDialog.open)return;
     if(libraryLoadFailed||window.WortwerkRepository.getPendingRecovery()){void window.WortwerkReloadLibrary();return}
     save().catch(()=>{});
   }
@@ -2937,7 +2968,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     clearOrganisationPointer();clearNotification();
     document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
     examDateInput?.dispose();examDateInput=null;
-    data=initial();cardsBySet.clear();
+    data=initial();cardsBySet=new Map();
     activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;
     expandedSidebarSubjects.clear();view='library';renderedLocation='';
     librarySearchScope='';librarySearchQuery='';librarySearchLimit=100;
@@ -3010,14 +3041,22 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       link.href=url;link.download='wortwerk-lokale-wiederherstellung.json';document.body.append(link);link.click();link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),1000);
     };
-    restore.onclick=async()=>{
+    // A rolled-back form may still show an older revision. Refresh before either
+    // choice, and keep the draft if the server is unreachable or it changed.
+    async function resolveRecovery(useServer){
+      let needsSelection=restore.disabled;
       restore.disabled=true;keep.disabled=true;versions.inert=true;warning.hidden=true;
-      let needsSelection=false;
       try{
         const loaded=await window.WortwerkReloadLibrary({offerRecovery:false});
         if(!notice.isConnected)return;
         if(!loaded){warning.textContent='Der aktuelle Serverstand konnte nicht geprüft werden. Versuche es erneut.';warning.hidden=false;download.hidden=false;return;}
         if(repository.getPendingRecovery()?.token!==recovery.token){offerPendingRecovery();return}
+        if(useServer){
+          if(!repository.discardPendingRecovery(recovery.token)){
+            warning.textContent='Die Sicherung konnte nicht entfernt werden.';warning.hidden=false;return;
+          }
+          offerPendingRecovery();return;
+        }
         const restored=mergeDraft();
         data=window.WortwerkModel.normalizeLibrary(restored);
         window.WortwerkModel.restoreLegacyRoundScores(data);
@@ -3033,20 +3072,30 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         restore.disabled=needsSelection;keep.disabled=false;versions.inert=false;
       }
       recoveryAwaitingChoice=false;notice.remove();render();
-      try{await save();toast('Lokaler Lernstand wiederhergestellt.','success')}catch{toast('Der lokale Stand ist wieder geöffnet. Prüfe die Verbindung und speichere erneut.','error')}
-    };
-    keep.onclick=()=>{
-      if(!repository.discardPendingRecovery(recovery.token)){void window.WortwerkReloadLibrary();return}
-      recoveryAwaitingChoice=false;unsavedChanges=false;saveFailed=false;showSaveStatus('Serverstand geladen');notice.remove();render();
-    };
+      const owner=data;
+      try{
+        await save({recoveredToken:recovery.token});
+        if(data!==owner)return;
+        toast('Lokaler Lernstand wiederhergestellt.','success');
+        if(repository.getPendingRecovery())offerPendingRecovery();
+      }catch{
+        if(data===owner)toast('Der lokale Stand ist wieder geöffnet. Prüfe die Verbindung und speichere erneut.','error');
+      }
+    }
+    restore.onclick=()=>resolveRecovery(false);
+    keep.onclick=()=>resolveRecovery(true);
+    notice.tabIndex=-1;
+    notice.focus({preventScroll:true});
+    notice.scrollIntoView({block:'nearest'});
+
   }
-  window.WortwerkReloadLibrary=async({offerRecovery=true}={})=>{
+  window.WortwerkReloadLibrary=async({offerRecovery=true,expectedUserId}={})=>{
     const version=++libraryLoadVersion;
     libraryLoading=true;syncLibraryInteractivity();
     clearOrganisationPointer();
     moveDialog.close();
     try{
-      const loaded=await window.WortwerkRepository.loadLibrary(window.WortwerkModel.normalizeLibrary);
+      const loaded=await window.WortwerkRepository.loadLibrary(window.WortwerkModel.normalizeLibrary,{expectedUserId});
       if(version!==libraryLoadVersion)return false;
       libraryLoadFailed=false;
       data=loaded;
@@ -3094,5 +3143,5 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     render();
     return true;
   };
-  window.WortwerkAppReady=window.WortwerkReloadLibrary();
+  window.WortwerkRepository=repository;
 })();

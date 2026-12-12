@@ -9,7 +9,8 @@ function answerFromLine(line) {
 
 export function parseLearningGoalBullets(value) {
   const text = String(value ?? '').trim();
-  if (!text) return null;
+  // Most card sides are plain vocabulary, so avoid creating list arrays for them.
+  if (!/^[•●▪◦‣*–—-]/u.test(text)) return null;
   const lines = text.split(lineSeparator).map(line => line.trim()).filter(Boolean);
   // A manually edited answer must mark every line, so prose and calculations
   // with unmarked lines keep their ordinary text rendering.

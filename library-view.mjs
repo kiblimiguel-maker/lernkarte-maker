@@ -1,12 +1,32 @@
 // Derived presentation data only; card records and their order stay untouched.
-export function libraryCardsBySet(cards) {
+function groupBy(records, key) {
   const groups = new Map();
-  for (const card of cards) {
-    if (!groups.has(card.setId)) groups.set(card.setId, []);
-    groups.get(card.setId).push(card);
+  for (const item of records) {
+    if (!groups.has(item[key])) groups.set(item[key], []);
+    groups.get(item[key]).push(item);
   }
   return groups;
 }
+
+export const libraryCardsBySet = cards => groupBy(cards, 'setId');
+
+// The workspace appends or replaces collections on changes of membership.
+// Record edits keep the same objects, so text, scores and positions stay live.
+// Weak keys let old libraries disappear on sign-out without a global reset.
+function indexByCollection(build) {
+  const cache = new WeakMap();
+  return records => {
+    let entry = cache.get(records);
+    if (entry?.length !== records.length) {
+      entry = { length: records.length, index: build(records) };
+      cache.set(records, entry);
+    }
+    return entry.index;
+  };
+}
+export const recordsById = indexByCollection(items => new Map(items.map(item => [item.id, item])));
+export const recordsBySubject = indexByCollection(items => groupBy(items, 'subjectId'));
+export const cardsByDeck = indexByCollection(libraryCardsBySet);
 
 const searchSpellings = { '’': "'", '‘': "'", 'ʼ': "'", œ: 'oe', æ: 'ae', ß: 'ss' };
 const searchable = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de')

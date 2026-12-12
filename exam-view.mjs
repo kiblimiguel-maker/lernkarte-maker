@@ -1,5 +1,5 @@
 import { itemActions } from './item-menu.mjs';
-import { examDateStatus, examSets } from './exams.mjs';
+import { examDateStatus, createExamSetLookup } from './exams.mjs';
 
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -45,11 +45,10 @@ function safeLinks(exam) {
   });
 }
 
-function examCard(library, exam, subjects, status) {
+function examCard(sets, exam, subjects, status) {
   const subject = subjects.get(exam.subjectId);
   const subjectName = escapeText(subject?.name || 'Ohne Fach');
   const date = escapeText(dateText(exam.examDate, status));
-  const sets = examSets(library, exam);
   const links = safeLinks(exam);
   const extra = links.length + (String(exam.examNotes || '').trim() ? 1 : 0);
   const materials = [];
@@ -76,10 +75,11 @@ export function renderExamsPage({ library, exams = [], subjects = library.subjec
   const bySubject = new Map(subjects.map(subject => [subject.id, subject]));
   const current = exams.filter(exam => !subjectId || exam.subjectId === subjectId);
   const forthcoming = [], past = [];
+  const lookup = createExamSetLookup(library);
   for (const exam of current) {
     const status = examDateStatus(exam.examDate, today);
     const group = status.state === 'past' ? past : forthcoming;
-    group.push(examCard(library, exam, bySubject, status));
+    group.push(examCard(lookup(exam), exam, bySubject, status));
   }
   const section = (title, cards, className = '') => cards.length ? `
     <section class="library-section ${className}">

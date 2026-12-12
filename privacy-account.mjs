@@ -1,4 +1,4 @@
-import { userLibraryCacheKey, userLibraryPendingKey, LEGACY_MIGRATION_KEY, LIBRARY_STORAGE_KEY } from './repository-core.mjs';
+import { userLibraryCacheKey, pendingKeys, LEGACY_MIGRATION_KEY, LIBRARY_STORAGE_KEY } from './pending-recovery.mjs';
 
 const accountDeletionResumeKey = 'lernkarten-delete-reauth-v1';
 const confirmationPhrase = 'KONTO LÖSCHEN';
@@ -23,7 +23,7 @@ export async function requestAccountDeletion(session, { confirmation, fetcher = 
 
 export function clearDeletedAccountStorage(storage, userId, authStorageKey) {
   if (!userId) return;
-  const keys = [userLibraryCacheKey(userId), userLibraryPendingKey(userId)];
+  const keys = [userLibraryCacheKey(userId), ...pendingKeys(storage, userId)];
   try {
     if (storage?.getItem(LEGACY_MIGRATION_KEY) === userId) keys.push(LIBRARY_STORAGE_KEY, LEGACY_MIGRATION_KEY);
     // The SDK can receive a different sign-in from another tab during deletion.

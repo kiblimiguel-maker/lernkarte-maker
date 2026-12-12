@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { examDateStatus, examSets, reorderedExamSetIds, isExam, sortedExams, validateExamInput, planExamSubjectChange } from './exams.mjs';
+import { examDateStatus, examSets, createExamSetLookup, reorderedExamSetIds, isExam, sortedExams, validateExamInput, planExamSubjectChange } from './exams.mjs';
 import { renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { itemActions } from './item-menu.mjs';
 import { toLibraryRows } from './repository-core.mjs';
@@ -29,6 +29,10 @@ assert.deepEqual(examSets(library, { kind: 'folder', id: 'exam', subjectId: 'fr'
 assert.deepEqual(examSets({}, exam), []);
 assert.deepEqual(library, original, 'collecting exam material must not move or copy any original');
 
+const grouped = createExamSetLookup({ ...library, sets: library.sets.slice().reverse() });
+assert.deepEqual(grouped({ ...exam, examSetIds: [] }).map(s => s.id), ['nested', 'direct']);
+assert.deepEqual(grouped({ ...exam, id: 'child', examSetIds: [] }).map(s => s.id), ['nested']);
+assert.deepEqual(grouped(exam).map(s => s.id), ['linked', 'direct', 'foreign', 'nested']);
 const members = examSets(library, exam);
 const order = reorderedExamSetIds(members, 'nested', 'direct', 'before');
 assert.deepEqual(order, ['linked', 'nested', 'direct', 'foreign']);
@@ -104,13 +108,14 @@ const examDetails = {
 };
 const movable=normalizeLibrary({...library,folders:library.folders.filter(f=>f.id!=='bad-parent').map(f=>f.id==='exam'?{...f,...examDetails}:f),sets:library.sets.filter(s=>s.id!=='foreign'),cards:[{id:'kept',setId:'direct',front:'A',back:'B',correctCount:4}]});
 const beforeMove=structuredClone(movable);
-const moved=planExamSubjectChange(movable,'exam','bio',model,'2026-11-25T12:00:00Z');
+const moved=planExamSubjectChange(movable,'exam','bio',model);
 assert.equal(moved.error,null);assert.equal(moved.changed,true);
 assert.ok(moved.value.folders.filter(f=>['exam','child','deep'].includes(f.id)).every(f=>f.subjectId==='bio'));
 assert.ok(moved.value.sets.filter(s=>['direct','nested'].includes(s.id)).every(s=>s.subjectId==='bio'));
 assert.equal(moved.value.sets.find(s=>s.id==='linked').subjectId,'fr');
 const movedExam=moved.value.folders.find(f=>f.id==='exam');
 assert.equal(movedExam.examDate,exam.examDate);
+assert.equal(movedExam.updatedAt,movable.folders.find(f=>f.id==='exam').updatedAt,'A location change must not fabricate a new content revision.');
 assert.equal(movedExam.examNotes,examDetails.examNotes);
 assert.deepEqual(movedExam.examLinks,examDetails.examLinks);
 assert.deepEqual(examSets(moved.value,movedExam).map(s=>s.id),examDetails.examSetOrder);

@@ -7,6 +7,7 @@ assert.equal(speechText('détail (important) : 3/4'), 'détail (important) : 3/
 assert.equal(speechText('courir /partir'), 'courir, partir');
 assert.equal(speechText('un employé(m)/une employée(f)'), 'un employé, une employée');
 assert.equal(speechText('(m)'), '');
+assert.equal(speechText('en' + ' '.repeat(20000) + 'route \t / \tpartir'), 'en route, partir');
 
 assert.equal(frenchSpeechSide('auto', { subjectName: 'Französisch' }), 'back');
 assert.equal(frenchSpeechSide(undefined, { subjectSymbol: '🇫🇷' }), 'back');

@@ -1,5 +1,5 @@
 /** Keep asynchronous workspace loading tied to the current authenticated user. */
-export function createAuthLifecycle({ loadApp, reloadApp, updateAccount, showLoading, showSignedIn, showSignedOut, resetWorkspace, onError }) {
+export function createAuthLifecycle({ loadApp, loadLibrary, updateAccount, showLoading, showSignedIn, showSignedOut, resetWorkspace, onError }) {
   let userId = null;
   let generation = 0;
   let status = 'idle';
@@ -20,7 +20,6 @@ export function createAuthLifecycle({ loadApp, reloadApp, updateAccount, showLoa
 
     const changedUser = nextUserId !== userId;
     const version = ++generation;
-    const needsReload = Boolean(appPromise);
     if (changedUser && userId) resetWorkspace();
     userId = nextUserId;
 
@@ -38,7 +37,7 @@ export function createAuthLifecycle({ loadApp, reloadApp, updateAccount, showLoa
       try {
         await ensureApp();
         if (version !== generation) return;
-        if (needsReload) await reloadApp();
+        await loadLibrary(nextUserId);
         if (version !== generation) return;
         status = 'ready';
         showSignedIn();

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { clearDeletedAccountStorage, requestAccountDeletion } from './privacy-account.mjs';
-const memory=values=>{const map=new Map(Object.entries(values));return {getItem:key=>map.get(key)??null,removeItem:key=>map.delete(key)};};
+const memory=values=>{const map=new Map(Object.entries(values));return {get length(){return map.size},key:i=>[...map.keys()][i],getItem:key=>map.get(key)??null,removeItem:key=>map.delete(key)};};
 const own=memory({'wortwerk-library-v1:own':'MY WORK','wortwerk-library-v1:own:pending':'MY DRAFT','wortwerk-library-v1:other:pending':'KEEP','wortwerk-library-v1:migrated':'other','wortwerk-library-v1':'KEEP LEGACY','sb-project-auth-token':JSON.stringify({user:{id:'own'}}),'sb-project-auth-token-code-verifier':'VERIFIER'});
+const tabs=memory({'wortwerk-library-v1:own:pending:first':'one','wortwerk-library-v1:own:pending:second':'two','wortwerk-library-v1:other:pending:first':'other'});
+clearDeletedAccountStorage(tabs,'own',null);
+assert.equal(tabs.length,1);
+assert.equal(tabs.getItem('wortwerk-library-v1:other:pending:first'),'other');
 clearDeletedAccountStorage(own,'own','sb-project-auth-token');
 assert.equal(own.getItem('wortwerk-library-v1:own:pending'),null);
 assert.equal(own.getItem('sb-project-auth-token'),null);

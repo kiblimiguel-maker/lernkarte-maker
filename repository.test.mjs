@@ -91,12 +91,14 @@ const mockClient = {
   }
 };
 assert.equal(await deleteStaleRows(mockClient, 'cards', 'account-a', ['old-1199', 'old-1200']), 1199);
-assert.deepEqual(deleteBatches.map(batch => batch.ids.length), [500, 500, 199]);
+assert.deepEqual(deleteBatches.map(batch => batch.ids.length), [...Array(23).fill(50), 49], 'bound the length of delete filters in the URL');
 assert.equal(deleteBatches.flatMap(batch => batch.ids).includes('old-1199'), false);
 assert.equal(deleteBatches.flatMap(batch => batch.ids).includes('old-1200'), false);
 
 const values = new Map();
 const storage = {
+  get length() { return values.size; },
+  key: i => [...values.keys()][i],
   getItem: key => values.get(key) ?? null,
   setItem: (key, value) => values.set(key, value),
   removeItem: key => values.delete(key)
@@ -361,6 +363,53 @@ for (const action of ['edit', 'insert', 'delete']) {
   savedRow.data = structuredClone(writeLibrary.cards[0]);
 }
 
+// Sparse progress snapshots retain unconfirmed answers in order. They may not
+// touch unrelated records or interpret an omitted deck as a deletion.
+{
+  const library = normalizeLibrary({
+    subjects: [{ id: 'scope' }], sets: [{ id: 'round-deck', subjectId: 'scope' }],
+    cards: ['first', 'second', 'untouched'].map(id => ({ id, setId: 'round-deck', front: id })),
+    studySessions: { 'round-deck': { id: 'r', setId: 'round-deck', cardIds: ['first', 'second', 'untouched'], results: [null, null, null], index: 0 } }
+  });
+  const scoped = createLibraryWriter({ client: writerClient });
+  await scoped.save(library, currentUser);
+  const round = library.studySessions['round-deck'];
+  const [first, second, untouched] = library.cards;
+  const latest = [];
+  const answer = card => scoped.save(library, currentUser, {
+    studyChange: { card, round }, onRecoveryChanges: changes => latest.push(changes)
+  });
+  Object.defineProperty(untouched, 'toJSON', { configurable: true, value: () => assert.fail('unrelated card was serialised') });
+  first.correctCount = 1;
+  round.results[0] = true;
+  round.index = 1;
+  loseReplyAfterCommit = true;
+  const failed = assert.rejects(answer(first), /connection lost/);
+  second.incorrectCount = 1;
+  round.results[1] = false;
+  round.index = 2;
+  const secondAnswer = answer(second);
+  assert.deepEqual(latest[1].cards.map(item => item.after.id), ['first', 'second']);
+  assert.equal(latest[0].studySessions[0].after.index, 1);
+  await Promise.all([failed, secondAnswer]);
+  const savedCard = id => remoteTables.get('cards').get(currentUser + ':' + id).data;
+  assert.equal(savedCard('first').correctCount, 1);
+  assert.equal(savedCard('second').incorrectCount, 1);
+  assert.equal(savedCard('untouched').front, 'untouched');
+  assert.deepEqual(remoteTables.get('study_sessions').get(currentUser + ':r').data.results, [true, false, null]);
+  delete untouched.toJSON;
+  const before = writes.length;
+  await scoped.save(library, currentUser);
+  assert.equal(writes.length, before, 'the complete baseline survives scoped saves');
+  // If an ordinary edit failed, the next answer must include it on retry.
+  untouched.front = 'updated offline';
+  failNextWrite = true;
+  await assert.rejects(scoped.save(library, currentUser), /offline/);
+  first.correctCount++;
+  await answer(first);
+  assert.equal(savedCard('untouched').front, 'updated offline');
+  assert.equal(savedCard('first').correctCount, 2);
+}
 const beforePartialSave = structuredClone(writeLibrary);
 writeLibrary.subjects[0].name = 'partially written subject';
 writeLibrary.cards[0].back = 'pending card';
@@ -481,6 +530,8 @@ assert.deepEqual(organisationWrites.map(write => write.table), ['cards'], 'learn
 const staleStudy = structuredClone(organisationBefore);
 staleStudy.sets.find(set => set.id === 'moving').lastStudiedAt = '2026-11-14T10:00:00.000Z';
 await assert.rejects(staleOrganisationWriter.save(staleStudy, organisationOwner), { code: '40001' });
+assert.deepEqual(checkedOrganisationWrites[0].p_rows[0].expected_data, legacyOrganisation.sets[0],
+  'check actual stored deck metadata, not client-normalised defaults');
 assert.deepEqual(checkedOrganisationWrites[0].p_rows[0].expected,
   { id: 'moving', subjectId: 'source', folderId: 'origin', position: null });
 assert.equal(organisationRemote.sets.find(row => row.id === 'moving').subject_id, 'destination', 'a stale learning tab cannot move the set back');
@@ -561,6 +612,50 @@ recovery.discard('offline-owner');
 assert.equal(recovery.get('offline-owner'), null, 'explicit discard affects only the browser recovery copy');
 values.set(userLibraryPendingKey('broken-owner'), '{invalid');
 assert.equal(recovery.get('broken-owner'), null, 'a corrupt recovery copy cannot crash loading');
+
+// Same account, two documents, and a draft from a previous release.
+{
+  const user = 'shared-device';
+  const a = createPendingRecovery({ storage });
+  const b = createPendingRecovery({ storage });
+  const legacyKey = userLibraryPendingKey(user);
+  storage.setItem(legacyKey, JSON.stringify({ version: 1, token: 'legacy', library: recoveryLibrary }));
+  const first = a.stage(user, { name: 'First document' });
+  const second = b.stage(user, { name: 'Second document' });
+  assert.equal(a.get(user).token, first);
+  b.acknowledge(user, second);
+  assert.equal(a.get(user).token, first, 'another tab cannot clear an offline draft');
+  const fresh = createPendingRecovery({ storage });
+  assert.equal(fresh.get(user).token, first);
+  const edited = a.stage(user, { name: 'Newer draft' });
+  fresh.acknowledge(user, first);
+  assert.equal(fresh.get(user).token, edited, 'the draft advanced during recovery');
+  assert.ok(fresh.discard(user, edited));
+  assert.equal(fresh.get(user).token, 'legacy');
+  assert.ok(fresh.discard(user, 'legacy'));
+  assert.equal(fresh.get(user), null);
+}
+
+{
+  const round = { id: 'finished', setId: 'deck' };
+  const server = { sets: [{ id: 'deck' }], studySessions: { deck: round } };
+  const changes = { studyHistory: [{ before: null, after: { ...round, known: 3 } }] };
+  assert.deepEqual(mergePendingLibrary(server, null, { changes }).studySessions, {});
+  server.studySessions.deck = { ...round, id: 'next' };
+  assert.deepEqual(mergePendingLibrary(server, null, { changes }).studySessions, server.studySessions);
+}
+
+{
+  const before = { id: 'deck', subjectId: 's', name: 'Original' };
+  const renamed = { ...before, name: 'Changed' };
+  const rated = { ...before, lastFullRound: { known: 7, cardCount: 10 } };
+  const recover = (remote, local) => mergePendingLibrary({ subjects: [{ id: 's' }], sets: [remote] }, null,
+    { changes: { sets: [{ before, after: local }] } }).sets[0];
+  assert.deepEqual(recover(renamed, rated), { ...rated, name: renamed.name });
+  assert.deepEqual(recover(rated, renamed), { ...rated, name: renamed.name });
+  assert.throws(() => recover({ ...before, lastFullRound: { known: 3, cardCount: 10 } }, rated),
+    { code: 'RECOVERY_CONFLICT' });
+}
 
 const remoteRecoveryLibrary = {
   subjects: [{ id: 'shared-subject', name: 'French' }],
@@ -716,6 +811,8 @@ assert.deepEqual(repairedOrganisation.sets.find(set => set.id === 'moving'),
 const capacityValues = new Map();
 let capacityFull = false;
 const capacityStorage = {
+  get length() { return capacityValues.size; },
+  key: i => [...capacityValues.keys()][i],
   getItem: key => capacityValues.get(key),
   setItem(key, value) {
     if (capacityFull) throw new Error('quota exceeded');

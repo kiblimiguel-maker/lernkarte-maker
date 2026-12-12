@@ -38,7 +38,7 @@ ${impersonalExample}
 ${weatherExample}`;
 
 function readAuxiliary(value) {
-  const auxiliary = value.toLowerCase().replace(/\s*\/\s*/gu, '/');
+  const auxiliary = value.normalize('NFC').toLowerCase().split('/').map(part => part.trim()).join('/');
   if (auxiliary === 'avoir/être' || auxiliary === 'être/avoir') return 'avoir / être';
   return auxiliary === 'avoir' || auxiliary === 'être' ? auxiliary : null;
 }
@@ -94,7 +94,7 @@ function readPresentForm(value, index, repair) {
   const match = value.match(presentForms[index][1]);
   if (match && (!repair || /\p{L}/u.test(match[2]))) {
     const [, rawPronoun, form] = match;
-    const pronoun = rawPronoun.replace(/\s*\/\s*/gu, ' / ');
+    const pronoun = rawPronoun.split('/').map(part => part.trim()).join(' / ');
     return { pronoun, separator: /['’]$/u.test(pronoun) ? '' : ' ', form };
   }
   if (!repair || explicitSubject.test(value) || !singleVerbForm.test(value.replace(reflexiveClitics[index], ''))) return null;
@@ -108,7 +108,7 @@ const specialImparfaitStems = new Map([
 ]);
 
 function stemForComparison(stem) {
-  return stem.normalize('NFC').toLowerCase().replace(/\s*[-‐‑‒–—―−]$/u, '');
+  return stem.normalize('NFC').toLowerCase().replace(/[-‐‑‒–—―−]$/u, '').trimEnd();
 }
 
 function comparableImparfaitStem(lemma, stem) {

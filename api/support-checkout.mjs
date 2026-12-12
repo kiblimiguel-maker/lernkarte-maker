@@ -1,3 +1,4 @@
+import { readSmallJson } from '../server/http.mjs';
 import { createDonationCheckoutIdempotencyKey, isValidDonationAmountCents } from '../donation-values.mjs';
 import {
   getAuthenticatedUser,
@@ -28,8 +29,9 @@ export function createDonationCheckoutHandler({
 
     let payload;
     try {
-      payload = await request.json();
-    } catch {
+      payload = await readSmallJson(request, 1024);
+    } catch (error) {
+      if (error.status === 413 || error.status === 415) return json({ error: error.message }, error.status);
       return json({ error: 'Bitte wähle einen gültigen Betrag.' }, 400);
     }
     const amountCents = payload?.amountCents;

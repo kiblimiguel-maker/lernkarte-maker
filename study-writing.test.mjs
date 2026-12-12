@@ -4,6 +4,7 @@ import { frenchVerbExample, parseFrenchVerbImport, parseFrenchVerbSide } from '.
 
 for (const [input, expected] of [
   ['  UNE\u00a0 route ', 'une route'],
+  ['en' + ' '.repeat(20000) + 'route \t ?', 'en route?'],
   ['ve\u0302tir', 'vêtir'],
   ["À l'aéroport", 'à l’aéroport (m)'],
   ['l’entrée est payante', 'l’entrée (f) est payante'],

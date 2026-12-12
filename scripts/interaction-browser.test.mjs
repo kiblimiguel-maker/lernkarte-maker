@@ -833,7 +833,10 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
       document.querySelector('[data-quick-edit="vocab"]').click();
     });
     assert.equal(await page.locator('.learning-progress-copy p').textContent(), 'Noch kein Ergebnis');
+    const originalDeck = db.sets.get('vocab');
     const beginMs = await page.evaluate(() => { const time = performance.now(); document.querySelector('#start-study').click(); return performance.now() - time; });
+    await page.evaluate(() => window.WortwerkRepository.flushLibraryWrites());
+    assert.equal(db.sets.get('vocab'), originalDeck, 'Starting a round must not rewrite deck metadata.');
     assert.equal(await page.locator('html').getAttribute('data-card-theme'), 'ion-blue-drift-silver');
     const card = page.locator('.study-card-slot.is-active .study-card');
     for (const back of [true, false]) {

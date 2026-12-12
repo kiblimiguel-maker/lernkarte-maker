@@ -2,8 +2,24 @@
 
 const assert = require('node:assert/strict');
 const { nextCardPosition, moveCardInOrder } = require('./model.js');
-const { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, getFolderDescendantIds, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, navigateStudySession, shuffleStudyCards, setStudyAnswer, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex } = require('./model.js');
+const { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, navigateStudySession, shuffleStudyCards, setStudyAnswer, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex } = require('./model.js');
 
+{
+  const root = { id: 'folder', subjectId: 's', parentId: 'parent', position: 2 };
+  const library = {
+    folders: [root, { id: 'existing', subjectId: 's', parentId: 'parent', position: 5 },
+      { id: 'child', subjectId: 's', parentId: 'folder', position: 10 },
+      { id: 'nested', subjectId: 's', parentId: 'child', position: 0 }],
+    sets: [{ id: 'first', subjectId: 's', folderId: 'parent', position: 2 },
+      { id: 'second', subjectId: 's', folderId: 'folder', position: 1 },
+      { id: 'third', subjectId: 's', folderId: 'folder', position: 0 }]
+  };
+  const before = structuredClone(library);
+  const next = withoutLibraryFolder(library, root);
+  assert.deepEqual(library, before);
+  assert.deepEqual(next.folders.map(f => [f.parentId, f.position]), [['parent', 5], ['parent', 6], ['child', 0]]);
+  assert.deepEqual(next.sets.map(s => [s.folderId, s.position]), [['parent', 2], ['parent', 3], ['parent', 4]]);
+}
 assert.deepEqual(normalizeLibrary(null), { subjects: [], folders: [], sets: [], cards: [], recent: [], studySessions: {}, studyHistory: [] });
 const malformedCollections = normalizeLibrary({
   subjects: [{ id: 'subject-1', name: 'Französisch' }],
@@ -447,6 +463,21 @@ const moveLibrary = normalizeLibrary({
   studyHistory: [{ id: 'past-session', setId: 'loose', known: 1 }]
 });
 const beforeDropFeedback = JSON.stringify(moveLibrary);
+for (const [type, id] of [['folder', 'unit-a'], ['set', 'first-a'], ['set', 'unknown']]) {
+  const allowed = createMoveDestinationCheck(moveLibrary, type, id);
+  for (const folderId of ['atelier-child', 'unit-b', 'atelier', 'unit-a', 'other-fach', 'missing', null]) {
+    for (const subjectId of ['history', 'french', 'missing']) {
+      const options = { type, id, subjectId, folderId };
+      assert.equal(allowed(subjectId, folderId), moveLibraryItem(structuredClone(moveLibrary), options),
+        'dialog options must match a fresh move, including nested, invalid and cross-subject targets');
+    }
+  }
+}
+const concurrentMove = structuredClone(moveLibrary);
+assert.ok(createMoveDestinationCheck(concurrentMove, 'folder', 'unit-a')('french', 'unit-b'));
+concurrentMove.folders.find(item => item.id === 'unit-b').parentId = 'atelier';
+assert.equal(moveLibraryItem(concurrentMove, { type: 'folder', id: 'unit-a', folderId: 'unit-b' }), false,
+  'a previously allowed destination must be checked again if it became a descendant');
 assert.equal(canMoveLibraryItem(moveLibrary, { type: 'set', id: 'loose', folderId: 'unit-a' }), true);
 assert.equal(canMoveLibraryItem(moveLibrary, { type: 'folder', id: 'unit-a', folderId: 'atelier-child' }), false);
 assert.equal(canMoveLibraryItem(moveLibrary, { type: 'set', id: 'loose', folderId: 'other-fach' }), false);
@@ -507,6 +538,10 @@ corruptMoveTarget.folders.push({ id: 'cyclic-target', subjectId: 'french', paren
 assert.equal(moveLibraryItem(corruptMoveTarget, { type: 'set', id: 'loose', folderId: 'cyclic-target' }), false);
 corruptMoveTarget.folders.push({ id: 'broken-target', subjectId: 'french', parentId: 'not-present' });
 assert.equal(moveLibraryItem(corruptMoveTarget, { type: 'set', id: 'loose', folderId: 'broken-target' }), false);
+const validTarget = createMoveDestinationCheck(corruptMoveTarget, 'set', 'loose');
+assert.equal(validTarget('french', 'broken-target'), false);
+assert.equal(validTarget('french', 'cyclic-target'), false);
+assert.equal(validTarget('french', 'unit-a'), true);
 
 const crossSubjectLibrary = normalizeLibrary({
   subjects: [{ id: 'french' }, { id: 'history' }],

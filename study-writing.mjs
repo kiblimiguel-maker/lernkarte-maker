@@ -2,8 +2,8 @@ function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
     .replace(/[‘’ʼ]/gu, "'")
     .replace(/[‐‑]/gu, '-')
-    .replace(/\s+([,.;:!?])/gu, '$1')
     .replace(/\s+/gu, ' ')
+    .replace(/ ([,.;:!?])/gu, '$1')
     .trim();
 }
 

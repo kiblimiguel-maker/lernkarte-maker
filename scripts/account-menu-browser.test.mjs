@@ -510,6 +510,41 @@ async function verifyConcurrentEditing(browser, origin, engine) {
   } finally { await Promise.all([phone.context.close(), laptop.context.close()]); }
 }
 
+async function verifyTabRecovery(browser, origin, engine) {
+  const { page, context, db, errors, unexpected } = await setup(browser, origin, { width: 1100, height: 720 }, true, 'light');
+  try {
+    const second = await context.newPage();
+    await second.goto(origin);
+    await second.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
+    async function stage(tab, index, text) {
+      const before = db.cards.get('card-' + String(index).padStart(8, '0')).data;
+      await tab.evaluate(async ({ owner, before, text }) => {
+        const { createPendingRecovery } = await import('/pending-recovery.mjs');
+        const storage = createPendingRecovery({ storage: localStorage });
+        const record = { ...before, attemptCount: 0 };
+        storage.stage(owner, null, { changes: { cards: [{ before: record, after: { ...record, back: text } }] } });
+      }, { owner: user.id, before, text });
+    }
+    await stage(page, 0, 'Entwurf A');
+    await stage(second, 1, 'Entwurf B');
+    await second.close();
+    await page.reload();
+    const recover = page.locator('#recovery-notice [data-recover]');
+    await recover.click();
+    await page.waitForFunction(() => document.querySelectorAll('#recovery-notice').length === 1 &&
+      Object.keys(localStorage).filter(key => key.includes(':pending:')).length === 1);
+    await recover.click();
+    await page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved' &&
+      !Object.keys(localStorage).some(key => key.includes(':pending:')));
+    assert.equal(db.cards.get('card-00000000').data.back, 'Entwurf A');
+    assert.equal(db.cards.get('card-00000001').data.back, 'Entwurf B');
+    assert.equal(await page.locator('#recovery-notice').count(), 0);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS two-tab offline recovery', engine);
+  } finally { await context.close(); }
+}
+
 let server;
 try {
   server = await startServer();
@@ -523,6 +558,7 @@ try {
         await verifySignIn(browser, server.origin, engine, true);
         if (process.env.QA_ACCOUNT_SCENARIOS === 'signin') continue;
       }
+      await verifyTabRecovery(browser, server.origin, engine);
       await verifyConcurrentEditing(browser, server.origin, engine);
       if (process.env.QA_ACCOUNT_SCENARIOS === 'conflicts') continue;
       for (const [width, height, scheme] of [[1366, 768, 'light'], [390, 740, 'dark']]) {

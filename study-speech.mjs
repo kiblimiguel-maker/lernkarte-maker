@@ -2,9 +2,9 @@
 export function speechText(text) {
   return String(text ?? '')
     .replace(/\(\s*[mf](?:\s+pl)?\s*\)/giu, ' ')
-    .replace(/\s+\/\s+|(?<=[\p{L}\p{M}])\s*\/\s*(?=\p{L})/gu, ', ')
-    .replace(/\s+(?=[,.])/gu, '')
     .replace(/\s+/gu, ' ')
+    .replace(/ \/ |(?<=[\p{L}\p{M}]) ?\/ ?(?=\p{L})/gu, ', ')
+    .replace(/ (?=[,.])/gu, '')
     .trim();
 }
 

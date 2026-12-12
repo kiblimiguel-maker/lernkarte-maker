@@ -1,4 +1,5 @@
-import { isDonationCheckoutConfigured, json } from '../server/donation-utils.mjs';
+import { isDonationCheckoutConfigured } from '../server/config.mjs';
+import { json } from '../server/http.mjs';
 
 export { isDonationCheckoutConfigured };
 

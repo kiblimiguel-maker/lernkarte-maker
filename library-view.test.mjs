@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict';
-import { cardListPage, libraryCardsBySet, searchLibrary } from './library-view.mjs';
+import { cardListPage, libraryCardsBySet, searchLibrary, recordsById, recordsBySubject, cardsByDeck } from './library-view.mjs';
 const cards = Array.from({ length: 50000 }, (_, index) => ({ id: String(index), setId: index % 2 ? 'a' : 'b', front: `Begriff ${index}`, back: 'un château', backExampleSentence: 'À côté du musée.' }));
+{
+  const first = { id: 'a', subjectId: 'fr', setId: 'v', front: 'a' };
+  const list = [first];
+  const initial = cardsByDeck(list);
+  assert.equal(cardsByDeck(list), initial);
+  assert.equal(recordsById(list).get(first.id), first);
+  first.front = 'b';
+  assert.equal(cardsByDeck(list).get('v')[0].front, 'b');
+  list.push({ ...first, id: 'b' });
+  assert.equal(cardsByDeck(list).get('v').length, 2);
+  assert.equal(recordsById(list).get('b'), list[1]);
+  assert.deepEqual(recordsBySubject(list).get('fr'), list);
+  const moved = list.map(item => ({ ...item, subjectId: 'de' }));
+  assert.equal(recordsBySubject(moved).has('fr'), false);
+  assert.equal(recordsById(moved).get('a').subjectId, 'de');
+}
 const snapshot = JSON.stringify(cards.slice(0, 5));
 const groups = libraryCardsBySet(cards);
 assert.equal(groups.get('a').length, 25000);

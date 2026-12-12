@@ -99,6 +99,21 @@
     return siblings.reduce((last, record) => Math.max(last, hasLibraryPosition(record) ? record.position : -1), -1) + 1;
   }
 
+  // Tests and ordinary folders both promote their direct children. Compute each
+  // destination position once and leave the original arrays available for rollback.
+  function withoutLibraryFolder(library, item) {
+    const { subjectId, id } = item, parentId = item.parentId || null;
+    const folders = library.folders.filter(folder => folder.id !== id);
+    let folderPosition = nextLibraryPosition({ folders }, 'folder', { subjectId, parentId });
+    let setPosition = nextLibraryPosition(library, 'set', { subjectId, folderId: parentId });
+    return {
+      folders: folders.map(folder => folder.parentId === id
+        ? { ...folder, parentId, position: folderPosition++ } : folder),
+      sets: library.sets.map(set => set.folderId === id
+        ? { ...set, folderId: parentId, position: setPosition++ } : set)
+    };
+  }
+
   function reorderLibraryItems(library, { type, id, targetId, placement = 'before' } = {}) {
     const key = libraryCollectionKey(type);
     if (!key || typeof id !== 'string' || typeof targetId !== 'string' || id === targetId || !['before', 'after'].includes(placement)) return false;
@@ -115,40 +130,91 @@
     return true;
   }
 
-  // Use the same destination checks for preview and commit.
-  function planLibraryMove(library, { type, id, folderId, subjectId, targetId, placement = 'before' } = {}) {
-    if (!['set', 'folder'].includes(type) || typeof id !== 'string' || !id ||
-      !(folderId === null || (typeof folderId === 'string' && folderId)) ||
-      (subjectId !== undefined && (typeof subjectId !== 'string' || !subjectId)) ||
-      (targetId !== undefined && (typeof targetId !== 'string' || !targetId || targetId === id)) ||
-      !['before', 'after'].includes(placement)) return null;
+  // A move dialog lists every possible parent. Build the indexes once for that
+  // list. An actual move always takes a fresh snapshot before changing records.
+  function prepareLibraryMove(library, type, id) {
+    if (!['set', 'folder'].includes(type) || typeof id !== 'string' || !id) return null;
     const key = libraryCollectionKey(type);
     if (!isRecord(library) || !Array.isArray(library[key])) return null;
-    const collection = records(library[key]);
-    if (new Set(collection.map(record => record.id)).size !== collection.length) return null;
+    const folders = records(library.folders);
+    const folderById = new Map(folders.map(folder => [folder.id, folder]));
+    if (folderById.size !== folders.length) return null;
+    const collection = type === 'folder' ? folders : records(library[key]);
+    if (type === 'set' && new Set(collection.map(record => record.id)).size !== collection.length) return null;
     const source = collection.find(record => record.id === id);
     const subjectIds = new Set(records(library.subjects).map(subject => subject.id));
     if (!source?.subjectId || !subjectIds.has(source.subjectId)) return null;
-    const destinationSubject = subjectId ?? source.subjectId;
-    if (!subjectIds.has(destinationSubject)) return null;
     const parentField = type === 'folder' ? 'parentId' : 'folderId';
-    const previousScope = libraryScope(source, type);
-    const destinationScope = libraryScope({ ...source, subjectId: destinationSubject, [parentField]: folderId }, type);
-    if (previousScope === destinationScope && targetId === undefined) return null;
 
-    const folders = records(library.folders);
-    if (new Set(folders.map(folder => folder.id)).size !== folders.length) return null;
-    const folderById = new Map(folders.map(folder => [folder.id, folder]));
-    const ancestry = new Set();
-    let parentId = folderId;
-    while (parentId) {
-      const parent = folderById.get(parentId);
-      if (!parent || parent.subjectId !== destinationSubject || ancestry.has(parentId) ||
-        (type === 'folder' && parentId === id)) return null;
-      ancestry.add(parentId);
-      parentId = parent.parentId;
+    const validAncestry = new Map();
+    function validParent(subjectId, folderId) {
+      const path = new Set();
+      let parentId = folderId;
+      let valid = true;
+      while (parentId) {
+        const parent = folderById.get(parentId);
+        if (!parent || parent.subjectId !== subjectId || path.has(parentId) ||
+            (type === 'folder' && parentId === id)) {
+          valid = false;
+          break;
+        }
+        if (validAncestry.has(parentId)) {
+          valid = validAncestry.get(parentId);
+          break;
+        }
+        path.add(parentId);
+        parentId = parent.parentId;
+      }
+      for (const seen of path) validAncestry.set(seen, valid);
+      return valid;
     }
 
+    function collectSubtree() {
+      const folderIds = new Set([id, ...getFolderDescendantIds(library, id)]);
+      const sets = records(library.sets);
+      if (new Set(sets.map(record => record.id)).size !== sets.length) return null;
+      const containedSets = sets.filter(record => folderIds.has(record.folderId));
+      if (containedSets.some(record => record.subjectId !== source.subjectId) ||
+        folders.some(record => folderIds.has(record.parentId) && !folderIds.has(record.id))) return null;
+      const subtree = [];
+      for (const descendantId of folderIds) {
+        if (descendantId !== id) subtree.push(folderById.get(descendantId));
+      }
+      return subtree.concat(containedSets);
+    }
+
+    let subtree;
+    function destination(subjectId = source.subjectId, folderId, reorder = false) {
+      if (typeof subjectId !== 'string' || !subjectId || !subjectIds.has(subjectId) ||
+          !(folderId === null || (typeof folderId === 'string' && folderId))) return null;
+      if (!reorder && subjectId === source.subjectId && folderId === (source[parentField] || null)) return null;
+      if (!validParent(subjectId, folderId)) return null;
+      if (type === 'folder' && subjectId !== source.subjectId) {
+        if (subtree === undefined) subtree = collectSubtree();
+        return subtree && { subjectId, subtree };
+      }
+      return { subjectId, subtree: [] };
+    }
+    return { key, collection, source, parentField, destination };
+  }
+
+  function createMoveDestinationCheck(library, type, id) {
+    const move = prepareLibraryMove(library, type, id);
+    return (subjectId, folderId) => Boolean(move?.destination(subjectId, folderId));
+  }
+
+  // Only the final drop or a precise insertion preview needs sorted siblings.
+  function planLibraryMove(library, { type, id, folderId, subjectId, targetId, placement = 'before' } = {}) {
+    if ((targetId !== undefined && (typeof targetId !== 'string' || !targetId || targetId === id)) ||
+        !['before', 'after'].includes(placement)) return null;
+    const move = prepareLibraryMove(library, type, id);
+    if (!move) return null;
+    const { key, collection, source, parentField, destination } = move;
+    const target = destination(subjectId, folderId, targetId !== undefined);
+    if (!target) return null;
+    const { subjectId: destinationSubject, subtree } = target;
+    const previousScope = libraryScope(source, type);
+    const destinationScope = libraryScope({ ...source, subjectId: destinationSubject, [parentField]: folderId }, type);
     const previousSiblings = orderedLibraryRecords(collection.filter(record => libraryScope(record, type) === previousScope));
     const destinationSiblings = orderedLibraryRecords(collection.filter(record => record.id !== id && libraryScope(record, type) === destinationScope));
     const targetIndex = targetId === undefined ? destinationSiblings.length : destinationSiblings.findIndex(record => record.id === targetId);
@@ -156,23 +222,15 @@
     destinationSiblings.splice(targetIndex + Number(targetId !== undefined && placement === 'after'), 0, source);
     if (previousScope === destinationScope && destinationSiblings.every((record, index) => record === previousSiblings[index])) return null;
 
-    const subtree = [];
-    if (type === 'folder' && destinationSubject !== source.subjectId) {
-      const folderIds = new Set([id, ...getFolderDescendantIds(library, id)]);
-      const sets = records(library.sets);
-      if (new Set(sets.map(record => record.id)).size !== sets.length) return null;
-      const containedSets = sets.filter(record => folderIds.has(record.folderId));
-      if (containedSets.some(record => record.subjectId !== source.subjectId) ||
-        folders.some(record => folderIds.has(record.parentId) && !folderIds.has(record.id))) return null;
-      for (const descendantId of folderIds) {
-        if (descendantId !== id) subtree.push(folderById.get(descendantId));
-      }
-      subtree.push(...containedSets);
-    }
     return { key, source, parentField, destinationSubject, previousScope, destinationScope, previousSiblings, destinationSiblings, subtree };
   }
 
   function canMoveLibraryItem(library, options) {
+    if (!options) return false;
+    const { type, id, subjectId, folderId, targetId, placement } = options;
+    if (targetId === undefined && placement === undefined) {
+      return Boolean(prepareLibraryMove(library, type, id)?.destination(subjectId, folderId));
+    }
     return Boolean(planLibraryMove(library, options));
   }
 
@@ -676,7 +734,7 @@
     return -1;
   }
 
-  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
+  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.WortwerkModel = api;
 })();

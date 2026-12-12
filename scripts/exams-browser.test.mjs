@@ -577,6 +577,10 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     rejectFolderOnce();
     await page.locator('#exam-save').click();
     await page.locator('#exam-error:not([hidden])').waitFor();
+    const draft=await page.evaluate(()=>window.WortwerkRepository.getPendingRecovery());
+    assert.equal(draft.changes.folders.find(({after})=>after.name==='Verben-Test').after.examNotes,
+      'Kapitel 1–3\nUnregelmässige Verben üben.', 'Rollback must not replace unsaved form data with the old version.');
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
     assert.equal(await page.locator('#exam-name').inputValue(),'Verben-Test');
     assert.equal(await page.locator('#exam-dialog').evaluate(dialog=>dialog.open),true);
     assert.equal(await page.locator('#exam-form').evaluate(form=>form.inert),false);
@@ -658,8 +662,20 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     await page.locator('[data-exam-cancel]').last().click();await page.locator('#exam-dialog').waitFor({state:'hidden'});
     await page.waitForFunction(()=>document.querySelector('.exam-detail .page-context').textContent.includes('Biologie'));
     await checkExamColour('bio');
-    await page.locator('[data-exam-materials]').click();await page.locator('#exam-name').fill('Verben – Fachwechsel');
-    await page.locator('#exam-save').click();await page.locator('#exam-dialog').waitFor({state:'hidden'});
+    // The move succeeded but the name did not. Closing the form must retain
+    // the draft until the user restores it or explicitly keeps the server copy.
+    const recovery=page.locator('#recovery-notice');
+    await recovery.waitFor();
+    assert.equal(await page.locator('#content').evaluate(content=>content.inert),true);
+    const keepServer=viewport.width===390;
+    await recovery.locator(keepServer?'[data-keep-server]':'[data-recover]').click();
+    await recovery.waitFor({state:'detached'});
+    await page.waitForFunction(()=>!document.querySelector('#content').inert && !window.WortwerkRepository.getPendingRecovery());
+    assert.equal(db.folders.get(exam.id).data.name,keepServer?'Verben – aktualisiert':'Verben – Fachwechsel');
+    if(keepServer){
+      await page.locator('[data-exam-materials]').click();await page.locator('#exam-name').fill('Verben – Fachwechsel');
+      await page.locator('#exam-save').click();await page.locator('#exam-dialog').waitFor({state:'hidden'});
+    }
     assert.equal(await page.locator('[data-open-set="vocab"]').count(),1,'Linked material remains visible across subjects.');
     assert.equal(await page.locator(`[data-open-set="${created.id}"]`).count(),1,'Owned material remains visible.');
     const token='a'.repeat(64),frozenExam=structuredClone(db.folders.get(exam.id).data);

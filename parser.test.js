@@ -1,7 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { parseImport } = require('./parser.js');
+const { parseImport, parseExampleSide } = require('./parser.js');
 
 function oneCard(input, front, back) {
   const result = parseImport(input);
@@ -69,6 +69,12 @@ oneCard('Doppelte Klammer bleibt bei fehlerhafter Eingabe = Begriff ((ohne Absch
 oneCard('Leere Beispielsatzmarkierung = Begriff (())', 'Leere Beispielsatzmarkierung', 'Begriff (())');
 oneCard('Begriff ((ohne Abschluss) = mot', 'Begriff ((ohne Abschluss)', 'mot');
 oneCard('Begriff (()) = mot', 'Begriff (())', 'mot');
+assert.deepEqual(parseExampleSide('Wort \n ((Satz ((1))\nund Satz 2))'), {
+  term: 'Wort', exampleSentence: 'Satz ((1))\nund Satz 2'
+});
+assert.equal(parseExampleSide('Zeile 1\nZeile 2 ((Beispiel))'), null);
+assert.equal(parseExampleSide('Ein' + ' '.repeat(20000) + 'Wort ohne Beispiel))'), null);
+assert.equal(parseExampleSide('Wort ' + '(('.repeat(10000) + 'offen'), null);
 
 const invalid = parseImport([
   'der Hund',

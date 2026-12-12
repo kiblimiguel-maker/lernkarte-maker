@@ -89,6 +89,44 @@ select pg_temp.check_error($cmd$
   }')
 $cmd$, '22023');
 
+-- Two edits at the same location must not replace newer notes, names or scores.
+-- A conflict in one row rolls back the entire request.
+select pg_temp.check_error($cmd$
+  select public.save_library_organisation_rows('subjects', '[
+    {"expected":{"id":"move-a","position":0},
+     "expected_data":{"id":"move-a","name":"Sprachen","position":0},
+     "row":{"id":"move-a","data":{"id":"move-a","position":0,"name":"Changed"}}},
+    {"expected":{"id":"move-b","position":1},
+     "expected_data":{"id":"move-b","name":"Outdated","position":1},
+     "row":{"id":"move-b","data":{"id":"move-b","position":1,"name":"Changed"}}}
+  ]');
+$cmd$, '40001');
+select pg_temp.check_that(
+  (select data->>'name' = 'Sprachen' from public.subjects where id = 'move-a') and
+  (select data->>'name' = 'Schule' from public.subjects where id = 'move-b'),
+  'atomic rejection of stale metadata');
+select pg_temp.check_error($cmd$
+  select public.save_library_organisation_rows('subjects', '[{
+    "expected":{"id":"move-a","position":0},
+    "row":{"user_id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","id":"move-a","data":{"id":"move-a","position":0}}
+  }]');
+$cmd$, '42501');
+select public.save_library_organisation_rows('folders', jsonb_build_array(jsonb_build_object(
+  'expected', jsonb_build_object('id','move-root','position',0,'parentId',null,'subjectId','move-a'),
+  'expected_data', (select data from public.folders where id = 'move-root'),
+  'row', jsonb_build_object('id','move-root','subject_id','move-a','data',
+    (select data || '{"examNotes":"neu"}'::jsonb from public.folders where id = 'move-root'))
+)));
+select pg_temp.check_that((select data->>'examNotes' = 'neu' from public.folders where id = 'move-root'),
+  'same-version edit is accepted');
+select pg_temp.check_error($cmd$
+  select public.save_library_organisation_rows('folders', '[{
+    "expected":{"id":"move-root","position":0,"parentId":null,"subjectId":"move-a"},
+    "expected_data":{"id":"move-root","subjectId":"move-a","parentId":null,"position":0},
+    "row":{"id":"move-root","subject_id":"move-a","data":{"id":"move-root","examNotes":"stale"}}
+  }]');
+$cmd$, '40001');
+
 -- A concurrent name edit does not invalidate an unchanged order snapshot.
 update public.sets set data = jsonb_set(data, '{name}', '"Verben und Zeiten"') where id = 'move-deck';
 select public.organise_library(current_setting('organisation_test.expected')::jsonb, current_setting('organisation_test.move')::jsonb);

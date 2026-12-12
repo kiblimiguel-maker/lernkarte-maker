@@ -7,7 +7,7 @@ function harness(overrides = {}) {
   const events = [], calls = { load: 0, reload: 0, reset: 0 };
   const lifecycle = createAuthLifecycle({
     loadApp: async () => { calls.load++; await overrides.load?.(); },
-    reloadApp: async () => { calls.reload++; await overrides.reload?.(); },
+    loadLibrary: async id => { calls.reload++; events.push('library:' + id); await overrides.reload?.(id); },
     updateAccount: user => events.push(`account:${user.email}`),
     showLoading: () => events.push('loading'),
     showSignedIn: () => events.push('signed-in'),
@@ -24,14 +24,14 @@ const stable = harness();
 await stable.apply(session('a'));
 await stable.apply(session('a'));
 await stable.apply(session('a', 'updated@example.test'));
-assert.deepEqual(stable.calls, { load: 1, reload: 0, reset: 0 });
+assert.deepEqual(stable.calls, { load: 1, reload: 1, reset: 0 });
 assert.equal(stable.events.filter(event => event === 'signed-in').length, 1);
 assert.equal(stable.events.at(-1), 'account:updated@example.test');
 await stable.apply(null);
 await stable.apply(session('a'));
-assert.deepEqual(stable.calls, { load: 1, reload: 1, reset: 1 });
+assert.deepEqual(stable.calls, { load: 1, reload: 2, reset: 1 });
 await stable.apply(session('b'));
-assert.deepEqual(stable.calls, { load: 1, reload: 2, reset: 2 });
+assert.deepEqual(stable.calls, { load: 1, reload: 3, reset: 2 });
 
 // An initial load completing after logout must never expose the old workspace.
 const firstLoad = deferred(), signedOut = harness({ load: () => firstLoad.promise });
@@ -43,19 +43,36 @@ await pending;
 assert.equal(signedOut.events.includes('signed-in'), false);
 assert.equal(signedOut.events.at(-1), 'signed-out:Abgemeldet');
 
+assert.equal(signedOut.calls.reload, 0, 'a cancelled import must not load private data');
+const inFlight = deferred(), replaced = harness({ load: () => inFlight.promise });
+const loadingA = replaced.apply(session('a'));
+await Promise.resolve();
+const loadingB = replaced.apply(session('b'));
+inFlight.resolve();
+await Promise.all([loadingA, loadingB]);
+assert.deepEqual(replaced.events.filter(e => e.startsWith('library:')), ['library:b']);
+assert.equal(replaced.calls.load, 1);
+
 // Overlapping same-user notifications share one initial import.
 const sharedLoad = deferred(), sameUser = harness({ load: () => sharedLoad.promise });
 const first = sameUser.apply(session('a'));
 const second = sameUser.apply(session('a'));
 sharedLoad.resolve();
 await Promise.all([first, second]);
-assert.deepEqual(sameUser.calls, { load: 1, reload: 0, reset: 0 });
+assert.deepEqual(sameUser.calls, { load: 1, reload: 1, reset: 0 });
 assert.equal(sameUser.events.filter(event => event === 'signed-in').length, 1);
 
 // Only the most recent identity may finish a reload or surface a load error.
 const reloads = [];
-const switching = harness({ reload: () => { const next = deferred(); reloads.push(next); return next.promise; } });
+let initial = true;
+const switching = harness({ reload: () => {
+  if (initial) return;
+  const next = deferred();
+  reloads.push(next);
+  return next.promise;
+} });
 await switching.apply(session('a'));
+initial = false;
 await switching.apply(null);
 const oldReload = switching.apply(session('a'));
 await Promise.resolve();

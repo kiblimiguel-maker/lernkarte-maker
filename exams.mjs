@@ -49,41 +49,52 @@ export function sortedExams(library, { subjectId = null, today = new Date() } = 
     }).map(({ item }) => item);
 }
 
-export function examSets(library, exam) {
-  if (!isExam(exam) || !exam.id || !exam.subjectId) return [];
-  const available = new Map(records(library?.sets).map(set => [set.id, set]));
-  const result = [], included = new Set();
-  const add = id => {
-    if (!included.has(id) && available.has(id)) {
-      included.add(id);
-      result.push(available.get(id));
-    }
-  };
-  // Explicit links refer only to the current user's loaded library. They stay
-  // linked after a test changes subject, without moving their original decks.
-  for (const id of Array.isArray(exam.examSetIds) ? exam.examSetIds : []) add(id);
-
-  const children = new Map();
+// Scope the index to one render, so moving a deck or changing a link is
+// immediately reflected in the next view. A page may contain hundreds of exams.
+export function createExamSetLookup(library) {
+  const available = new Map(), order = new Map(), children = new Map(), byFolder = new Map();
+  function append(groups, key, item) {
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
   for (const folder of records(library?.folders)) {
-    if (folder.subjectId !== exam.subjectId || !folder.parentId) continue;
-    if (!children.has(folder.parentId)) children.set(folder.parentId, []);
-    children.get(folder.parentId).push(folder.id);
+    if (folder.parentId) append(children, folder.parentId, folder);
   }
-  const within = new Set([exam.id]), queue = [exam.id];
-  for (let index = 0; index < queue.length; index++) {
-    for (const child of children.get(queue[index]) || []) {
-      if (within.has(child)) continue;
-      within.add(child);
-      queue.push(child);
+  for (const set of records(library?.sets)) {
+    if (!available.has(set.id)) order.set(set.id, available.size);
+    available.set(set.id, set);
+  }
+  for (const set of available.values()) {
+    if (set.folderId) append(byFolder, set.folderId, set);
+  }
+
+  return function lookup(exam) {
+    if (!isExam(exam) || !exam.id || !exam.subjectId) return [];
+    // Explicit links survive a subject change. Nested material must belong
+    // to this exam's subject and remain in its folder tree.
+    const linked = Array.isArray(exam.examSetIds) ? exam.examSetIds : [];
+    const included = new Set(linked.filter(id => available.has(id)));
+    const within = new Set([exam.id]), nested = [];
+    for (const id of within) {
+      for (const child of children.get(id) || []) {
+        if (child.subjectId === exam.subjectId) within.add(child.id);
+      }
+      for (const set of byFolder.get(id) || []) {
+        if (set.subjectId === exam.subjectId) nested.push(set.id);
+      }
     }
-  }
-  for (const set of available.values()) if (set.subjectId === exam.subjectId && within.has(set.folderId)) add(set.id);
-  if (!Array.isArray(exam.examSetOrder)) return result;
-  // Presentation order is independent of membership: moving a contained deck
-  // out of the exam must still remove it unless the user explicitly linked it.
-  const ids = new Set(exam.examSetOrder.filter(id => included.has(id)));
-  for (const set of result) ids.add(set.id);
-  return Array.from(ids, id => available.get(id));
+    // Preserve the original library order even across different subfolders.
+    nested.sort((a, b) => order.get(a) - order.get(b));
+    for (const id of nested) included.add(id);
+    if (!Array.isArray(exam.examSetOrder)) return Array.from(included, id => available.get(id));
+    const ids = new Set(exam.examSetOrder.filter(id => included.has(id)));
+    for (const id of included) ids.add(id);
+    return Array.from(ids, id => available.get(id));
+  };
+}
+
+export function examSets(library, exam) {
+  return createExamSetLookup(library)(exam);
 }
 
 export function reorderedExamSetIds(sets, id, targetId, placement) {
@@ -101,7 +112,7 @@ export function reorderedExamSetIds(sets, id, targetId, placement) {
 // Build an isolated organisation plan using the same validated folder move as
 // drag and drop. The caller persists its location changes atomically before
 // adopting the new records; cards, sessions and referenced decks are untouched.
-export function planExamSubjectChange(library, examId, subjectId, libraryModel, timestamp) {
+export function planExamSubjectChange(library, examId, subjectId, libraryModel) {
   const fail = error => ({ value: null, changed: false, error });
   const exam = records(library?.folders).find(item => item.id === examId);
   if (!isExam(exam)) return fail('Dieser Test ist nicht mehr verfügbar. Lade die Testübersicht neu.');
@@ -110,7 +121,9 @@ export function planExamSubjectChange(library, examId, subjectId, libraryModel, 
   if (typeof libraryModel?.canMoveLibraryItem !== 'function' || typeof libraryModel?.moveLibraryItem !== 'function') {
     return fail('Fachwechsel fehlgeschlagen. Lade die App neu.');
   }
-  const options = { type: 'folder', id: examId, subjectId, folderId: null, timestamp };
+  // organise_library persists locations only. A local timestamp here would
+  // produce a fictitious revision for recovery if the metadata save fails.
+  const options = { type: 'folder', id: examId, subjectId, folderId: null };
   if (!libraryModel.canMoveLibraryItem(library, options)) {
     return fail('Die Testunterlagen konnten nicht verschoben werden. Lade deine Bibliothek neu.');
   }

@@ -18,6 +18,9 @@ function deletionService({recent=true,rpcError=null,signOutError=null,deleteErro
 assert.equal(privacyConfigured({}),false);
 assert.equal(privacyConfigured({SUPABASE_URL:'https://test.invalid',SUPABASE_PUBLISHABLE_KEY:'public'}),false);
 assert.equal(privacyConfigured({SUPABASE_URL:'https://test.invalid',SUPABASE_PUBLISHABLE_KEY:'public',SUPABASE_SECRET_KEY:'server'}),true);
+for (const SUPABASE_URL of ['http://example.invalid', 'https://user@test.invalid', 'https://test.invalid/#x']) {
+  assert.equal(privacyConfigured({ SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY:'public', SUPABASE_SECRET_KEY:'server' }), false);
+}
 assert.equal(verifiedSessionId(token(),user),session);
 assert.equal(verifiedSessionId(token({sub:other}),user),null);
 assert.equal(verifiedSessionId('invalid',user),null);
