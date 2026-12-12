@@ -7,10 +7,10 @@ const { dismissToast, shake, stopMotion, swapText, updateCount, dissolveSearch }
 function mockElement(textContent = '') {
   return {
     textContent, isConnected: true, effects: [], style: {},
-    animate() {
+    animate(frames) {
       let finish, cancel;
       const finished = new Promise((resolve, reject) => { finish = resolve; cancel = reject; });
-      const effect = { finished, finish, cancel() { this.cancelled = true; cancel(); } };
+      const effect = { frames, finished, finish, cancel() { this.cancelled = true; cancel(); } };
       this.effects.push(effect);
       return effect;
     },
@@ -108,8 +108,19 @@ await Promise.resolve();
 assert.equal(classes.size, 0);
 
 const items = Array.from({length: 1000}, () => ({ ...mockElement(), querySelector: () => null }));
-revealPage({ querySelector: () => null, querySelectorAll: () => [{ children: items }] });
+const heading = mockElement();
+const root = {
+  querySelector: selector => selector.includes('h1') ? heading : null,
+  querySelectorAll: () => [{ children: items }]
+};
+revealPage(root);
 assert.equal(items.filter(item => item.effects.length).length, 6, 'stagger is bounded');
+for (const element of [heading, ...items.slice(0, 6)]) {
+  const [effect] = element.effects;
+  assert.ok(effect.frames.every(frame => Object.keys(frame).join() === 'opacity'),
+    'Navigation fades headings and tiles at their final position.');
+  assert.equal(effect.frames.at(-1).opacity, 1);
+}
 toggleBranch(list, false);
 preference.matches = true;
 preference.dispatchEvent(new Event('change'));
@@ -117,6 +128,9 @@ await Promise.resolve();
 assert.equal(list.hidden, true);
 assert.equal(list.children, 0);
 assert.equal(classes.size, 0);
+revealPage(root);
+assert.equal(heading.effects.length, 1, 'Reduced motion skips page fades.');
+assert.ok(items[0].effects[0].cancelled, 'Switching to reduced motion stops the tile fade.');
 const boot = { hidden: false, querySelector: () => null };
 const destination = { hidden: true };
 finishBoot(boot, destination);

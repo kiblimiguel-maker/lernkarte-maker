@@ -1767,70 +1767,43 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 .auth-footer { width: 100%; padding-inline: 12px; color: var(--muted); font-size: 11px; text-align: center; }
 .auth-footer span { padding-inline: 5px; }
-/* The splash uses the three layers of the app mark directly on the canvas. */
+/* Keep the app icon and name fixed while the status changes. */
 #boot-screen {
-  --boot-tint: #2592c0;
-  --boot-light: #2bb8b6;
   padding-block: max(22px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-bottom));
-  background: radial-gradient(ellipse 340px 255px at 50% calc(50% - 62px),
-    color-mix(in srgb, var(--boot-tint) 7%, transparent), transparent), var(--background);
 }
-:root[data-appearance="dark"] #boot-screen { --boot-tint: #75c1ed; --boot-light: #65e6dd; }
-.boot-panel { display: grid; justify-items: center; text-align: center; min-width: 0; }
-.boot-stack {
-  position: relative;
-  width: 92px;
-  height: 82px;
-  margin-bottom: 24px;
-  isolation: isolate;
-}
-.boot-stack span {
-  position: absolute;
+.boot-panel {
   display: grid;
-  place-items: center;
-  width: 55px;
-  height: 69px;
-  inset: 6px auto auto 18px;
-  border-radius: 13px;
-  box-shadow: inset 0 0 0 1px #ffffff36, 0 2px 4px #0c24351a, 0 10px 22px #0c243526;
-  transform: var(--pose);
-  transform-origin: 50% 82%;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 15px;
+  width: min(100%, 246px);
 }
-.boot-stack span:first-child {
-  --pose: translate(-8px,-4px) rotate(-22deg);
-  background: linear-gradient(135deg, #fff, #cbddea);
+.boot-panel img {
+  grid-row: span 2;
+  border-radius: 23%;
 }
-.boot-stack span:nth-child(2) {
-  --pose: translate(3px,-1px) rotate(-15deg);
-  background: linear-gradient(135deg, #9ddff7, #4dadd3);
+.boot-panel h1 {
+  align-self: end;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 620;
+  line-height: 1.2;
+  letter-spacing: -.025em;
 }
-.boot-stack span:last-child {
-  --pose: translate(15px,4px) rotate(-8deg);
-  background: linear-gradient(145deg, #263e4c, #0d1b25 82%);
-  color: #6cece5;
+.auth-loading {
+  display: flex;
+  align-self: start;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
 }
-.boot-panel h1 { font-size: clamp(21px, 5vw, 24px); font-weight: 640; letter-spacing: -.036em; line-height: 1.25; margin: 0; }
-.auth-loading { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.boot-track {
-  width: 128px;
-  height: 3px;
-  margin-top: 22px;
-  background: color-mix(in srgb, var(--muted) 16%, transparent);
-  border-radius: 9px;
-  overflow: hidden;
-}
-.boot-track span {
-  display: block;
-  border-radius: inherit;
-  width: 50%;
-  height: 100%;
-  transform: translateX(50%);
-  background: linear-gradient(90deg, var(--boot-tint), var(--boot-light));
-}
+.auth-loading svg { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .boot-panel { animation: boot-arrive 220ms var(--motion-ease-out) 85ms backwards; }
-  .boot-stack span { animation: boot-fan 430ms var(--motion-spring) 85ms backwards; }
-  .boot-track span { animation: boot-scan 1.45s ease-in-out infinite; }
+  .boot-panel { animation: boot-arrive 160ms ease-out 85ms backwards; }
+  .auth-loading svg { animation: auth-spin .8s steps(8) infinite; }
   #boot-screen.boot-exit[hidden] {
     display: grid !important;
     position: fixed;
@@ -1840,17 +1813,10 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
     overflow: clip;
   }
 }
-@media (forced-colors: active) {
-  .boot-stack span, .boot-track { border: 1px solid CanvasText; }
-  .boot-track span { background: Highlight; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-loading svg { display: none; }
 }
-@keyframes boot-arrive { from { opacity: 0; transform: translateY(3px); } }
-@keyframes boot-fan { from { transform: translate(0,4px) rotate(-5deg); } }
-@keyframes boot-scan {
-  0% { transform: translateX(-100%) scaleX(.55); }
-  50% { transform: translateX(50%) scaleX(1); }
-  100% { transform: translateX(200%) scaleX(.55); }
-}
+@keyframes boot-arrive { from { opacity: 0; } }
 
 /* Workspace system. Global navigation, contextual actions, content surfaces.
    Card theme palettes and the two-slot motion system are intentionally separate. */
@@ -2977,10 +2943,6 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   100% { transform: translate(var(--drift), 22px) rotate(calc(var(--spin) * 2)); }
 }
 
-/* Shared destinations keep their normal layout and hit targets. */
-.set-card h2, .subpage-heading h1 { width: fit-content; max-width: 100%; }
-:is(.exam-card, .folder-card, .set-card).sharing-symbol { overflow: visible; z-index: 2; }
-.motion-connecting { pointer-events: none; }
 :is(.subject-card, .set-card, .folder-card, .exam-card):has(.item-menu[open]) { z-index: 16; }
 .sidebar-folder-list.resizing { overflow: clip; }
 @media (prefers-reduced-motion: no-preference) {

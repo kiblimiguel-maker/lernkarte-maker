@@ -290,7 +290,7 @@ const lifecycle = createAuthLifecycle({
     const welcome = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
     bootScreen.classList.toggle('auth-confirmed', welcome);
     bootScreen.querySelector('.auth-loading .sr-only').textContent = welcome ? 'Angemeldet. ' : '';
-    bootScreen.querySelector('.auth-loading > span:last-child').textContent = 'Bibliothek wird geladen …';
+    bootScreen.querySelector('.auth-loading > span:last-child').textContent = 'Bibliothek wird geladen';
     authScreen.hidden = true;
     resetBoot(bootScreen);
     appShell.hidden = true;

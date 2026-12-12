@@ -22,7 +22,7 @@ import { isExam, sortedExams, examSets, reorderedExamSetIds, validateExamInput, 
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
 import './exam-view.css';
-import { capturePage, fillMeter, revealPage, toggleBranch } from './transitions.mjs';
+import { fillMeter, revealPage, toggleBranch } from './transitions.mjs';
 import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
@@ -226,24 +226,11 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');render();
   }
   let renderedLocation = '';
-  let renderedDetail = null;
-  function currentDetail() {
-    if(view==='tests' && activeExamId)return {type:'exam',id:activeExamId};
-    if(view!=='library')return null;
-    if(activeSet)return {type:'set',id:activeSet};
-    if(activeFolder)return {type:'folder',id:activeFolder};
-    // The subject symbol stays in place on both the grid and the detail page.
-    return null;
-  }
   function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
     const changedLocation=location!==renderedLocation;
     if (changedLocation) trackCurrentPage();
     const navigating=changedLocation&&Boolean(renderedLocation);
-    const detail=currentDetail();
-    const transition=navigating&&!libraryLoading&&!librarySorting
-      ?capturePage($('#content'),renderedDetail,detail):null;
-    renderedDetail=detail;
     const restorePageFocus=navigating&&$('#app-shell').contains(document.activeElement);
     if(renderedLocation==='donations'&&changedLocation&&donationSubmitting)donationCheckoutRequestId=null;
     renderedLocation=location;
@@ -272,7 +259,9 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }
     if(changedLocation){
       window.scrollTo({top:0,left:0,behavior:'instant'});
-      revealPage($('#content'),transition);
+      if(navigating&&!libraryLoading&&!librarySorting&&!document.body.classList.contains('is-organising')){
+        revealPage($('#content'));
+      }
     }
     if((focusDestination||(restorePageFocus&&document.activeElement===document.body))&&!$('dialog[open]')){
       const heading=$('#content h1, #content .empty-state h2');
@@ -2652,7 +2641,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     examDateInput?.dispose();examDateInput=null;
     data=initial();cardsBySet.clear();
     activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;
-    expandedSidebarSubjects.clear();view='library';renderedLocation='';renderedDetail=null;
+    expandedSidebarSubjects.clear();view='library';renderedLocation='';
     librarySearchScope='';librarySearchQuery='';librarySearchLimit=100;
     cardListSetId=null;cardListQuery='';cardListLimit=100;
     examSubjectFilter='';examContext=null;formContext=null;moveContext=null;shareContext=null;resetSetId=null;
