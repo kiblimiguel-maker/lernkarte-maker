@@ -75,3 +75,50 @@ preference.matches = false;
 dismissToast({ isConnected: true }, () => removed++);
 assert.equal(removed, 4, 'no Web Animations API required to finish dismissal');
 console.log('Motion checks passed: immediate state, interrupted feedback, search clearing, toast replacement and live reduced motion.');
+
+// Opening, closing and immediately reopening must keep the same folder links.
+globalThis.Element = class { animate() {} };
+globalThis.getComputedStyle = () => ({ opacity: '1' });
+const { toggleBranch, revealPage, finishBoot, fillMeter } = await import('./transitions.mjs');
+const meter = { firstElementChild: mockElement(), getAttribute: () => '50' };
+fillMeter(meter, 50);
+assert.equal(meter.firstElementChild.effects.length, 0, 'unchanged results stay still');
+fillMeter(meter, 25);
+assert.equal(meter.firstElementChild.effects.length, 1);
+meter.getAttribute = () => null;
+fillMeter(meter, 50);
+assert.equal(meter.firstElementChild.effects[0].cancelled, true, 'reset reverses a filling bar');
+const classes = new Set();
+const list = {
+  ...mockElement(), hidden: true, scrollHeight: 180, children: 5,
+  classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+  replaceChildren() { this.children = 0; },
+  getBoundingClientRect() { return { height: 62 }; }
+};
+toggleBranch(list, true);
+toggleBranch(list, false);
+assert.ok(list.inert, 'links leave the tab sequence immediately');
+toggleBranch(list, true);
+await Promise.resolve();
+assert.equal(list.children, 5);
+assert.equal(list.inert, false);
+assert.ok(list.effects[0].cancelled && list.effects[1].cancelled);
+list.effects[2].finish();
+await Promise.resolve();
+assert.equal(classes.size, 0);
+
+const items = Array.from({length: 1000}, () => ({ ...mockElement(), querySelector: () => null }));
+revealPage({ querySelector: () => null, querySelectorAll: () => [{ children: items }] });
+assert.equal(items.filter(item => item.effects.length).length, 6, 'stagger is bounded');
+toggleBranch(list, false);
+preference.matches = true;
+preference.dispatchEvent(new Event('change'));
+await Promise.resolve();
+assert.equal(list.hidden, true);
+assert.equal(list.children, 0);
+assert.equal(classes.size, 0);
+const boot = { hidden: false, querySelector: () => null };
+const destination = { hidden: true };
+finishBoot(boot, destination);
+assert.ok(boot.hidden && !destination.hidden, 'reduced motion reveals the destination synchronously');
+console.log('Transition checks passed: rapid reversals, capped stagger, cancellation and instant handoff.');

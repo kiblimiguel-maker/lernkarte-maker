@@ -12,13 +12,17 @@ export function stopMotion(element) {
   previous.cancel();
 }
 
-function play(element, frames, duration, easing = easeOut, cleanup) {
+export function allowsMotion() {
+  return !reduced.matches && !document.hidden && typeof Element.prototype.animate === 'function';
+}
+
+export function play(element, frames, duration, easing = easeOut, cleanup, delay = 0) {
   stopMotion(element);
   if (reduced.matches || !element.animate || !element.isConnected) {
     cleanup?.();
     return;
   }
-  const animation = element.animate(frames, { duration, easing });
+  const animation = element.animate(frames, { duration, easing, delay, fill: 'backwards' });
   active.set(element, animation);
   const settle = () => {
     if (active.get(element) !== animation) return;

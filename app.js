@@ -21,6 +21,7 @@ import { isExam, sortedExams, examSets, reorderedExamSetIds, validateExamInput, 
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
 import './exam-view.css';
+import { capturePage, fillMeter, revealPage, toggleBranch } from './transitions.mjs';
 import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
@@ -224,11 +225,23 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     if(!result.persisted)toast('Farbschema für diesen Besuch übernommen. Der Browser konnte es nicht speichern.');render();
   }
   let renderedLocation = '';
+  let renderedDetail = null;
+  function currentDetail() {
+    if(view==='tests' && activeExamId)return {type:'exam',id:activeExamId};
+    if(view!=='library')return null;
+    if(activeSet)return {type:'set',id:activeSet};
+    if(activeFolder)return {type:'folder',id:activeFolder};
+    return activeSubject?{type:'subject',id:activeSubject}:null;
+  }
   function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
     const changedLocation=location!==renderedLocation;
     if (changedLocation) trackCurrentPage();
     const navigating=changedLocation&&Boolean(renderedLocation);
+    const detail=currentDetail();
+    const transition=navigating&&!libraryLoading&&!librarySorting
+      ?capturePage($('#content'),renderedDetail,detail):null;
+    renderedDetail=detail;
     const restorePageFocus=navigating&&$('#app-shell').contains(document.activeElement);
     if(renderedLocation==='donations'&&changedLocation&&donationSubmitting)donationCheckoutRequestId=null;
     renderedLocation=location;
@@ -257,7 +270,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     }
     if(changedLocation){
       window.scrollTo({top:0,left:0,behavior:'instant'});
-      if(navigating&&!document.body.classList.contains('is-organising'))$('#content h1')?.classList.add('page-title-arrival');
+      revealPage($('#content'),transition);
     }
     if((focusDestination||(restorePageFocus&&document.activeElement===document.body))&&!$('dialog[open]')){
       const heading=$('#content h1, #content .empty-state h2');
@@ -306,12 +319,11 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
         const list=document.getElementById(button.getAttribute('aria-controls'));
         if(expanded){
           expandedSidebarSubjects.add(subjectId);
-          list.innerHTML=sidebarFolders(subjectId,folderBranches.get(subjectId));
+          if(!list.childElementCount)list.innerHTML=sidebarFolders(subjectId,folderBranches.get(subjectId));
         }else{
           expandedSidebarSubjects.delete(subjectId);
-          list.replaceChildren();
         }
-        list.hidden=!expanded;
+        toggleBranch(list,expanded);
         button.setAttribute('aria-expanded',String(expanded));
         const action=expanded?'einklappen':'anzeigen';
         button.setAttribute('aria-label',`Ordner in ${subject(subjectId)?.name??''} ${action}`);
@@ -1326,8 +1338,16 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     });
   }
   function libraryProgressBar(round){
-    if(!round)return '<div class="library-progress" aria-hidden="true"></div>';
-    return `<div class="library-progress" role="meter" aria-label="Letzter vollständiger Durchgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${round.percentage}" aria-valuetext="${round.known} von ${round.cardCount} gewusst"><span style="width:${round.percentage}%"></span></div>`;
+    if(!round)return '<div class="library-progress" aria-hidden="true"><span></span></div>';
+    return `<div class="library-progress" role="meter" aria-label="Letzter vollständiger Durchgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${round.percentage}" aria-valuetext="${round.known} von ${round.cardCount} gewusst"><span style="transform:scaleX(${round.percentage/100})"></span></div>`;
+  }
+  function renderProgressChange(setId){
+    if(!setId)return render();
+    const container=activeSet===setId?'.study-banner':`.set-card[data-open-set="${CSS.escape(setId)}"]`;
+    const selector=container+' .library-progress';
+    const previous=Number($(selector)?.getAttribute('aria-valuenow')||0);
+    render();
+    fillMeter($(selector),previous);
   }
   function setCard(set,index,group){
     const parent=folder(set.folderId),sub=subject(set.subjectId),theme=cardThemes.getTheme(cardThemes.resolveSetThemeId(set,activeCardThemeId));
@@ -1915,7 +1935,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
   async function confirmResetProgress(){
     const key=resetSetId;if(!key||!setById(key))return;
     const count=window.WortwerkModel.resetSetProgress(data,key);resetSetId=null;
-    $('#reset-progress-dialog').close();render();
+    $('#reset-progress-dialog').close();renderProgressChange(key);
     try{await save();toast(`Lernstapel zurückgesetzt · ${count} ${count===1?'Karte':'Karten'} wieder neu`,'success')}catch{toast('Zurücksetzen lokal angewendet, aber nicht mit Supabase gespeichert. Bitte Verbindung prüfen.','error')}
   }
   $('#reset-progress-form').addEventListener('submit',event=>event.preventDefault());
@@ -2426,7 +2446,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     cardThemes.applyTheme(activeCardThemeId);
     syncFullscreenButton();
     if(setId||examId){
-      render();
+      renderProgressChange(examId?null:setId);
       trackCurrentPage();
       const opener=examId?($('[data-exam-practice]:enabled')||$('#exam-title')):activeSet===setId?$('#start-study'):$(`[data-quick-study="${CSS.escape(setId)}"]`);
       if(opener?.id==='exam-title')opener.tabIndex=-1;
@@ -2549,7 +2569,7 @@ import { celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, u
     examDateInput?.dispose();examDateInput=null;
     data=initial();cardsBySet.clear();
     activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;
-    expandedSidebarSubjects.clear();view='library';renderedLocation='';
+    expandedSidebarSubjects.clear();view='library';renderedLocation='';renderedDetail=null;
     librarySearchScope='';librarySearchQuery='';librarySearchLimit=100;
     cardListSetId=null;cardListQuery='';cardListLimit=100;
     examSubjectFilter='';examContext=null;formContext=null;moveContext=null;shareContext=null;resetSetId=null;

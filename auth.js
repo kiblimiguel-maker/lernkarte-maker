@@ -9,6 +9,7 @@ import { analyticsConfig } from './analytics-config.mjs';
 import { createVercelAnalytics } from './vercel-analytics.mjs';
 import './privacy-actions.css';
 import { bindControlFeedback, swapText } from './motion.mjs';
+import { finishBoot, resetBoot, revealPage } from './transitions.mjs';
 
 bindControlFeedback(document);
 
@@ -247,9 +248,8 @@ function showSignedOut(message = '') {
   analytics.suspend();
   accountMenu.open = false;
   setAccountError('');
-  bootScreen.hidden = true;
   appShell.hidden = true;
-  authScreen.hidden = false;
+  finishBoot(bootScreen, authScreen);
   updateGoogleButton();
   const notice = message || (!isSupabaseConfigured
     ? 'Die Anmeldung ist noch nicht eingerichtet. Bei Fragen erreichst du uns über «Kontakt».'
@@ -290,19 +290,19 @@ const lifecycle = createAuthLifecycle({
     const welcome = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
     bootScreen.classList.toggle('auth-confirmed', welcome);
     bootScreen.querySelector('.auth-loading > span:last-child').textContent = welcome
-      ? 'Angemeldet. Deine Bibliothek wird geöffnet …'
+      ? 'Angemeldet. Bibliothek lädt …'
       : 'Dein Lernraum wird geöffnet …';
     authScreen.hidden = true;
-    bootScreen.hidden = false;
+    resetBoot(bootScreen);
     appShell.hidden = true;
   },
   showSignedIn() {
-    bootScreen.hidden = true;
     const arriving = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
     appShell.classList.toggle('auth-arrival', arriving);
     welcomeUserId = null;
-    appShell.hidden = false;
     authScreen.hidden = true;
+    finishBoot(bootScreen, appShell);
+    revealPage(appShell.querySelector('#content'));
     sharedLibrary.setAuth('ready', { id: accountUserId });
     if (showAccountDeletion) resumePrivacyAction();
     if (arriving && document.activeElement === document.body && !document.querySelector('dialog[open]')) {
