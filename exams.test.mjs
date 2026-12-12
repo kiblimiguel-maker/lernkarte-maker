@@ -137,6 +137,24 @@ const page = renderExamsPage({library, exams:[unsafe], subjects:library.subjects
 assert.ok(page.includes('aria-label="Aktionen für &lt;img src=x') && !page.includes('<img src=x'));
 for (const action of ['edit','change-subject','manage','delete']) assert.ok(page.includes(`data-exam-${action}="saved"`));
 assert.ok(page.includes('data-share-kind="exam"'));
+
+const previewLibrary = {subjects:[{id:'bio', name:'BIO', color:'#238B42'}], folders:[], sets:[]};
+const renderPreview = (examDate, extra = {}) => renderExamsPage({
+  library: previewLibrary,
+  exams: [{kind:'exam', id:'exam-grid-bio', subjectId:'bio', name:'Zellbiologie', examDate, ...extra}],
+  today: '2026-12-12'
+});
+const decemberExam = renderPreview('2026-12-14');
+assert.match(decemberExam, /In 2 Tagen/);
+assert.ok(decemberExam.includes('<time datetime="2026-12-14">Montag, 14. Dezember 2026</time>'));
+assert.match(decemberExam, /Noch keine Unterlagen/);
+assert.match(renderPreview('2026-12-14', {examNotes:'Wiederholen'}), /1 Unterlage</);
+assert.match(renderPreview('2026-12-12'), /data-state="today"/);
+assert.match(renderPreview('2026-12-19'), /data-soon/);
+assert.doesNotMatch(renderPreview('2026-12-20'), /data-soon/);
+assert.doesNotMatch(renderPreview('2026-12-11'), /data-soon/);
+assert.doesNotMatch(renderPreview(''), /<time\b/);
+
 assert.match(itemActions('exam',exam,{count:1}), /data-exam-change-subject="exam" disabled/);
 const linkedActions = itemActions('set',library.sets[0],{inExam:true,linked:true,count:2});
 assert.match(linkedActions, /data-unlink-set="linked"/);
