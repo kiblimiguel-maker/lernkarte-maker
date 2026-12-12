@@ -2623,8 +2623,8 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 .folder-grid { gap: 12px; }
 .folder-card { min-height: 76px; border-radius: var(--radius-card); padding: 12px 14px; }
 :is(.folder-card, .folder-colour-preview) .folder-icon { width: 44px; height: 44px; min-height: 44px; }
-.library-folder-heading .subject-icon { border: 1px solid color-mix(in srgb, var(--dot) 28%, var(--line)); border-radius: 9px; background: color-mix(in srgb, var(--dot) 16%, var(--surface-raised)); }
-.library-folder-heading .subject-icon svg { width: 31px; height: 27px; color: var(--dot); }
+.library-folder-heading .subject-icon svg { width: 100%; height: auto; color: var(--dot); }
+.library-folder-heading .subject-icon svg > path:first-child { stroke: var(--text); stroke-width: 2.5; stroke-opacity: .32; }
 .library-folder-actions { justify-content: flex-end; flex-wrap: wrap; margin-bottom: var(--space-4); }
 @media(max-width:760px) { .subject-heading .subject-icon { display: grid; width: 51px; height: 51px; border-radius: 14px; } .subject-heading .subject-flag { width: 32px; height: 23px; } }
 @media(max-width:480px) { .subject-heading { gap: 11px; } .subject-heading .subject-icon { width: 43px; height: 43px; border-radius: 12px; } .subject-heading .subject-flag { width: 29px; height: 21px; } }

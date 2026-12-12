@@ -9,8 +9,9 @@ const subjectColor = subject => typeof subject?.color === 'string' && /^#[0-9a-f
 export function examIcon(size = 20) {
   const dimension = Number.isFinite(size) ? Math.max(12, Math.min(64, size)) : 20;
   return `<svg viewBox="0 0 24 24" width="${dimension}" height="${dimension}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M1.5 9 12 4l10.5 5L12 14 1.5 9Z"/>
-    <path d="M5.5 11v5.5Q12 22 18.5 16.5V11M22.5 9v6"/>
+    <path d="M9 4H6a2 2 0 0 0-2 2v14h16V6a2 2 0 0 0-2-2h-3"/>
+    <rect x="9" y="2" width="6" height="4" rx="1.5"/>
+    <path d="m8 13 2.5 2.5L16 10"/>
   </svg>`;
 }
 
