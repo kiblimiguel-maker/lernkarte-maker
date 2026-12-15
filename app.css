@@ -1077,36 +1077,121 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #study-write-submit { grid-column: 2; min-width: 84px; }
 #study-write-verb { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0; margin: 0; }
 #study-write-form:has(#study-write-verb:not([hidden])) { margin-top: 0; align-items: center; }
-.study-write-panel:has(#study-write-verb:not([hidden])) { padding-block: clamp(12px, 2vh, 24px); }
+.study-write-panel:has(#study-write-verb:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(12px, 3vh, 32px) clamp(12px, 3vw, 40px);
+}
+.study-write-content:has(#study-write-verb:not([hidden])) {
+  container: verb-form / inline-size;
+  width: min(100%, 43rem);
+}
+#study-write-progress {
+  grid-area: 2 / 1;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 #study-write-verb-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-areas:
-    "verb participle"
-    "je nous"
-    "tu vous"
-    "il ils";
+    "verb verb auxiliary participle"
+    "tense tense tense tense"
+    "je je nous nous"
+    "tu tu vous vous"
+    "il il ils ils"
+    "stem stem future future";
   align-items: start;
   column-gap: var(--space-4);
 }
-#study-write-verb-fields > #study-write-heading { grid-area: verb; align-self: center; }
-.study-verb-tense { display: none; }
-#study-write-verb-fields:has([data-form^="present-"]) .study-verb-tense { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; }
-#study-write-verb-fields:not(:has([data-form="participle"])) > #study-write-heading { grid-column: 1 / -1; }
-.study-verb-field { min-width: 0; margin-top: var(--space-3); }
+#study-write-verb-fields > #study-write-heading { grid-area: verb; padding-right: 4px; }
+#study-write-verb-fields #study-write-prompt { font-size: clamp(24px, 5cqi, 32px); }
+#study-write-verb-fields #study-write-example { margin-top: 4px; }
+.study-verb-tense {
+  grid-area: tense;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+.study-verb-tense::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.study-verb-field { position: relative; min-width: 0; }
 .study-verb-field[data-form="present-0"] { grid-area: je; }
 .study-verb-field[data-form="present-1"] { grid-area: tu; }
 .study-verb-field[data-form="present-2"] { grid-area: il; }
 .study-verb-field[data-form="present-3"] { grid-area: nous; }
 .study-verb-field[data-form="present-4"] { grid-area: vous; }
 .study-verb-field[data-form="present-5"] { grid-area: ils; }
-.study-verb-field[data-form="participle"] { grid-area: participle; margin-top: 0; }
+.study-verb-field[data-form="stem"] { grid-area: stem; }
+.study-verb-field[data-form="future-stem"] { grid-area: future; }
+.study-verb-field[data-form="auxiliary"] { grid-area: auxiliary; }
+.study-verb-field[data-form="participle"] { grid-area: participle; }
+#study-write-verb-fields:not(:has([data-form="participle"], [data-form="auxiliary"])) > #study-write-heading { grid-column: 1 / -1; }
+#study-write-verb-fields:not(:has([data-form="participle"])) [data-form="auxiliary"],
+#study-write-verb-fields:not(:has([data-form="auxiliary"])) [data-form="participle"] { grid-column: 3 / -1; }
+.study-verb-field[data-form^="present-"] { margin-top: 10px; }
+.study-verb-field[data-form$="stem"] { margin-top: var(--space-4); }
 .study-verb-field[data-result="correct"] { --field-result: var(--success); }
 .study-verb-field[data-result="incorrect"] { --field-result: var(--danger); }
-#study-write-verb input[readonly] { border-color: var(--field-result, var(--control-border)); }
+#study-write-verb input { scroll-margin-block: 28px; }
+#study-write-verb input[readonly] { border-color: var(--field-result, var(--control-border)); text-overflow: ellipsis; }
 .study-verb-feedback { display: flex; gap: 5px; margin-top: 4px; color: var(--field-result, var(--muted)); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 .study-verb-feedback > [aria-hidden] { font-weight: 700; }
 .study-verb-feedback:empty { display: none; }
+#study-write-verb .study-verb-field[data-result="correct"] input { padding-inline-end: 30px; }
+.study-verb-field[data-result="correct"] .study-verb-feedback {
+  position: absolute;
+  inset: auto 10px 0 auto;
+  height: var(--control-size);
+  align-items: center;
+  pointer-events: none;
+  font-size: 15px;
+}
+@container verb-form (min-width: 560px) {
+  .study-verb-field[data-form^="present-"] {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: center;
+  }
+  #study-write-form [data-form^="present-"] label { margin: 0 12px 0 0; text-align: end; }
+  [data-form^="present-"] .study-verb-feedback { grid-column: 2; }
+}
+@container verb-form (max-width: 559px) {
+  #study-write-verb-fields {
+    column-gap: 12px;
+    grid-template-areas:
+      "verb verb verb verb"
+      "auxiliary auxiliary participle participle"
+      "tense tense tense tense"
+      "je je nous nous"
+      "tu tu vous vous"
+      "il il ils ils"
+      "stem stem future future";
+  }
+  #study-write-verb-fields > #study-write-heading { display: flex; align-items: baseline; gap: 0 12px; flex-wrap: wrap; }
+  .study-verb-field:is([data-form="auxiliary"], [data-form="participle"]) { margin-top: 12px; }
+  #study-write-form .study-verb-field label { font-size: 12px; margin-bottom: 4px; }
+  #study-write-verb-fields:not(:has([data-form="participle"])) [data-form="auxiliary"],
+  #study-write-verb-fields:not(:has([data-form="auxiliary"])) [data-form="participle"] { grid-column: 1 / -1; }
+}
+#study-write-verb-fields:not(:has([data-form^="present-"] ~ [data-form^="present-"])) [data-form^="present-"] { grid-column: 1 / -1; }
+@container verb-form (max-width: 350px) {
+  /* Long reflexive forms need the full width of a phone input. */
+  #study-write-verb .study-verb-field[data-form^="present-"][data-result="correct"] input { padding-inline: 7px; }
+  .study-verb-field[data-form^="present-"][data-result="correct"] .study-verb-feedback {
+    inset: 0 2px auto auto;
+    height: 1.15rem;
+    margin: 0;
+  }
+}
+@container verb-form (max-width: 300px) {
+  #study-write-form .study-verb-field label { font-size: 11px; }
+  #study-write-form .study-verb-field input[readonly]:not(:focus) { font-size: 14px; }
+  #study-write-verb-fields { column-gap: 8px; }
+}
 .study-write-feedback {
   grid-column: 1 / -1;
   align-self: start;
@@ -1127,7 +1212,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   border: none;
   background: none;
 }
-#study-write-verb:not([hidden]) ~ .study-write-feedback strong { margin: 0; }
+#study-write-verb:not([hidden]) ~ .study-write-feedback strong { position: relative; width: fit-content; margin: 0; }
+#study-write-verdict .completion-burst { top: 0; width: 180px; }
 @media (prefers-reduced-motion: no-preference) {
   .study-write-feedback:not([hidden]), .study-verb-feedback:not([hidden]) { animation: feedback-in var(--interaction-duration) var(--motion-ease-out); }
 }
@@ -1738,10 +1824,7 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
 @media (max-width: 360px) {
   #shuffle-toggle > span { display: none; }
   .study-mode-switch button { padding-inline: 3px; font-size: 12px; }
-  #study-write-verb-fields { column-gap: 10px; }
   #study-write-form .study-verb-field input { padding-inline: 7px; }
-  #study-write-form .study-verb-field label { margin-bottom: 4px; }
-  .study-verb-field:not([data-form="participle"]) { margin-top: 9px; }
   #study-write-verb:not([hidden]) ~ .study-write-feedback strong { font-size: 12px; }
 }
 
@@ -3131,7 +3214,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   .study-complete:not([hidden]) .complete-icon path { stroke-dasharray: 1; animation: check-stroke 360ms var(--motion-ease-out); }
   .study-complete:not([hidden]) .result-ring { animation: score-fill 480ms var(--motion-ease-out); }
   .study-complete:not([hidden]) #score-value { animation: icon-arrive 320ms var(--motion-spring); }
-  .completion-burst i { animation: confetti-flight 740ms linear both; }
+  .completion-burst i { animation: confetti-flight var(--burst-duration, 740ms) linear both; }
   .auth-preview-stack::before, .auth-preview-stack::after, .library-search-result > span:last-child,
   .study-scroll-more svg, .guide-disclosure summary::after, .account-avatar svg {
     transition: translate var(--motion-settle) var(--motion-spring), transform var(--motion-menu) var(--motion-ease-out);

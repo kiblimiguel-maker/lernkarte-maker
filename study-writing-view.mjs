@@ -1,5 +1,5 @@
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
-import { shake, stopMotion, swapText } from './motion.mjs';
+import { celebrate, shake, stopMotion, swapText } from './motion.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
 
 function writingExercise(front, back) {
@@ -23,7 +23,8 @@ function makeVerbField(field, last) {
   const result = document.createElement('small');
   input.id = 'study-write-' + field.key;
   label.htmlFor = input.id;
-  label.lang = input.lang = 'fr';
+  input.lang = 'fr';
+  if (field.key.startsWith('present-') || field.key === 'participle') label.lang = 'fr';
   label.textContent = field.label;
   input.type = 'text';
   input.autocomplete = 'off';
@@ -45,6 +46,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
   const input = find('write-input');
   const form = find('write-form');
   const submit = find('write-submit');
+  const progress = find('write-progress');
   const feedback = find('write-feedback');
   const verdict = find('write-verdict');
   const solution = find('write-solution');
@@ -74,6 +76,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     if (heading.parentElement === verbFields) form.before(heading);
     verbFields.replaceChildren();
     submit.disabled = true;
+    progress.hidden = true;
     swapText(submit, 'Prüfen');
     submit.removeAttribute('aria-describedby');
     delete panel.dataset.result;
@@ -102,7 +105,10 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     playButton.setAttribute('aria-pressed', String(mode === 'play'));
     dialog.dataset.studyMode = mode;
     panel.hidden = mode !== 'write';
-    if (panel.hidden) return mode;
+    if (panel.hidden) {
+      verdict.querySelector('.completion-burst')?.remove();
+      return mode;
+    }
 
     prompt.textContent = exercise.prompt;
     example.textContent = exercise.hint || '';
@@ -113,7 +119,16 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     verbGroup.hidden = !isVerb;
     if (isVerb && !rows.length) {
       rows = exercise.fields.map((field, i) => makeVerbField(field, i === exercise.fields.length - 1));
-      verbFields.replaceChildren(heading, ...rows.map(item => item.row));
+      verbFields.replaceChildren(heading);
+      if (rows.some(item => item.field.key.startsWith('present-'))) {
+        const tense = document.createElement('span');
+        tense.className = 'study-verb-tense';
+        tense.lang = 'fr';
+        tense.textContent = 'Présent';
+        verbFields.append(tense);
+      }
+      verbFields.append(...rows.map(item => item.row));
+      updateProgress();
     }
     // Start the next question at the prompt, even after a tall table of corrections.
     if (changed) dialog.scrollTop = 0;
@@ -127,10 +142,22 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     return rows.length ? rows.every(item => item.input.value.trim()) : Boolean(input.value.trim());
   }
 
+  function updateProgress() {
+    if (panel.dataset.result) return;
+    if (!rows.length) {
+      submit.disabled = !hasAnswers();
+      return;
+    }
+    const filled = rows.filter(item => item.input.value.trim()).length;
+    submit.disabled = filled < rows.length;
+    progress.hidden = false;
+    progress.textContent = filled + ' von ' + rows.length + ' ausgefüllt';
+  }
+
   cardsButton.addEventListener('click', () => onMode('cards'));
   writeButton.addEventListener('click', () => onMode('write'));
   playButton.addEventListener('click', () => onMode('play'));
-  form.addEventListener('input', () => { submit.disabled = !hasAnswers(); });
+  form.addEventListener('input', updateProgress);
   form.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     // Let the keyboard commit its selected character without grading the draft.
@@ -163,6 +190,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
         item.input.readOnly = true;
         const answer = document.createElement('span');
         answer.lang = 'fr';
+        if (matches) answer.className = 'sr-only';
         answer.textContent = item.field.solution;
         const label = document.createElement('span');
         label.className = 'sr-only';
@@ -187,6 +215,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     }
     panel.dataset.result = correct ? 'correct' : 'incorrect';
     const finished = onGrade(correct);
+    progress.hidden = true;
     feedback.hidden = false;
     swapText(submit, finished ? 'Ergebnis anzeigen' : 'Weiter');
     if (!correct) shake(rows.find(item => item.row.dataset.result === 'incorrect')?.input ?? input);
@@ -195,6 +224,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     // Keep the next action and its verdict together, also with an onscreen keyboard.
     submit.scrollIntoView({ block: 'nearest' });
     feedback.scrollIntoView({ block: 'nearest' });
+    if (correct && rows.length) celebrate(verdict, { compact: true });
   });
 
   return { show, reset: () => show(null, 'cards') };

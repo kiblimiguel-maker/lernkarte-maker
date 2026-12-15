@@ -119,11 +119,11 @@ const specialImparfaitStems = new Map([
   ['pleuvoir', 'pleuv-'],
 ]);
 
-function stemForComparison(stem) {
+export function stemForComparison(stem) {
   return stem.normalize('NFC').toLowerCase().replace(/[-‐‑‒–—―−]$/u, '').trimEnd();
 }
 
-function comparableImparfaitStem(lemma, stem) {
+export function comparableImparfaitStem(lemma, stem) {
   const base = stemForComparison(stem);
   // These verbs drop the extra e or cédille before -ions and -iez.
   if (lemma.endsWith('ger') && base.endsWith('ge')) return base.slice(0, -1);

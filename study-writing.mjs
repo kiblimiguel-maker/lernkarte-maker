@@ -1,3 +1,5 @@
+import { comparableImparfaitStem, stemForComparison } from './french-verbs.mjs';
+
 function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
     .replace(/[‘’ʼ]/gu, "'")
@@ -82,8 +84,9 @@ export function matchWrittenAnswer(input, expectedString) {
 
 // Only the subjects present in the saved row are valid (e.g. only «il» for «il faut»).
 export function verbWritingFields(verb) {
+  if (!verb) return [];
   const fields = [];
-  for (const [index, { pronoun, separator, form }] of (verb?.forms ?? []).entries()) {
+  for (const [index, { pronoun, separator, form }] of (verb.forms ?? []).entries()) {
     if (!form) continue;
     const subject = normalizeAnswer(pronoun).replace(/\s*\/\s*/gu, '/');
     const subjects = subject.includes('/') ? [subject, ...subject.split('/')] : [subject];
@@ -104,14 +107,19 @@ export function verbWritingFields(verb) {
       }
     });
   }
-  if (verb?.participle) {
-    const participle = verb.participle;
-    fields.push({
-      key: 'participle',
-      label: 'Participe passé',
-      solution: participle,
-      matches: answer => matchAnswer(answer, participle)
-    });
+
+  const lemma = normalizeAnswer(verb.infinitive ?? '');
+  function addField(key, label, solution, normalize = normalizeAnswer) {
+    if (!solution) return;
+    fields.push({ key, label, solution, matches: answer => matchAnswer(answer, solution, normalize) });
   }
+  addField('stem', 'Imparfait-Stamm', verb.stem, text => comparableImparfaitStem(lemma, text.trim()));
+  addField('future-stem', 'Futur-simple-Stamm', verb.futureStem, text => {
+    const stem = stemForComparison(text.trim());
+    return lemma.endsWith('ayer') ? stem.replace(/ayer$/u, 'aier') : stem;
+  });
+  addField('auxiliary', 'Hilfsverb', verb.auxiliary, text =>
+    normalizeAnswer(text).replace(/ *\/ */gu, '/').replace(/^être\/avoir$/u, 'avoir/être'));
+  addField('participle', 'Participe passé', verb.participle);
   return fields;
 }

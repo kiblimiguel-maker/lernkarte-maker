@@ -135,7 +135,7 @@ function exercise(line) {
 }
 
 const courir = exercise(frenchVerbExample);
-assert.deepEqual(courir.map(field => field.key), ['present-0', 'present-1', 'present-2', 'present-3', 'present-4', 'present-5', 'participle']);
+assert.deepEqual(courir.map(field => field.key), ['present-0', 'present-1', 'present-2', 'present-3', 'present-4', 'present-5', 'stem', 'future-stem', 'auxiliary', 'participle']);
 assert.equal(courir[5].label, 'ils / elles');
 assert.equal(courir[5].solution, 'ils / elles courent');
 for (const answer of ['courent', 'ils courent', 'elles courent', 'ILS/ELLES courent', 'ils / elles courent']) {
@@ -145,18 +145,42 @@ for (const answer of [null, '', 'ils', 'il court', 'il courent', 'nous courent',
   assert.equal(courir[5].matches(answer), false, String(answer));
 }
 assert.equal(courir[2].matches('on court'), true);
-assert.equal(courir[6].label, 'Participe passé');
-assert.equal(courir[6].solution, 'couru');
-assert.equal(courir[6].matches('couru'), true);
-assert.equal(courir[6].matches('avoir couru'), false);
+const [stem, futureStem, auxiliary, participle] = courir.slice(6);
+assert.deepEqual(courir.slice(6).map(field => field.solution), ['cour-', 'courr', 'avoir', 'couru']);
+for (const dash of ['', '-', '‑', '–', '—', '−']) {
+  assert.ok(stem.matches(' COUR' + dash + ' '));
+  assert.ok(futureStem.matches('courr' + dash));
+}
+for (const field of courir) {
+  for (const blank of [null, '', ' ', '—', '-']) assert.equal(field.matches(blank), false);
+}
+assert.equal(stem.matches('courr'), false);
+assert.equal(futureStem.matches('cour'), false);
+assert.equal(futureStem.matches('courrai'), false);
+assert.equal(auxiliary.matches('AVOIR'), true);
+assert.equal(auxiliary.matches('être'), false);
+assert.equal(auxiliary.matches('avoir / être'), false);
+assert.equal(participle.label, 'Participe passé');
+assert.equal(participle.matches('couru'), true);
+assert.equal(participle.matches('avoir couru'), false);
+
+const sortir = exercise('ausgehen | sortir | sort- | être / avoir | sorti | je sors | tu sors | il sort | nous sortons | vous sortez | ils sortent');
+for (const answer of ['être', 'avoir', 'avoir/être', 'ÊTRE / avoir']) assert.ok(sortir[8].matches(answer));
+for (const answer of ['etre', 'être / faire', 'avoir /']) assert.equal(sortir[8].matches(answer), false);
+const manger = exercise('essen | manger | mange- | avoir | mangé | je mange | tu manges | il mange | nous mangeons | vous mangez | ils mangent');
+assert.ok(manger[6].matches('mang-'));
+assert.ok(!manger[7].matches('mangr'));
+const payer = exercise('bezahlen | payer | pay- | avoir | payé | je paie | tu paies | il paie | nous payons | vous payez | ils paient');
+assert.ok(payer[7].matches('paier-'));
+assert.ok(payer[7].matches('payer'));
 
 const aimer = exercise('lieben | aimer | aim- | avoir | aimé | j’aime | tu aimes | il aime | nous aimons | vous aimez | ils aiment');
 assert.equal(aimer[0].solution, 'j’aime');
 assert.equal(aimer[0].matches(" J'AIME "), true);
 assert.equal(aimer[0].matches('je aime'), false);
 assert.equal(aimer[0].matches('j’ aime'), false);
-assert.equal(aimer[6].matches('aime'), false);
-assert.equal(aimer[6].matches('aime\u0301'), true);
+assert.equal(aimer[9].matches('aime'), false);
+assert.equal(aimer[9].matches('aime\u0301'), true);
 
 const reflexive = exercise('sich anziehen | s’habiller | habill- | être | habillé | je m’habille | tu t’habilles | elle s’habille | nous nous habillons | vous vous habillez | elles s’habillent');
 assert.equal(reflexive[0].matches("m'habille"), true);
@@ -167,10 +191,12 @@ assert.equal(reflexive[3].matches('nous nous habillons'), true);
 assert.equal(reflexive[3].matches('habillons'), false);
 
 const weather = exercise('regnen | pleuvoir | pleuv- | avoir | — | — | — | il pleut | — | — | —');
-assert.deepEqual(weather.map(field => field.key), ['present-2']);
+assert.deepEqual(weather.map(field => field.key), ['present-2', 'stem', 'future-stem', 'auxiliary']);
 assert.equal(weather[0].label, 'il');
 assert.equal(weather[0].matches('il pleut'), true);
 assert.equal(weather[0].matches('elle pleut'), false);
 assert.deepEqual(verbWritingFields(null), []);
+const incomplete = exercise('sich wieder setzen | se rasseoir | — | — | — | — | — | — | il se rassied | — | — | —');
+assert.deepEqual(incomplete.map(field => field.key), ['present-2']);
 
-console.log('Written answers checked for vocabulary, all saved present forms, participles, reflexives, elisions and incomplete tables.');
+console.log('Written answers checked for vocabulary, all saved present forms, both stems, auxiliaries, participles, reflexives, elisions and incomplete tables.');

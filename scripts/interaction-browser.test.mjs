@@ -226,22 +226,26 @@ async function checkModeIndicator(page, reduced) {
 }
 
 async function checkVerbFieldPositions(page) {
-  const { present, participle, prompt, fits } = await page.locator('#study-write-panel').evaluate(panel => {
+  const { present, auxiliary, participle, stem, future, prompt, fits } = await page.locator('#study-write-panel').evaluate(panel => {
     const bounds = id => panel.querySelector('#study-write-' + id).getBoundingClientRect().toJSON();
     const present = Array.from({ length: 6 }, (_, index) => bounds('present-' + index));
-    const participle = bounds('participle');
+    const [auxiliary, participle, stem, future] = ['auxiliary', 'participle', 'stem', 'future-stem'].map(bounds);
     const dialog = panel.closest('dialog');
     const frame = dialog.getBoundingClientRect();
     return {
-      present, participle, prompt: bounds('prompt'),
+      present, auxiliary, participle, stem, future, prompt: bounds('prompt'),
       fits: dialog.scrollWidth <= dialog.clientWidth + 1 &&
-        [...present, participle].every(field => field.width > 0 && field.left >= frame.left - 1 && field.right <= frame.right + 1)
+        [...present, auxiliary, participle, stem, future].every(field => field.width > 0 && field.left >= frame.left - 1 && field.right <= frame.right + 1)
     };
   });
   assert.ok(fits, 'Alle Verbformen passen ohne horizontales Scrollen in das Lernfenster');
-  assert.ok(prompt.left < participle.left && prompt.bottom <= present[0].top && participle.bottom <= present[3].top,
-    'Infinitiv und Participe passé stehen über Singular und Plural');
-  assert.ok(Math.abs(participle.left - present[3].left) <= 1, 'Das Participe passé steht oben rechts über nous');
+  assert.ok(prompt.bottom <= present[0].top && Math.max(auxiliary.bottom, participle.bottom) <= present[0].top,
+    'Infinitiv, Hilfsverb und Participe passé stehen über dem Präsens');
+  assert.ok(auxiliary.right <= participle.left && Math.abs(auxiliary.top - participle.top) <= 1,
+    'Das Hilfsverb steht direkt links vom Participe passé');
+  assert.ok(stem.top >= Math.max(present[2].bottom, present[5].bottom) &&
+    stem.right <= future.left && Math.abs(stem.top - future.top) <= 1,
+    'Beide Stämme stehen nebeneinander unter dem Präsens');
   for (let person = 0; person < 3; person++) {
     const singular = present[person];
     const plural = present[person + 3];
@@ -546,37 +550,56 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await submit.click();
 
     const verbFields = page.locator('#study-write-verb-fields');
-    const formAnswers = ['prends', 'tu prends', 'prend', 'nous prenons', 'prenez', 'ils prennent'];
+    const answers = [
+      ['present-0', 'prends'], ['present-1', 'tu prends'], ['present-2', 'prend'],
+      ['present-3', 'nous prenons'], ['present-4', 'prenez'], ['present-5', 'ils prennent'],
+      ['stem', 'pren'], ['future-stem', 'prendr-'], ['auxiliary', 'avoir']
+    ];
     const participle = page.locator('#study-write-participle');
     assert.equal(await modeSwitch.isVisible(), true);
     assert.equal(await play.isVisible(), false, 'Bei konjugierten Verben steht nur der Schreibmodus zur Wahl');
     assert.equal(await input.isVisible(), false);
-    assert.equal(await verbFields.locator('input:visible').count(), 7, 'Sechs Präsensformen und Partizip sind gefragt');
+    assert.equal(await verbFields.locator('input:visible').count(), 10, 'Sechs Präsensformen, beide Stämme, Hilfsverb und Partizip sind gefragt');
     await checkVerbFieldPositions(page);
     const firstPerson = page.locator('#study-write-present-0');
     assert.ok(await firstPerson.evaluate(el => el === document.activeElement), 'Die Eingabe beginnt bei je');
-    for (const suffix of ['present-1', 'present-2', 'present-3', 'present-4', 'present-5', 'participle']) {
+    for (const [suffix] of [...answers.slice(1), ['participle']]) {
       await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(() => document.activeElement.id), 'study-write-' + suffix,
         'Tab folgt der Konjugationsreihenfolge bis zum Participe passé');
     }
     await firstPerson.focus();
-    for (const [index, answer] of formAnswers.entries()) {
-      const field = page.locator(`#study-write-present-${index}`);
-      assert.ok(await field.evaluate(el => el === document.activeElement), 'Enter führt zur nächsten Person');
+    for (const [suffix, answer] of answers) {
+      const field = page.locator('#study-write-' + suffix);
+      assert.ok(await field.evaluate(el => el === document.activeElement), 'Enter führt zum nächsten Feld');
       await field.fill(answer);
       await field.press('Enter');
     }
     assert.ok(await participle.evaluate(el => el === document.activeElement));
-    assert.equal(await feedback.isVisible(), false, 'Die sechs Präsensformen alleine ergeben keine Bewertung');
+    assert.equal(await feedback.isVisible(), false, 'Erst nach der letzten Eingabe wird bewertet');
+    assert.ok(await submit.isDisabled());
+    // Capture brief effects at insertion, independent of frame timing or test latency.
+    const bursts = await feedback.evaluateHandle(node => {
+      const seen = [];
+      const observer = new MutationObserver(records => {
+        for (const record of records) for (const child of record.addedNodes) {
+          if (child.matches?.('.completion-burst')) {
+            seen.push([child.getAttribute('aria-hidden'), getComputedStyle(child).pointerEvents]);
+          }
+        }
+      });
+      observer.observe(node, { childList: true, subtree: true });
+      return { seen, observer };
+    });
     await participle.fill('prendu');
     await participle.press('Enter');
-    assert.equal(await verdict.innerText(), '6 von 7 Formen richtig');
+    assert.equal(await verdict.innerText(), '9 von 10 Formen richtig');
+    assert.deepEqual(await bursts.evaluate(state => state.seen), [], 'Kein Konfetti bei einem Fehler');
     assert.ok(await verdict.evaluate(node => {
       const dialog = node.closest('dialog').getBoundingClientRect(), box = node.getBoundingClientRect();
       return box.top >= dialog.top && box.bottom <= dialog.bottom;
     }), 'Die Auswertung ist nach der letzten Verbform im sichtbaren Bereich');
-    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 6);
+    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 9);
     const missedField = verbFields.locator('.study-verb-field[data-result="incorrect"]');
     assert.equal(await missedField.count(), 1);
     assert.match(await missedField.locator('.study-verb-feedback').innerText(), /\bpris\b/u);
@@ -586,14 +609,25 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
 
     assert.equal(await modeSwitch.isVisible(), true, 'Eine vertauschte Verbtabelle bleibt als solche erkennbar');
     assert.equal(await play.isVisible(), false);
-    assert.equal(await verbFields.locator('input:visible').count(), 2, 'Bei falloir sind nur die vorhandene Form und das Partizip gefragt');
+    assert.equal(await verbFields.locator('input:visible').count(), 5, 'Bei falloir wird nur die vorhandene Präsensform abgefragt');
     await page.locator('#study-write-present-2').fill('il faut');
+    await page.locator('#study-write-stem').fill('fall-');
+    await page.locator('#study-write-future-stem').fill('faudr');
+    await page.locator('#study-write-auxiliary').fill('avoir');
     await participle.fill('fallu');
     await submit.click();
-    assert.match(await verdict.innerText(), /richtig/i);
-    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 2);
+    assert.ok(await submit.evaluate(el => el === document.activeElement && !el.disabled), 'Weiter hat sofort den Fokus');
+    assert.equal(await verdict.innerText(), '5 von 5 Formen richtig');
+    assert.equal(await verbFields.locator('.study-verb-field[data-result="correct"]').count(), 5);
     assert.equal(await page.locator('#known-count').innerText(), '5');
-    await submit.click();
+    await page.keyboard.press('Enter');
+    assert.equal(await prompt.innerText(), vocabularyAnswers[0][0], 'Enter wechselt sofort zur nächsten Karte');
+    assert.equal(await feedback.locator('.completion-burst').count(), 0, 'Die nächste Karte startet ohne Konfetti');
+    assert.deepEqual(await bursts.evaluate(({ seen, observer }) => {
+      observer.disconnect();
+      return seen;
+    }), reduced ? [] : [['true', 'none']], 'Nur bei voller Punktzahl und erlaubter Bewegung erscheint einmal nicht interaktives Konfetti');
+    await bursts.dispose();
 
     for (const [question, storedSolution, answer, correct] of vocabularyAnswers) {
       assert.equal(await prompt.innerText(), question);
