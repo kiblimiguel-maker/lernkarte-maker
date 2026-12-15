@@ -184,7 +184,7 @@ async function verifyImportAndLogout(page, db) {
   await page.locator('#sign-out').click();
   await page.locator('#auth-screen').waitFor({ state: 'visible' });
   assert.equal(await input.inputValue(), '');
-  for (const id of ['sidebar-subjects', 'breadcrumbs', 'account-email', 'study-title', 'card-front-0', 'card-front-1', 'import-set']) {
+  for (const id of ['sidebar-subjects', 'sidebar-subject-count', 'breadcrumbs', 'account-email', 'study-title', 'card-front-0', 'card-front-1', 'import-set']) {
     assert.equal(await page.locator('#' + id).textContent(), '', 'Kontowechsel leert ' + id);
   }
 }
@@ -827,7 +827,11 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
 }
 
 async function verifySidebarNavigation(browser, origin, engine, viewport, reduced) {
-  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, fixture.cards.slice(0, 1));
+  const library = structuredClone({...fixture, cards: fixture.cards.slice(0, 1)});
+  library.folders.find(item => item.kind === 'exam').examDate = new Date().toLocaleDateString('sv-SE');
+  const lesson = 'Leçon 1 (p. 178–184) · Vocabulaire et exercices';
+  library.folders.push({id:'lesson', name:lesson, subjectId:'fr', parentId:'unit', position:0});
+  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, library.cards, library);
   const toggle = page.locator('#navigation-toggle'), sidebar = page.locator('#app-navigation');
   const mobile = viewport.width <= 760;
   const focused = locator => locator.evaluate(element => element === document.activeElement);
@@ -859,12 +863,27 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
     const title = page.getByRole('heading', {level:1, name:'Tests', exact:true});
     await title.waitFor();
     assert.ok(await focused(title), 'Choosing Tests moves keyboard focus to that page.');
+    const today = page.locator('.exam-card .exam-date-badge[data-state="today"]');
+    assert.equal((await today.innerText()).trim(), 'Heute');
+    assert.ok(await today.evaluate(el => {
+      const style = getComputedStyle(el);
+      const [r, g, b] = style.backgroundColor.match(/\d+/g).map(Number);
+      return r > 2 * g && r > 2 * b && style.boxShadow !== 'none';
+    }), 'Today has its own red highlight.');
     if (mobile) await openDrawer();
     await sidebar.locator('[data-sidebar-toggle="fr"]').press('Enter');
     const branch = sidebar.locator('.sidebar-folder-list').filter({has: page.locator('[data-sidebar-folder="unit"]')});
     await branch.waitFor({state:'visible'});
     assert.equal(await branch.evaluate(list => getComputedStyle(list).borderLeftColor), (await colours(row))[0]);
     assert.ok(await row.locator('.subject-icon').isVisible());
+    assert.equal(await sidebar.locator('#sidebar-subject-count').innerText(), String(library.subjects.length));
+    const nested = branch.getByRole('button', {name:lesson, exact:true});
+    assert.equal(await nested.getAttribute('title'), lesson);
+    assert.ok(await nested.evaluate(el => {
+      const label = el.querySelector('span');
+      return el.scrollWidth <= el.clientWidth && label.getBoundingClientRect().height > parseFloat(getComputedStyle(el).lineHeight);
+    }), 'Long folder titles use two lines within the sidebar.');
+    assert.equal(await nested.locator('bdi').evaluate(range => range.getClientRects().length), 1, 'A page range stays on a single line.');
     await sidebar.locator('[data-sidebar-folder="unit"]').press('Enter');
     const folderTitle = page.getByRole('heading', {level:1, name:'Unterricht', exact:true});
     await folderTitle.waitFor();

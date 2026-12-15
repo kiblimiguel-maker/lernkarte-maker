@@ -135,7 +135,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     state.visual = createLibraryDragVisuals(state.tile, { x: state.startX, y: state.startY });
     if (state.holdAction) state.visual.highlight(null, 'Für Aktionen loslassen · Zum Verschieben ziehen');
     state.bar = destinations(state.source);
-    state.compactSidebar = window.matchMedia('(max-height: 380px)');
+    state.compactSidebar = window.matchMedia('(max-height: 480px)');
     try { document.body.setPointerCapture(state.pointerId); } catch { /* Pointer may have been released. */ }
     markTargets(state);
   }

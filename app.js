@@ -336,6 +336,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       if(!branch.has(parentId))branch.set(parentId,[]);
       branch.get(parentId).push(item);
     }
+    $('#sidebar-subject-count').textContent=data.subjects.length;
     $('#sidebar-subjects').innerHTML=data.subjects.map((item,index)=>{
       const branch=folderBranches.get(item.id),expanded=Boolean(branch)&&expandedSidebarSubjects.has(item.id),listId=`sidebar-folders-${index}`;
       const isCurrent=view==='library'&&activeSubject===item.id&&!activeFolder&&!activeSet;
@@ -826,12 +827,21 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const pending=(branch.get(null)??[]).map(item=>({item,depth:0})).reverse();
     const seen=new Set(),markup=[];
     while(pending.length){
-      const {item,depth}=pending.pop();
+      const {item,depth,hasSibling}=pending.pop();
       if(seen.has(item.id))continue;
       seen.add(item.id);
-      markup.push(`<button class="sidebar-folder" type="button" title="${esc(item.name)}" ${depth?'data-nested':''} data-sidebar-folder="${esc(item.id)}" ${dropAttributes(subjectId,item.id)} style="--folder-depth:${Math.min(depth,6)};--dot:${safeColor(item.color,defaultFolderColor)}" ${activeFolder===item.id||(view==='tests'&&activeExamId===item.id)?'aria-current="page"':''}>${isExam(item)?examIcon():folderSymbol()}<span>${esc(item.name)}</span></button>`);
+      const exam=isExam(item),name=esc(item.name);
+      // Keep short page ranges together in wrapped lesson names.
+      const label=name.replace(/\b\d{1,4}[-–]\d{1,4}\b/g,'<bdi>$&</bdi>');
+      const current=activeFolder===item.id||(view==='tests'&&activeExamId===item.id);
+      markup.push(`<button class="sidebar-folder" type="button" title="${name}"
+        ${depth?'data-nested':''} ${hasSibling?'data-branch-continues':''} ${exam?'data-sidebar-exam':''}
+        data-sidebar-folder="${esc(item.id)}" ${dropAttributes(subjectId,item.id)}
+        style="--folder-depth:${Math.min(depth,6)};--dot:${safeColor(item.color,defaultFolderColor)}" ${current?'aria-current="page"':''}>
+        ${exam?examIcon():folderSymbol()}<span>${label}</span>
+      </button>`);
       const children=branch.get(item.id)??[];
-      for(let i=children.length-1;i>=0;i--)pending.push({item:children[i],depth:depth+1});
+      for(let i=children.length-1;i>=0;i--)pending.push({item:children[i],depth:depth+1,hasSibling:i<children.length-1});
     }
     return markup.join('');
   }
@@ -2993,7 +3003,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     $('#import-file-name').textContent='TXT · UTF-8';
     resetImportPreview();shareUrlField.value='';
     $('#sidebar-subjects').onclick=null;
-    for(const element of document.querySelectorAll('#content, #sidebar-subjects, #breadcrumbs, #form-fields, #exam-form-fields, #import-set, #move-destination, #move-item-name, #move-origin, #share-item-name, #reset-progress-copy')){
+    for(const element of document.querySelectorAll('#content, #sidebar-subject-count, #sidebar-subjects, #breadcrumbs, #form-fields, #exam-form-fields, #import-set, #move-destination, #move-item-name, #move-origin, #share-item-name, #reset-progress-copy')){
       element.replaceChildren();
     }
     $('#recovery-notice')?.remove();unsavedChanges=false;saveFailed=false;

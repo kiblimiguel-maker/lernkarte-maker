@@ -80,7 +80,12 @@
   font-variant-numeric: tabular-nums;
 }
 .exam-date-badge[data-soon] { color: var(--accent-text); background: var(--accent-subtle); }
-.exam-date-badge[data-state="today"] { color: var(--warning); background: var(--warning-surface); }
+.exam-date-badge[data-state="today"] {
+  color: #fff;
+  background: #dc2038;
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 0 12px rgb(255 48 68 / 28%);
+}
 .exam-card-top .exam-date-badge:not([data-state="today"]) { padding: 0; background: none; }
 .exam-card-title {
   font-size: 19px;
