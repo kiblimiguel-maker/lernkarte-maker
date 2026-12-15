@@ -2043,43 +2043,63 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
 }
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 .auth-footer { width: 100%; min-width: 0; text-align: center; }
-/* Keep the app icon and name fixed while the status changes. */
+/* The cards shuffle only while the session or library is loading. */
 #boot-screen {
   padding-block: max(22px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-bottom));
+  overflow: clip;
 }
 .boot-panel {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 15px;
-  width: min(100%, 246px);
+  justify-items: center;
+  text-align: center;
+  gap: 6px;
 }
-.boot-panel img {
-  grid-row: span 2;
-  border-radius: 23%;
+.boot-logo {
+  --back: translate(-24%, -12%) rotate(-21deg);
+  --middle: translate(0, -5%) rotate(-17deg);
+  --front: translate(24%, 3%) rotate(-12deg);
+  position: relative;
+  isolation: isolate;
+  width: clamp(108px, min(31vw, 25svh), 136px);
+  max-width: 48vw;
+  aspect-ratio: 1;
+}
+.boot-card {
+  position: absolute;
+  inset: 20% 25%;
+  width: 50%;
+  height: 60%;
+  border-radius: 19% / 16%;
+  box-shadow: inset 0 0 0 1px rgb(79 103 124 / 20%), 0 2px 3px rgb(6 15 24 / 12%);
+}
+.boot-paper { background: #e8eef3; transform: var(--back); }
+.boot-blue { background: #6cc2e2; transform: var(--middle); }
+.boot-ink {
+  background: #19232c;
+  color: #67ebed;
+  transform: var(--front);
+  box-shadow: inset 0 0 0 1px rgb(148 185 206 / 24%), 0 2px 3px rgb(6 15 24 / 12%);
 }
 .boot-panel h1 {
-  align-self: end;
   margin: 0;
-  font-size: 22px;
-  font-weight: 620;
+  font-size: clamp(22px, 5vw, 26px);
+  font-weight: 650;
   line-height: 1.2;
-  letter-spacing: -.025em;
+  letter-spacing: -.035em;
 }
 .auth-loading {
-  display: flex;
-  align-self: start;
-  align-items: center;
-  gap: 7px;
   margin: 0;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
 }
-.auth-loading svg { flex: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .boot-panel { animation: boot-arrive 160ms ease-out 85ms backwards; }
-  .auth-loading svg { animation: auth-spin .8s steps(8) infinite; }
+  .boot-panel { animation: boot-arrive 150ms ease-out 60ms backwards; }
+  /* Each card follows the same path, one position apart. */
+  .boot-logo { --shuffle-duration: 4.8s; }
+  .boot-card { animation: boot-shuffle var(--shuffle-duration) cubic-bezier(.42, 0, .32, 1) infinite; }
+  .boot-blue { animation-delay: calc(var(--shuffle-duration) * -2 / 3); }
+  .boot-ink { animation-delay: calc(var(--shuffle-duration) / -3); }
   #boot-screen.boot-exit[hidden] {
     display: grid !important;
     position: fixed;
@@ -2089,8 +2109,23 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
     overflow: clip;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .auth-loading svg { display: none; }
+@keyframes boot-shuffle {
+  0%, 95.667%, 100% { transform: var(--back); }
+  14% { transform: translate(-76%, -13%) rotate(-25deg); }
+  29%, 33.333% { transform: var(--front); }
+  47.333% { transform: translate(79%, 5%) rotate(-5deg); }
+  62.333%, 66.667% { transform: var(--middle); }
+  80.667% { transform: translate(61%, -4%) rotate(-11deg); }
+
+  /* Lift the returning card just above the packet. */
+  14%, 29% { translate: 0 0; }
+  21% { translate: 0 -14%; }
+
+  /* Slip the back card in front only when it has cleared the other two. */
+  0%, 14% { z-index: 0; }
+  15%, 47% { z-index: 2; }
+  48%, 80% { z-index: 1; }
+  81%, 100% { z-index: 0; }
 }
 @keyframes boot-arrive { from { opacity: 0; } }
 

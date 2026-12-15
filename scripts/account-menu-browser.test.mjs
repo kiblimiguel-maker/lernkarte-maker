@@ -115,7 +115,8 @@ async function setup(browser, origin, viewport, reduced, colorScheme, sharedData
 
 async function verifySignIn(browser, origin, engine, mobile) {
   const viewport = mobile ? {width:390,height:740} : {width:1366,height:768};
-  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, mobile, mobile?'light':'dark', undefined, false);
+  const reduced = mobile;
+  const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, mobile?'light':'dark', undefined, false);
   const google = page.locator('#google-sign-in'), card = page.locator('#auth-preview-toggle');
   const error = page.locator('#auth-error');
   try {
@@ -176,11 +177,38 @@ async function verifySignIn(browser, origin, engine, mobile) {
     let resume;
     const hold = new Promise(resolve=>{resume=resolve;});
     await page.route(backend+'/rest/v1/subjects*', async route => {await hold;await route.fallback();});
+    const boot = page.locator('#boot-screen');
     try {
       await page.goto(origin+'/?code=fixture-code', {waitUntil:'domcontentloaded'});
       await page.locator('#boot-screen.auth-confirmed').getByText(/Angemeldet/).waitFor();
+      const logo = boot.locator('.boot-logo[aria-hidden="true"]');
+      assert.ok(await logo.isVisible());
+      const moving = await logo.locator('.boot-card').evaluateAll(cards => cards.map(card =>
+        card.getAnimations().some(animation => animation.playState === 'running' &&
+          animation.effect.getKeyframes().some(frame => frame.transform))
+      ));
+      assert.deepEqual(moving, Array(3).fill(!reduced), 'The three logo cards shuffle only when motion is allowed.');
+      if (!reduced) {
+        const order = await logo.locator('.boot-card').evaluateAll(cards => {
+          const animations = cards.map(card => card.getAnimations()[0]);
+          const cycle = animations[0].effect.getTiming().duration;
+          const turns = [];
+          for (const animation of animations) animation.pause();
+          for (let step = 0; step <= 36; step++) {
+            for (const animation of animations) animation.currentTime = cycle * step / 36;
+            const depths = cards.map(card => Number(getComputedStyle(card).zIndex) || 0);
+            const front = cards[depths.lastIndexOf(Math.max(...depths))];
+            const face = ['ink', 'paper', 'blue'].find(name => front.classList.contains('boot-' + name));
+            if (turns.at(-1) !== face) turns.push(face);
+          }
+          for (const animation of animations) animation.play();
+          return turns;
+        });
+        assert.deepEqual(order, ['ink', 'paper', 'blue', 'ink'], 'Every card comes to the front before the logo settles.');
+      }
     } finally { resume(); }
     await page.locator('#app-shell.auth-arrival').waitFor();
+    await boot.waitFor({state:'hidden'});
     const libraryHeading = page.getByRole('heading', {name:'Bibliothek',exact:true});
     await libraryHeading.waitFor();
     assert.ok(await libraryHeading.evaluate(node => node === document.activeElement), 'After sign-in the library heading receives focus.');
