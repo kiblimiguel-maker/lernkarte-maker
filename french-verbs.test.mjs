@@ -84,6 +84,33 @@ assert.match(frenchVerbCardMarkup(parseFrenchVerbSide(oldAller), 'gehen'), /Stam
 assert.equal(parseFrenchVerbSide(oldAller.replace('nous allons', '—')).stem, '');
 assert.equal(parseFrenchVerbSide(oldAller.replace(' | — | ', ' | ir- | ')).stem, 'ir-');
 
+// The i of the imparfait ending -ions / -iez was accidentally included in the stem.
+const remplir = 'füllen | remplir | remplissi- | remplir | avoir | rempli | je remplis | tu remplis | il / elle / on remplit | nous remplissons | vous remplissez | ils / elles remplissent';
+const correctedRemplir = remplir.replace('remplissi-', 'rempliss-');
+const remplirSide = remplir.slice(remplir.indexOf('|') + 2);
+const legacyRemplir = remplirSide.replace(' | remplir |', ' |');
+const readyRemplir = parseFrenchVerbImport(remplir);
+assert.deepEqual(readyRemplir.errors, []);
+assert.deepEqual(readyRemplir, parseFrenchVerbImport(correctedRemplir));
+assert.equal(readyRemplir.rows[0].back, '@fr-verb:2 ' + remplirSide.replace('remplissi-', 'rempliss-'));
+assert.equal(validateFrenchVerbSide(remplirSide).verb.stem, 'rempliss-');
+assert.equal(parseFrenchVerbSide('@fr-verb:2 ' + remplirSide).stem, 'rempliss-');
+assert.equal(parseFrenchVerbSide('@fr-verb:1 ' + legacyRemplir).stem, 'rempliss-');
+assert.deepEqual(parseFrenchVerbImport('füllen | ' + legacyRemplir), readyRemplir);
+
+const extraStemCases = [
+  ['beenden | finir | FINISSI‑ | avoir | fini | je finis | tu finis | il finit | nous finissons | vous finissez | ils finissent', 'finiss-'],
+  ['sich freuen | se réjouir | réjouissi- | être | réjoui | je me réjouis | tu te réjouis | il se réjouit | nous nous réjouissons | vous vous réjouissez | ils se réjouissent', 'réjouiss-'],
+  ['studieren | étudier | étudi- | avoir | étudié | j’étudie | tu étudies | il étudie | nous étudions | vous étudiez | ils étudient', 'étudi-'],
+  ['lachen | rire | ri- | avoir | ri | je ris | tu ris | il rit | nous rions | vous riez | ils rient', 'ri-'],
+];
+const stemBatch = parseFrenchVerbImport(extraStemCases.map(([source]) => source).join('\n'));
+assert.deepEqual(stemBatch.errors, []);
+assert.deepEqual(stemBatch.rows.map(row => parseFrenchVerbSide(row.back).stem), extraStemCases.map(([, stem]) => stem));
+assert.equal(parseFrenchVerbImport(remplir.replace('vous remplissez', '—')).errors[0].correction, correctedRemplir.replace('vous remplissez', '—'));
+assert.match(parseFrenchVerbImport(remplir.replace('vous remplissez', 'vous remplissiez')).errors[0].reason, /nous- und vous-Form/);
+assert.equal(parseFrenchVerbImport(remplir.replace('remplissi-', 'remplir-')).errors[0].correction, correctedRemplir);
+
 const wrongStem = tenir.replace('tenir | —', 'tenir | tiendr-');
 const stemError = parseFrenchVerbImport(wrongStem).errors[0];
 assert.match(stemError.reason, /Imparfait-Stamm.*tiendr-.*ten-/u);

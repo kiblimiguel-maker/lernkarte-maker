@@ -363,6 +363,16 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     assert.equal(await page.locator('#import-dialog').isVisible(),true);
     await page.keyboard.press('Escape');
 
+    await click('#import-this');
+    await page.fill('#import-text','füllen | remplir | remplissi- | remplir | avoir | rempli | je remplis | tu remplis | il / elle / on remplit | nous remplissons | vous remplissez | ils / elles remplissent');
+    await click('#import-submit');
+    assert.equal(await page.locator('#import-preview .preview-line.bad').count(),0);
+    assert.equal(await page.locator('#import-preview .french-verb-meta [role=cell] > span:last-child').first().textContent(),'rempliss-');
+    await click('#import-submit');
+    await page.locator('#save-status[data-state=saved]').waitFor();
+    const imported=[...db.cards.values()].find(row=>row.data.front==='füllen');
+    assert.ok(imported?.data.back.startsWith('@fr-verb:2 remplir | rempliss- | remplir |'));
+
     await page.route('**/api/support-readiness',route=>route.fulfill({json:{configured:true}}));
     await click('[data-view="donations"]');
     await page.fill('#donation-custom-amount','12.34');

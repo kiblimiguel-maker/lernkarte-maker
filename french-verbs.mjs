@@ -33,7 +33,7 @@ Trenne die zwölf Felder mit je einem senkrechten Strich. Halte diese Reihenfolg
 Deutsche Bedeutung | französischer Infinitiv | Imparfait-Stamm | Futur-simple-Stamm | Hilfsverb | Participe passé | je | tu | il / elle / on | nous | vous | ils / elles
 
 Schreibe zuerst die natürliche deutsche Bedeutung und danach den französischen Infinitiv.
-Feld 3 enthält den Imparfait-Stamm mit Bindestrich. Verwende in der Regel die nous-Form im Präsens ohne -ons und ohne Reflexivpronomen. Aus «nous parlons» wird «parl-», aus «nous tenons» wird «ten-». Für être lautet der Stamm ét-, für falloir fall- und für pleuvoir pleuv-.
+Feld 3 enthält den Imparfait-Stamm mit Bindestrich. Verwende in der Regel die nous-Form im Präsens ohne -ons und ohne Reflexivpronomen. Aus «nous parlons» wird «parl-», aus «nous tenons» wird «ten-» und aus «nous remplissons» wird «rempliss-». Hänge kein zusätzliches i aus den Imparfait-Endungen -ions und -iez an. Behalte ein i im Stamm wie bei «nous étudions» → «étudi-». Für être lautet der Stamm ét-, für falloir fall- und für pleuvoir pleuv-.
 Feld 4 enthält den Stamm des Futur simple ohne Bindestrich, Pronomen oder Personalendung. Leite ihn aus der Futurform ab, etwa «je parlerai» → «parler», «je prendrai» → «prendr», «je tiendrai» → «tiendr» oder «j’irai» → «ir». Prüfe unregelmässige Stämme besonders sorgfältig.
 Gib danach das Hilfsverb im Passé composé (avoir, être oder avoir / être) und das Participe passé an.
 
@@ -142,10 +142,11 @@ function getImparfaitEvidence(infinitive, forms) {
   const nousStem = nous.match(/^([\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*)ons$/iu)?.[1];
   const vousStem = vous.match(/^([\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*)ez$/iu)?.[1];
   if (!nousStem) return { stem: '' };
-  if (vousStem && comparableImparfaitStem(lemma, nousStem) !== comparableImparfaitStem(lemma, vousStem)) {
+  const confirmedByBoth = Boolean(vousStem) && stemForComparison(nousStem) === stemForComparison(vousStem);
+  if (vousStem && !confirmedByBoth && comparableImparfaitStem(lemma, nousStem) !== comparableImparfaitStem(lemma, vousStem)) {
     return { stem: '', conflict: true };
   }
-  return { stem: nousStem + '-' };
+  return { stem: nousStem + '-', confirmedByBoth };
 }
 
 function findImparfaitConflict(verb, evidence) {
@@ -187,7 +188,11 @@ function readVerbFields(fields, repair = false) {
   }
 
   const imparfaitEvidence = getImparfaitEvidence(infinitive, forms);
-  const stem = isGap(rawStem) ? imparfaitEvidence.stem : rawStem;
+  // Repair only a stray i from -ions/-iez confirmed by both present forms.
+  // A real stem-final i (étudi-, ri-) is already part of the derived stem.
+  const extraI = imparfaitEvidence.confirmedByBoth
+    && stemForComparison(rawStem) === stemForComparison(imparfaitEvidence.stem) + 'i';
+  const stem = isGap(rawStem) || extraI ? imparfaitEvidence.stem : rawStem;
   return { verb: { infinitive, stem, futureStem, auxiliary, participle: isGap(participle) ? '' : participle, forms }, imparfaitEvidence };
 }
 
