@@ -663,8 +663,10 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     await page.locator('[data-exam-link-title]').fill('Schulunterlagen');
     await page.locator('[data-exam-link-url]').fill('https://example.org/unterricht');
     rejectFolderOnce();
-    await page.locator('#exam-save').click();
+    await page.locator('#exam-save').press('Enter');
     await page.locator('#exam-error:not([hidden])').waitFor();
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'exam-save','Nach einem Speicherfehler bleibt der erneute Versuch erreichbar.');
+    assert.equal(await page.locator('#exam-dialog .save-announcement').textContent(), '');
     const draft=await page.evaluate(()=>window.WortwerkRepository.getPendingRecovery());
     assert.equal(draft.changes.folders.find(({after})=>after.name==='Verben-Test').after.examNotes,
       'Kapitel 1–3\nUnregelmässige Verben üben.', 'Rollback must not replace unsaved form data with the old version.');
@@ -803,7 +805,13 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('[data-exam-open]').count(),0);
     await page.locator('[data-exam-subject-filter]').selectOption('bio');
     await page.locator(`[data-exam-open="${exam.id}"]`).click();
-    await page.locator('.management-menu > summary').click();
+    const manage=page.locator('.management-menu > summary');
+    await manage.press('Enter');
+    await manage.press('End');
+    assert.ok(await page.locator('.management-menu-panel button:enabled').last().evaluate(button=>button===document.activeElement));
+    await page.keyboard.press('Tab');
+    assert.equal(await manage.evaluate(summary=>summary.parentElement.open),false,'Das Menü schliesst beim Verlassen per Tab.');
+    await manage.click();
     page.once('dialog',dialog=>dialog.accept());
     await page.locator(`[data-exam-delete="${exam.id}"]`).click();
     await page.getByRole('heading',{name:'Tests',exact:true}).waitFor();

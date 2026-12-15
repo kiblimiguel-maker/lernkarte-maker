@@ -154,6 +154,18 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     progress.textContent = filled + ' von ' + rows.length + ' ausgefüllt';
   }
 
+  // Moving focus must not navigate to another card or discard a draft.
+  modeSwitch.addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    const options = [cardsButton, writeButton, playButton].filter(button => !button.hidden);
+    const index = options.indexOf(event.target);
+    if (index < 0) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 :
+      (index + (event.key === 'ArrowLeft' ? -1 : 1) + options.length) % options.length;
+    options[next].focus();
+  });
   cardsButton.addEventListener('click', () => onMode('cards'));
   writeButton.addEventListener('click', () => onMode('write'));
   playButton.addEventListener('click', () => onMode('play'));

@@ -31,7 +31,60 @@ export const cardsByDeck = indexByCollection(libraryCardsBySet);
 const searchSpellings = { '’': "'", '‘': "'", 'ʼ': "'", œ: 'oe', æ: 'ae', ß: 'ss' };
 const searchable = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de')
   .replace(/[’‘ʼœæß]/gu, char => searchSpellings[char]);
+const searchWords = query => searchable(query).split(/\s+/).filter(Boolean);
 const cardTextCache = new WeakMap();
+
+// Return a short, escaped excerpt around the first occurrence of each search
+// word. Never treat user input as a pattern or slice the escaped HTML.
+export function createSearchPreview(query, escape) {
+  const words = [...new Set(searchWords(query))];
+  return (value, limit = Infinity, matchesOnly = false) => {
+    const text = String(value ?? '').normalize('NFC');
+    const folded = searchable(text);
+    const hits = [];
+    for (const word of words) {
+      const start = folded.indexOf(word);
+      if (start >= 0) hits.push({ start, end: start + word.length });
+    }
+    if (!hits.length && matchesOnly) return '';
+    hits.sort((a, b) => a.start - b.start);
+    // In 'cœur' both positions of 'oe' refer to the same letter. Map only
+    // through the last match and skip expensive normalisation for ASCII.
+    if (hits.length && folded.length !== text.length) {
+      const last = hits.reduce((max, hit) => Math.max(max, hit.end), 0);
+      const positions = new Uint32Array(last);
+      let offset = 0;
+      for (let i = 0; i < text.length && offset < last; i++) {
+        if (text.charCodeAt(i) < 128) {
+          positions[offset++] = i;
+          continue;
+        }
+        const char = String.fromCodePoint(text.codePointAt(i));
+        const size = searchable(char).length;
+        positions.fill(i, offset, offset + size);
+        offset += size;
+        i += char.length - 1;
+      }
+      for (const hit of hits) {
+        hit.start = positions[hit.start];
+        const end = positions[hit.end - 1];
+        hit.end = end + (text.codePointAt(end) > 0xffff ? 2 : 1);
+      }
+    }
+    let from = Math.max(0, Math.min(text.length - limit, (hits[0]?.start ?? 0) - 24));
+    // An excerpt boundary may land inside a two-unit character.
+    if (/[\uDC00-\uDFFF]/.test(text[from])) from--;
+    let to = Math.min(text.length, from + limit);
+    if (/[\uDC00-\uDFFF]/.test(text[to])) to++;
+    let markup = from ? '…' : '';
+    for (const { start, end } of hits) {
+      if (start >= to || end <= from) continue;
+      markup += escape(text.slice(from, start)) + '<mark>' + escape(text.slice(Math.max(from, start), Math.min(end, to))) + '</mark>';
+      from = end;
+    }
+    return markup + escape(text.slice(from, to)) + (to < text.length ? '…' : '');
+  };
+}
 
 // Cards can be edited in place. Cache the normalised text only while the
 // four source fields still match; discarded records can be garbage-collected.
@@ -50,7 +103,7 @@ function matchesCard(card, words) {
 // Search the current library scope without changing saved order or ownership.
 // Parent names are searchable so a stack can be found by its filing location.
 export function searchLibrary(library, query, { subjectId = null, folderId = null, setIds = null, limit = 100 } = {}) {
-  const words = searchable(query).trim().split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   if (!words.length) return { subjects: [], folders: [], sets: [], cards: [], total: 0 };
   const subjects = new Map(library.subjects.map(item => [item.id, item]));
   const folders = new Map(library.folders.map(item => [item.id, item]));
@@ -110,7 +163,7 @@ export function searchLibrary(library, query, { subjectId = null, folderId = nul
 }
 
 export function cardListPage(cards, query = '', limit = 100) {
-  const words = searchable(query).trim().split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   const count = Math.max(1, Number.isFinite(limit) ? Math.floor(limit) : 100);
   if (!words.length) return { cards: cards.slice(0, count), total: cards.length };
   const page = [];

@@ -7,14 +7,14 @@
   margin-bottom: 26px;
 }
 .exam-heading > button { grid-column: -2; grid-row: 1; }
-.exam-filter { position: relative; width: clamp(160px, 19vw, 218px); }
+.exam-filter { position: relative; width: clamp(176px, 19vw, 218px); color: var(--muted); }
 .exam-filter select {
   display: block;
   appearance: none;
   width: 100%;
   min-width: 0;
   min-height: var(--control-size);
-  padding: 9px 38px 9px 14px;
+  padding: 9px 36px 9px 40px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface-input);
@@ -27,7 +27,12 @@
 }
 .exam-filter select :is(option, optgroup) { background: var(--surface-menu); color: var(--text); }
 .exam-filter select:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.exam-filter-chevron { position: absolute; inset: 50% 12px auto auto; translate: 0 -50%; color: var(--muted); pointer-events: none; }
+.exam-filter-icon, .exam-filter-chevron { position: absolute; top: 50%; translate: 0 -50%; pointer-events: none; }
+.exam-filter-icon { left: 13px; }
+.exam-filter-chevron { right: 12px; }
+.exam-filter:focus-within, .exam-filter[data-filtered] { color: var(--accent-text); }
+.exam-filter[data-filtered] select { background: var(--accent-subtle); border-color: var(--accent-border); }
+.exam-filter select:open + .exam-filter-chevron { transform: rotate(180deg); }
 .exam-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
 .exam-card {
   position: relative;
@@ -179,24 +184,38 @@
 .exam-material-heading { align-items: center; flex-wrap: wrap; gap: 12px; }
 .exam-material-heading .section-actions { flex-wrap: wrap; }
 .exam-material-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: var(--space-6); }
+.exam-material-grid:has(.exam-notes, .exam-links) { align-items: start; }
+@container exam (min-width: 720px) {
+  .exam-material-grid:has(.exam-notes) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
 .exam-material-panel { min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
-.exam-material-panel h2 { margin: 0 0 12px; font-size: 15px; line-height: 1.4; font-weight: 610; letter-spacing: -.15px; }
+.exam-material-panel h2 { display: flex; align-items: center; margin: 0 0 12px; font-size: 15px; line-height: 1.4; font-weight: 610; letter-spacing: -.15px; }
+.exam-material-panel h2 > svg { flex: none; margin-right: 8px; color: var(--accent-text); }
 .exam-notes { margin: 0; color: var(--text); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .exam-material-empty { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.exam-links { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.exam-links a { display: flex; min-height: var(--control-size); align-items: flex-start; gap: 9px; padding: 8px; margin-inline: -8px; border-radius: var(--radius-compact); color: var(--text); text-decoration: none; }
-.exam-links a > svg { flex: none; margin-top: 2px; color: var(--accent-text); }
-.exam-links a > span:first-of-type { display: grid; min-width: 0; flex: 1; gap: 3px; }
-.exam-links strong { font-size: 13px; font-weight: 550; line-height: 1.5; overflow-wrap: anywhere; }
-.exam-links small, .exam-links a > span:last-child { color: var(--muted); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
-.exam-links a:active { background: var(--surface-hover); }
+.exam-links { margin: 0; padding: 0; list-style: none; }
+.exam-links li + li { border-top: 1px solid var(--line); }
+.exam-links a { display: flex; min-height: var(--control-size); align-items: center; gap: 9px; padding: 9px; margin-inline: -9px; border-radius: var(--radius-compact); color: var(--accent-text); text-decoration: none; }
+.exam-links a > svg { flex: none; }
+.exam-links a > span:first-child { display: grid; min-width: 0; flex: 1; gap: 3px; overflow-wrap: anywhere; }
+.exam-links strong { font-size: 14px; font-weight: 550; line-height: 1.45; }
+.exam-links small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.exam-links a:is(:active, :focus-visible) { background: var(--surface-hover); }
 @media (hover: hover) {
   .exam-card:has(.exam-card-open:hover), .exam-filter select:hover { border-color: var(--control-border); }
   .exam-card-open:hover { background: color-mix(in srgb, var(--surface-hover) 38%, transparent); }
   .exam-links a:hover { background: var(--surface-hover); }
+  .exam-date-calendar:hover { color: var(--accent-text); background: var(--accent-subtle); }
 }
 .exam-card-open:active { background: var(--surface-hover); }
 @media (prefers-reduced-motion: no-preference) {
+  .exam-filter, .exam-filter select, .exam-date-calendar { transition: var(--motion-colors); }
+  .exam-filter-chevron { transition: transform var(--motion-dialog) var(--motion-ease-out); }
+  .exam-links a > svg { transition: transform var(--motion-settle) var(--motion-spring); }
+  .exam-links a:focus-visible > svg { transform: translate(2px, -2px); }
+  @media (hover: hover) and (pointer: fine) {
+    .exam-links a:hover > svg { transform: translate(2px, -2px); }
+  }
   .exam-card-open { transition: var(--motion-colors), scale var(--motion-press) var(--motion-ease-out); }
   .exam-card-open:active { scale: .995; transition-duration: 0s; }
   .exam-links a { transition: var(--motion-colors); }
@@ -212,6 +231,7 @@
 @container exam (max-width: 520px) {
   .exam-detail-heading { column-gap: 10px; }
   .exam-detail-heading .subject-heading { column-gap: 10px; }
+  .exam-detail-heading .page-title { font-size: clamp(1.25rem, 7cqi, 26px); hyphens: auto; }
   .exam-detail-heading .exam-symbol { width: 46px; height: 46px; border-radius: 12px; }
   .exam-detail-heading .exam-symbol svg { width: 26px; height: 26px; }
   .exam-detail-status { grid-column: 1 / -1; font-size: 13px; }

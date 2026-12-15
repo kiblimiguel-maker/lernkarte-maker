@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict';
-import { cardListPage, libraryCardsBySet, searchLibrary, recordsById, recordsBySubject, cardsByDeck } from './library-view.mjs';
+import { cardListPage, libraryCardsBySet, searchLibrary, createSearchPreview, recordsById, recordsBySubject, cardsByDeck } from './library-view.mjs';
+{
+  const preview = createSearchPreview("coeur strasse theatre", text => text.replaceAll('<', '&lt;'));
+  assert.equal(preview("Mon cœur, Straße et théâtre"), "Mon <mark>cœur</mark>, <mark>Straße</mark> et <mark>théâtre</mark>");
+  assert.equal(preview("<em>the\u0301a\u0302tre</em>"), "&lt;em><mark>théâtre</mark>&lt;/em>");
+  assert.equal(preview("Sans exemple", 100, true), "");
+  assert.equal(createSearchPreview("📚", String)("Straße 📚"), "Straße <mark>📚</mark>");
+  assert.equal(preview("abc📚def", 4), "abc📚…");
+  assert.match(preview('abc '.repeat(80) + "théâtre", 50), /^….+<mark>théâtre<\/mark>$/);
+}
 const cards = Array.from({ length: 50000 }, (_, index) => ({ id: String(index), setId: index % 2 ? 'a' : 'b', front: `Begriff ${index}`, back: 'un château', backExampleSentence: 'À côté du musée.' }));
 {
   const first = { id: 'a', subjectId: 'fr', setId: 'v', front: 'a' };

@@ -254,6 +254,11 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
     await trigger.focus();
     await page.keyboard.press('Enter');
     assert.equal(await isOpen(), true);
+    await page.keyboard.press('End');
+    assert.ok(await panel.locator('button:enabled:visible').last().evaluate(node => node === document.activeElement));
+    await page.keyboard.press('Home');
+    assert.ok(await switchButton.evaluate(node => node === document.activeElement));
+    await trigger.focus();
     await page.keyboard.press(forwardTab);
     assert.equal(await switchButton.evaluate(button => button === document.activeElement), true, 'Tab soll die erste Kontoaktion erreichen.');
     await page.keyboard.press('Escape');

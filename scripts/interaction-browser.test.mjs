@@ -189,6 +189,8 @@ async function verifyImportAndLogout(page, db) {
   }
 }
 
+const focused = locator => locator.evaluate(element => element === document.activeElement);
+
 async function checkModeSwitchPosition(page) {
   const layout = await page.locator('#study-mode-switch').evaluate(control => {
     const dialog = control.closest('dialog');
@@ -453,6 +455,17 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await page.locator('#study-expand[aria-pressed="false"]').waitFor();
 
     const writing = page.locator('#study-mode-write');
+    const modes = page.locator('#study-mode-switch');
+    const initialCard = await page.locator('#study-progress-label').innerText();
+    await modes.locator('[aria-pressed="true"]').focus();
+    await page.keyboard.press('ArrowRight');
+    assert.ok(await focused(writing));
+    await page.keyboard.press('End');
+    assert.ok(await focused(page.locator('#study-mode-play')));
+    await page.keyboard.press('Home');
+    assert.ok(await focused(page.locator('#study-mode-cards')));
+    assert.equal(await page.locator('#study-progress-label').innerText(), initialCard);
+    assert.equal(await writing.getAttribute('aria-pressed'), 'false');
     const input = page.locator('#study-write-input');
     const prompt = page.locator('#study-write-prompt');
     const feedback = page.locator('#study-write-feedback');
@@ -507,6 +520,14 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.match(await solution.innerText(), /la maison/);
     assert.equal(await page.locator('#missed-count').textContent(), '1');
     assert.equal(await page.locator('#study-complete').isVisible(), false, 'Auch die letzte Lösung ist vor dem Abschluss lesbar');
+    const track = page.locator('#study-progress-track');
+    assert.equal(await track.getAttribute('aria-valuetext'), '2 von 2 bewertet, 1 gewusst, 1 noch üben');
+    await page.waitForFunction(() => {
+      const width = id => document.getElementById(id).getBoundingClientRect().width;
+      const total = width('study-progress-track');
+      return total > 0 && Math.abs(width('study-progress-bar') - total) < 1 &&
+        Math.abs(width('study-known-bar') - total / 2) < 1;
+    });
     assert.equal(await page.evaluate(() => document.querySelector('#study-dialog').scrollWidth > document.querySelector('#study-dialog').clientWidth), false);
     await page.locator('#study-mode-play').click();
     await page.locator('#study-pairs-board').waitFor();
@@ -834,7 +855,6 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
   const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, library.cards, library);
   const toggle = page.locator('#navigation-toggle'), sidebar = page.locator('#app-navigation');
   const mobile = viewport.width <= 760;
-  const focused = locator => locator.evaluate(element => element === document.activeElement);
   const openDrawer = async () => {
     await toggle.press('Enter');
     assert.equal(await sidebar.getAttribute('aria-modal'), 'true');
@@ -922,6 +942,13 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     const hitSet = cardCount > 20 ? 'Weitere Karten' : 'Vokabeln';
     assert.equal(await hit.count(), 1);
     assert.match(await hit.innerText(), new RegExp(`Französisch / Unterricht / ${hitSet}`));
+    assert.deepEqual(await hit.locator('.library-match-example mark').allTextContents(), ['vêtement', 'théâtre']);
+    const search = page.locator('#library-search');
+    await search.press('ArrowDown');
+    assert.ok(await focused(hit.locator('summary')));
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await focused(search));
+    assert.equal(await search.inputValue(), 'vetement theatre');
     await hit.locator('summary').press('Enter');
     await hit.getByRole('button', { name: 'Lernstapel öffnen' }).waitFor();
     assert.ok((await hit.locator('dd').last().innerText()).includes('Un vêtement comme au théâtre.'));

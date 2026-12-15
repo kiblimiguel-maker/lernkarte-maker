@@ -68,7 +68,7 @@ export function dismissToast(element, remove) {
 
 export function bindControlFeedback(root) {
   root.addEventListener('change', ({ target }) => {
-    if (!target.matches('input[type="checkbox"]:enabled')) return;
+    if (!target.matches('input[type="checkbox"]:enabled:not([role="switch"])')) return;
     if (target.checked) play(target, [{ scale: '.72' }, { scale: '1' }], 260, spring);
     else stopMotion(target);
   });

@@ -20,6 +20,7 @@ const calendarIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none
 const clockIcon = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M10 5.8V10l2.8 1.8"/></svg>';
 const stackIcon = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="8" width="16" height="10" rx="2"/><path d="M4 5h12M6 2h8"/></svg>';
 const linkIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 13 4-4m-6 7-2 2a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m4-1 2-2a3.5 3.5 0 0 1 5 5l-4 4a3.5 3.5 0 0 1-5 0" transform="translate(1 0)"/></svg>';
+const notesIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10l-6 6v-4a2 2 0 0 1 2-2h4M8 8h8m-8 4h5"/></svg>';
 
 const fullDate = new Intl.DateTimeFormat('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 function dateText(value, status) {
@@ -41,9 +42,20 @@ function safeLinks(exam) {
     if (!link || typeof link !== 'object') return [];
     try {
       const url = new URL(link.url);
-      return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? [{ ...link, url: url.href, title: String(link.title || url.hostname) }] : [];
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return [];
+      return [{ url: url.href, host: url.hostname, title: String(link.title || '').trim() || url.hostname }];
     } catch { return []; }
   });
+}
+
+function materialLink({ url, title, host }) {
+  return `<li>
+    <a href="${escapeText(url)}" target="_blank" rel="noopener noreferrer">
+      <span><strong>${escapeText(title)}</strong>${title === host ? '' : `<small>${escapeText(host)}</small>`}</span>
+      <span class="sr-only">Öffnet in neuem Tab</span>
+      <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg>
+    </a>
+  </li>`;
 }
 
 function examCard(sets, exam, subjects, status) {
@@ -91,8 +103,9 @@ export function renderExamsPage({ library, exams = [], subjects = library.subjec
   return `<section class="exams-page" aria-labelledby="exams-title">
     <header class="page-heading exam-heading">
       <h1 class="page-title" id="exams-title">Tests</h1>
-      ${subjects.length ? `<div class="exam-filter">
+      ${subjects.length ? `<div class="exam-filter"${subjectId ? ' data-filtered' : ''}>
         <label class="sr-only" for="exam-subject-filter">Fach</label>
+        <svg class="exam-filter-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h16M5 10h10M8 15h4"/></svg>
         <select id="exam-subject-filter" data-exam-subject-filter>
           <option value="">Alle Fächer</option>
           ${subjects.map(subject => `<option value="${escapeText(subject.id)}"${subjectId === subject.id ? ' selected' : ''}>${escapeText(subject.name)}</option>`).join('')}
@@ -130,8 +143,14 @@ export function renderExamDetail({ exam, subject, missedCount = 0, orderingMarku
       ${setsMarkup ? `<div class="set-grid">${setsMarkup}</div>` : '<div class="empty-state exam-sets-empty"><h2>Noch keine Lernstapel</h2><p>Wähle unter «Unterlagen verwalten» vorhandene Stapel aus oder erstelle einen neuen.</p></div>'}
     </section>
     <div class="exam-material-grid">
-      <section class="exam-material-panel" aria-labelledby="exam-notes-title"><h2 id="exam-notes-title">Notizen & Lernziele</h2>${notes ? `<p class="exam-notes">${escapeText(notes)}</p>` : '<p class="exam-material-empty">Unter «Unterlagen verwalten» kannst du Themen und Lernziele notieren.</p>'}</section>
-      <section class="exam-material-panel" aria-labelledby="exam-links-title"><h2 id="exam-links-title">Links<span class="count-label">${links.length}</span></h2>${links.length ? `<ul class="exam-links">${links.map(link => `<li><a href="${escapeText(link.url)}" target="_blank" rel="noopener noreferrer">${linkIcon}<span><strong>${escapeText(link.title)}</strong><small>${escapeText(new URL(link.url).hostname)}</small></span><span aria-hidden="true">↗</span></a></li>`).join('')}</ul>` : '<p class="exam-material-empty">Noch keine Links hinterlegt.</p>'}</section>
+      <section class="exam-material-panel" aria-labelledby="exam-notes-title">
+        <h2 id="exam-notes-title">${notesIcon} Notizen & Lernziele</h2>
+        ${notes ? `<p class="exam-notes">${escapeText(notes)}</p>` : '<p class="exam-material-empty">Unter «Unterlagen verwalten» kannst du Themen und Lernziele notieren.</p>'}
+      </section>
+      <section class="exam-material-panel" aria-labelledby="exam-links-title">
+        <h2 id="exam-links-title">${linkIcon} Links<span class="count-label">${links.length}</span></h2>
+        ${links.length ? `<ul class="exam-links">${links.map(materialLink).join('')}</ul>` : '<p class="exam-material-empty">Noch keine Links hinterlegt.</p>'}
+      </section>
     </div>
     ${materialsMarkup}
   </section>`;

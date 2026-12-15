@@ -1,6 +1,6 @@
 import { createPairGame, choosePairTile, advancePairRound } from './study-pairs.mjs';
 import './study-pairs.css';
-import { celebrate, shake, swapText, updateCount } from './motion.mjs';
+import { celebrate, play, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 const roundDelay = 400;
 
@@ -17,6 +17,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
   const round = element('round');
   const progress = element('progress');
   const lives = element('lives');
+  const heart = panel.querySelector('.pairs-life-count svg');
   const time = element('time');
   const feedback = element('feedback');
   const result = element('result');
@@ -52,6 +53,8 @@ export function bindStudyPairs(dialog, applyCardTheme) {
 
   function updateStats() {
     panel.dataset.status = game.status;
+    panel.style.setProperty('--pairs-completed', game.matchedCount / game.totalPairs);
+    panel.classList.toggle('is-last-life', game.lives === 1);
     swapText(round, 'Runde ' + game.round);
     updateCount(progress, game.matchedCount + ' / ' + game.totalPairs + (game.totalPairs === 1 ? ' Paar' : ' Paare'));
     updateCount(lives, game.lives);
@@ -64,7 +67,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
 
   function announceChoice(button) {
     if (button) announce('Was passt zu «' + button.textContent + '»?', 'selected');
-    else announce('Wähle ein Wort und seine Übersetzung.');
+    else announce('Finde die passenden Paare.');
   }
 
   function tileButton(tile) {
@@ -167,7 +170,10 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     const outcome = choosePairTile(game, button.dataset.id);
     if (outcome === 'ignored') return;
     clearTimeout(wrongTimer);
-    board.querySelectorAll('.is-wrong').forEach(tile => tile.classList.remove('is-wrong'));
+    board.querySelectorAll('.is-wrong').forEach(tile => {
+      stopMotion(tile);
+      tile.classList.remove('is-wrong');
+    });
     previous?.setAttribute('aria-pressed', 'false');
     if (outcome === 'selected' || outcome === 'deselected') {
       button.setAttribute('aria-pressed', String(outcome === 'selected'));
@@ -180,6 +186,9 @@ export function bindStudyPairs(dialog, applyCardTheme) {
       return;
     }
     if (outcome === 'wrong') {
+      play(heart, [
+        { transform: 'scale(1)' }, { transform: 'scale(.72)', offset: .32 }, { transform: 'scale(1)' }
+      ], 240);
       if (game.status === 'lost') { showResult(); return; }
       previous.classList.add('is-wrong');
       button.classList.add('is-wrong');
@@ -188,7 +197,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
         previous.classList.remove('is-wrong');
         button.classList.remove('is-wrong');
       }, 450);
-      announce('Kein Paar. Noch ' + game.lives + ' Leben.', 'wrong');
+      announce(game.lives === 1 ? 'Kein Paar. Letztes Leben!' : 'Kein Paar. Noch ' + game.lives + ' Leben.', 'wrong');
       return;
     }
     const moveFocus = board.contains(document.activeElement);
@@ -207,7 +216,7 @@ export function bindStudyPairs(dialog, applyCardTheme) {
         showBoard(moveFocus && stillOnBoard);
       }, roundDelay);
     } else {
-      announce('Paar gefunden!', 'correct');
+      announce('Paar gefunden! ' + game.matchedCount + ' von ' + game.totalPairs + '.', 'correct');
       if (moveFocus) {
         const available = board.querySelectorAll('button:enabled');
         const next = [...available].find(tile => button.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING);

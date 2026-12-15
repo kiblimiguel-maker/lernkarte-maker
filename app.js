@@ -6,7 +6,7 @@ import './model.js';
 import { supabase } from './supabaseClient.js';
 import { showCardVersions } from './card-conflict-view.mjs';
 import { getAnalytics } from './analytics.mjs';
-import { cardListPage, cardsByDeck, recordsById, recordsBySubject, searchLibrary } from './library-view.mjs';
+import { cardListPage, cardsByDeck, recordsById, recordsBySubject, searchLibrary, createSearchPreview } from './library-view.mjs';
 import { actionDots, itemActions, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { bindStudyScroll } from './study-scroll.mjs';
@@ -448,7 +448,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   }
   const examDialog=document.createElement('dialog');
   examDialog.id='exam-dialog';examDialog.className='dialog wide';examDialog.setAttribute('aria-labelledby','exam-form-title');
-  examDialog.innerHTML='<form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
+  examDialog.innerHTML='<span class="sr-only save-announcement" role="status"></span><form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
   document.body.append(examDialog);
   function examLinkFields(link={id:id(),title:'',url:''}){
     return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label><span>Titel <span class="optional-label">(optional)</span></span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen">×</button></div>`;
@@ -507,6 +507,27 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     openFormDialog(examDialog);
     if(materials){const body=$('.dialog-body',examDialog);body.scrollTop=$('#exam-material-fields').getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;($('#exam-set-choices input:enabled')||$('#exam-notes')).focus({preventScroll:true})}else $('#exam-name').focus();
   }
+  // The editor is temporarily inert. Keep the live announcement outside it
+  // and restore keyboard focus only if this same dialog is still open.
+  function beginDialogSave(button){
+    const form=button.form, dialog=form.closest('dialog');
+    const status=dialog.querySelector('.save-announcement');
+    const focused=form.contains(document.activeElement)?document.activeElement:button;
+    const error=form.querySelector('.dialog-actions [role="alert"]');
+    error.hidden=true;
+    error.textContent='';
+    status.textContent='Wird gespeichert …';
+    form.setAttribute('aria-busy','true');
+    form.inert=true;
+    return ()=>{
+      form.inert=false;
+      form.removeAttribute('aria-busy');
+      status.textContent='';
+      if(dialog.open&&!dialog.inert&&!form.contains(document.activeElement)){
+        (focused.isConnected&&!focused.disabled?focused:button).focus({preventScroll:true});
+      }
+    };
+  }
   $('#exam-form').addEventListener('submit',async event=>{
     event.preventDefault();if(examSaving||!examContext)return;
     if(examContext.owner!==data){$('#exam-error').textContent='Deine Bibliothek wurde neu geladen. Schliesse den Dialog und öffne den Test erneut.';$('#exam-error').hidden=false;return}
@@ -525,7 +546,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     const owner=data,existing=folder(examContext.id),key=examContext.id,now=new Date().toISOString();
     let previous=data.folders,moved=false;
-    examSaving=true;$('#exam-form').inert=true;$('#exam-form').setAttribute('aria-busy','true');swapText($('#exam-save'),'Wird gespeichert …');syncLibraryInteractivity();
+    examSaving=true;
+    const endSave=beginDialogSave($('#exam-save'));
+    syncLibraryInteractivity();
     try{
       if(existing&&existing.subjectId!==result.value.subjectId){
         const plan=planExamSubjectChange(data,key,result.value.subjectId,window.WortwerkModel);
@@ -543,8 +566,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     catch(error){if(data!==owner)return;data.folders=previous;$('#exam-error').textContent=moved?'Das Fach wurde gewechselt. Die übrigen Änderungen sind noch offen. Versuche erneut zu speichern.':error?.code==='40001'?'Der Eintrag wurde auf einem anderen Gerät geändert. Schliesse den Dialog und prüfe die Änderungen.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.';$('#exam-error').hidden=false}
     finally{
       if(data===owner){
-        examSaving=false;$('#exam-form').inert=false;$('#exam-form').removeAttribute('aria-busy');
-        swapText($('#exam-save'),'Test speichern');syncLibraryInteractivity();
+        examSaving=false;
+        endSave();
+        syncLibraryInteractivity();
       }
     }
   });
@@ -912,7 +936,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   },{passive:true});
   $('#content').addEventListener('mousedown',event=>{
     // WebKit otherwise focuses the tile and closes its menu before the button receives the click.
-    if(event.button===0&&event.target.closest('.item-menu[open] .item-menu-panel button'))event.preventDefault();
+    if(event.button===0&&event.target.closest(`${openActionMenus} button`))event.preventDefault();
   });
   $('#content').addEventListener('click',event=>{
     const summary=event.target.closest(':is(.management-menu,.item-menu) > summary');
@@ -944,17 +968,24 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(event.key==='Escape'){
       event.preventDefault();
       closeLibraryMenu(menu);
-    }else if(event.key==='ArrowDown'||event.key==='ArrowUp'){
-      const actions=[...menu.querySelectorAll('button:enabled')];
-      if(!actions.length)return;
-      event.preventDefault();
-      const index=actions.indexOf(event.target);
-      const next=event.key==='ArrowDown'?index+1:index<=0?actions.length-1:index-1;
-      actions[next%actions.length].focus();
-    }
+    }else navigateMenu(event,menu);
+  });
+  function navigateMenu(event,menu){
+    if(event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;
+    if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+    const actions=[...menu.querySelectorAll('button:enabled')].filter(item=>item.getClientRects().length);
+    if(!actions.length)return;
+    event.preventDefault();
+    const index=actions.indexOf(event.target);
+    const next=event.key==='Home'?0:event.key==='End'?actions.length-1:
+      event.key==='ArrowDown'?(index+1)%actions.length:index<=0?actions.length-1:index-1;
+    actions[next].focus();
+  }
+  accountMenu.addEventListener('keydown',event=>{
+    if(accountMenu.open)navigateMenu(event,accountMenu);
   });
   $('#content').addEventListener('focusout',event=>{
-    const menu=event.target.closest('#content .item-menu[open]');
+    const menu=event.target.closest(openActionMenus);
     if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
   });
 
@@ -1511,19 +1542,35 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     search.addEventListener('input',updateSearch);
     bindSearchEscape(search);
+    search.addEventListener('keydown',event=>{
+      if(event.key!=='ArrowDown'||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const first=results.querySelector('.library-search-result');
+      if(first){ event.preventDefault(); first.focus(); }
+    });
+    results.addEventListener('keydown',event=>{
+      if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      if(event.key==='Escape'){ event.preventDefault(); search.focus(); return; }
+      if(!['ArrowDown','ArrowUp'].includes(event.key)||!event.target.matches('.library-search-result'))return;
+      const items=[...results.querySelectorAll('.library-search-result')];
+      const index=items.indexOf(event.target)+(event.key==='ArrowDown'?1:-1);
+      event.preventDefault();
+      (index<0?search:items[index]||$('#library-search-more'))?.focus();
+    });
     $('.library-search-clear').onclick=()=>{search.value='';updateSearch();search.focus()};
     refreshLibrarySearch();
   }
-  function cardSearchResults(entries) {
+  function cardSearchResults(entries, highlight) {
     if (!entries.length) return '';
     return `<section class="library-search-group"><h2>Lernkarten <span class="count-label">${entries.length}</span></h2>${entries.map(({item, path}) => {
+      const examples = [];
       const preview = side => {
         const content = cardSideContent(item, side);
-        const text = (content.bullets || [content.term]).join(' · ').trim();
-        return esc(text.length > 140 ? text.slice(0, 139) + '…' : text);
+        const example = content.exampleSentence && highlight(content.exampleSentence, 100, true);
+        if (example) examples.push(example);
+        return highlight((content.bullets || [content.term]).join(' · ').trim(), 140);
       };
       return `<details class="library-card-match" data-search-card="${esc(item.id)}" data-search-set="${esc(item.setId)}">
-        <summary class="library-search-result"><span class="library-search-result-copy"><strong>${preview('front')}</strong><span class="library-card-answer">${preview('back')}</span><small>${esc(path)}</small></span><span class="management-chevron" aria-hidden="true"></span></summary>
+        <summary class="library-search-result"><span class="library-search-result-copy"><strong>${preview('front')}</strong><span class="library-card-answer">${preview('back')}</span>${examples.map(text=>`<span class="library-match-example">${text}</span>`).join('')}<small>${esc(path)}</small></span><span class="management-chevron" aria-hidden="true"></span></summary>
         <div class="library-card-preview"></div>
       </details>`;
     }).join('')}</section>`;
@@ -1554,8 +1601,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const found=searchLibrary(data,librarySearchQuery,{subjectId:activeSubject,folderId:activeFolder,limit:librarySearchLimit});
     const count=found.subjects.length+found.folders.length+found.sets.length+found.cards.length;
     $('.library-search-summary').textContent=`${count<found.total?`${count} von `:''}${found.total} Treffer`;
-    const group=(entries,type,label)=>entries.length?`<section class="library-search-group"><h2>${label}<span class="count-label">${entries.length}</span></h2>${entries.map(({item,path})=>`<button type="button" class="library-search-result" data-open-${type}="${esc(item.id)}"><span class="library-search-result-icon" style="--dot:${safeColor(item.color)}" aria-hidden="true">${type==='folder'?(isExam(item)?examIcon():folderSymbol()):type==='subject'?'▤':'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="6" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'}</span><span class="library-search-result-copy"><strong>${esc(item.name)}</strong><small>${esc(path)}</small></span><span class="library-search-result-kind">${type==='set'?`${countSetCards(item.id)} ${countSetCards(item.id)===1?'Karte':'Karten'}`:type==='subject'?'Fach':isExam(item)?'Test':'Ordner'}</span><span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
-    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards)+(!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
+    const highlight=createSearchPreview(librarySearchQuery,esc);
+    const group=(entries,type,label)=>entries.length?`<section class="library-search-group"><h2>${label}<span class="count-label">${entries.length}</span></h2>${entries.map(({item,path})=>`<button type="button" class="library-search-result" data-open-${type}="${esc(item.id)}"><span class="library-search-result-icon" style="--dot:${safeColor(item.color)}" aria-hidden="true">${type==='folder'?(isExam(item)?examIcon():folderSymbol()):type==='subject'?'▤':'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="6" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'}</span><span class="library-search-result-copy"><strong>${highlight(item.name)}</strong><small>${highlight(path)}</small></span><span class="library-search-result-kind">${type==='set'?`${countSetCards(item.id)} ${countSetCards(item.id)===1?'Karte':'Karten'}`:type==='subject'?'Fach':isExam(item)?'Test':'Ordner'}</span><span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
+    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards,highlight)+(!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
     $('#library-search-more')?.addEventListener('click', () => {
       const expanded = [...results.querySelectorAll('details[data-search-card][open]')];
       librarySearchLimit += 100;
@@ -1995,10 +2043,11 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(type!=='card')refreshLibraryOrder();
     const keepStudyView=type==='set'&&Boolean(formContext?.copyCards?.length);
     if(awaitSave){
-      entitySaving=true;form.inert=true;form.setAttribute('aria-busy','true');const submitLabel=$('#form-submit').textContent;swapText($('#form-submit'),'Wird gespeichert …');
+      entitySaving=true;
+      const endSave=beginDialogSave($('#form-submit'));
       try{await save();if(data!==owner)return;if(creationEvent)trackSuccessful(activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();render();toast(successNotice||'Änderungen gespeichert.','success');}
       catch(error){if(data!==owner)return;Object.assign(data,snapshot);activeSubject=previousLocation.activeSubject;activeFolder=previousLocation.activeFolder;activeSet=previousLocation.activeSet;view=previousLocation.view;examReturnId=previousLocation.examReturnId;toast(error?.code==='40001'?'Der Eintrag hat sich geändert. Schliesse den Dialog und prüfe die Änderungen.':'Deine Eingaben sind noch im Formular. Versuche erneut zu speichern.');}
-      finally{if(data===owner){entitySaving=false;form.inert=false;form.removeAttribute('aria-busy');swapText($('#form-submit'),submitLabel);}}
+      finally{if(data===owner){entitySaving=false;endSave()}}
     }else{const pending=save();if(creationEvent)trackSaved(pending,owner,activityTicket,creationEvent,{count:1,source:'manual'});$('#form-dialog').close();if(!keepStudyView)render();if(successNotice)toast(successNotice)}
   }
   $('#form-dialog').addEventListener('cancel',event=>{if(entitySaving)event.preventDefault()});
@@ -2464,9 +2513,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     $('#study-progress-bar').style.setProperty('--reviewed-progress',String(total?reviewed/total:0));
     const track=$('#study-progress-track');
+    $('#study-known-bar').style.setProperty('--reviewed-progress',String(total?known/total:0));
     track.setAttribute('aria-valuemax',String(total));
     track.setAttribute('aria-valuenow',String(reviewed));
-    track.setAttribute('aria-valuetext',`${reviewed} von ${total} bewertet`);
+    track.setAttribute('aria-valuetext',`${reviewed} von ${total} bewertet, ${known} gewusst, ${missed} noch üben`);
     $('#answer-yes').setAttribute('aria-label',`Gewusst, bisher ${known}`);
     $('#answer-no').setAttribute('aria-label',`Nicht gewusst, bisher ${missed}`);
     updateMissedSetActions(missed);
@@ -2899,6 +2949,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     track.setAttribute('aria-valuenow','0');
     track.removeAttribute('aria-valuetext');
     $('#study-progress-bar').style.removeProperty('--reviewed-progress');
+    $('#study-known-bar').style.removeProperty('--reviewed-progress');
     $('#answer-yes').setAttribute('aria-label','Gewusst');
     $('#answer-no').setAttribute('aria-label','Nicht gewusst');
     for(const selector of ['#create-missed-set','#create-missed-set-complete']){
@@ -2997,8 +3048,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     examSaving=false;entitySaving=false;recoveryAwaitingChoice=false;
     for(const form of [$('#entity-form'),$('#exam-form')]){
       form.inert=false;form.removeAttribute('aria-busy');
+      form.closest('dialog').querySelector('.save-announcement').textContent='';
     }
-    $('#exam-save').textContent='Test speichern';
     pendingImportFile=null;importSource='text';$('#import-form').reset();
     $('#import-file-name').textContent='TXT · UTF-8';
     resetImportPreview();shareUrlField.value='';

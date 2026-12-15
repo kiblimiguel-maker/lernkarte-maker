@@ -195,6 +195,16 @@
 #share-explanation { font-size: 14px; line-height: 1.6; }
 #share-status:empty { margin: 0; }
 #share-url { text-overflow: ellipsis; }
+/* Keep the exact submit width while the network request is pending. */
+form[aria-busy="true"] :is(#exam-save, #form-submit) {
+  position: relative;
+  color: transparent;
+}
+form[aria-busy="true"] :is(#exam-save, #form-submit)::before {
+  position: absolute;
+  color: var(--ink-on-accent);
+}
+form[aria-busy="true"] :is(#exam-save, #form-submit)::before,
 #share-create[aria-busy="true"]::before,
 .save-status[data-state="pending"]::before {
   display: inline-block;
@@ -229,6 +239,7 @@
 #import-text { scroll-margin-block: 16px; }
 #import-preview .preview-head { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
+  form[aria-busy="true"] :is(#exam-save, #form-submit)::before,
   #share-create[aria-busy="true"]::before, .save-status[data-state="pending"]::before { animation: auth-spin .85s linear infinite; }
   #share-link-field:not([hidden]), .library-card-match[open] .library-card-preview,
   .preview-head + .preview-line.bad, .preview-head, .shared-library-counts:not([hidden]) {
