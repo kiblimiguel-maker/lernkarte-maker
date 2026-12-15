@@ -753,6 +753,10 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
     assert.ok(await focused(title), 'Choosing Tests moves keyboard focus to that page.');
     if (mobile) await openDrawer();
     await sidebar.locator('[data-sidebar-toggle="fr"]').press('Enter');
+    const branch = sidebar.locator('.sidebar-folder-list').filter({has: page.locator('[data-sidebar-folder="unit"]')});
+    await branch.waitFor({state:'visible'});
+    assert.equal(await branch.evaluate(list => getComputedStyle(list).borderLeftColor), (await colours(row))[0]);
+    assert.ok(await row.locator('.subject-icon').isVisible());
     await sidebar.locator('[data-sidebar-folder="unit"]').press('Enter');
     const folderTitle = page.getByRole('heading', {level:1, name:'Unterricht', exact:true});
     await folderTitle.waitFor();

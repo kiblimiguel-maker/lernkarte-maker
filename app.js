@@ -41,9 +41,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     ['#668571', 'Dunkelgrün'], ['#B2C69B', 'Hellgrün'], ['#A9C9DC', 'Hellblau'], ['#414346', 'Schwarz'],
     ['#F5F3EF', 'Weiss']
   ];
-  const { subjectPalette } = window.WortwerkPresentation;
+  const { subjectPalette, subjectCardStyle, safeColor } = window.WortwerkPresentation;
   const subjectColors = subjectPalette.map(([hex])=>hex);
-  const safeColor = (value,fallback='#7895C8') => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   const cardThemes = window.WortwerkCardThemes;
   const appAppearance = getAppAppearance();
   let activeCardThemeId = cardThemes.readThemeId();
@@ -339,7 +338,19 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     $('#sidebar-subjects').innerHTML=data.subjects.map((item,index)=>{
       const branch=folderBranches.get(item.id),expanded=Boolean(branch)&&expandedSidebarSubjects.has(item.id),listId=`sidebar-folders-${index}`;
       const isCurrent=view==='library'&&activeSubject===item.id&&!activeFolder&&!activeSet;
-      return `<div class="sidebar-subject-group"><div class="sidebar-subject-row${view==='library'&&activeSubject===item.id?' is-current-branch':''}" style="${subjectCardStyle(item.color,index)}"><button class="sidebar-subject-open" data-sidebar-subject="${esc(item.id)}" data-drop-folder="" data-drop-subject="${esc(item.id)}" ${isCurrent?'aria-current="page"':''}><span class="subject-label" title="${esc(item.name)}">${esc(item.name)}</span></button>${branch?`<button class="sidebar-subject-toggle" type="button" data-sidebar-toggle="${esc(item.id)}" aria-expanded="${expanded}" aria-controls="${listId}" aria-label="Ordner in ${esc(item.name)} ${expanded?'einklappen':'anzeigen'}" title="Ordner ${expanded?'einklappen':'anzeigen'}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:''}</div>${branch?`<div class="sidebar-folder-list" id="${listId}"${expanded?'':' hidden'}>${expanded?sidebarFolders(item.id,branch):''}</div>`:''}</div>`;
+      const currentBranch=view==='library'&&activeSubject===item.id;
+      const name=esc(item.name);
+      return `<div class="sidebar-subject-group" style="${subjectCardStyle(item.color,index)}">
+        <div class="sidebar-subject-row${currentBranch?' is-current-branch':''}">
+          <button class="sidebar-subject-open" type="button" data-sidebar-subject="${esc(item.id)}" ${dropAttributes(item.id,null)} ${isCurrent?'aria-current="page"':''}>
+            ${subjectSymbol(item,icons[index%icons.length])}<span class="subject-label" title="${name}">${name}</span>
+          </button>
+          ${branch?`<button class="sidebar-subject-toggle" type="button" data-sidebar-toggle="${esc(item.id)}" aria-expanded="${expanded}" aria-controls="${listId}" aria-label="Ordner in ${name} ${expanded?'einklappen':'anzeigen'}" title="Ordner ${expanded?'einklappen':'anzeigen'}">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>`:''}
+        </div>
+        ${branch?`<div class="sidebar-folder-list" id="${listId}"${expanded?'':' hidden'}>${expanded?sidebarFolders(item.id,branch):''}</div>`:''}
+      </div>`;
     }).join('')||'<p class="sidebar-empty">Deine Fächer erscheinen hier.</p>';
     $('#sidebar-subjects').onclick=event=>{
       const button=event.target.closest('button');
@@ -801,11 +812,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const flag=icon==='🇫🇷'?'<svg class="subject-flag" viewBox="0 0 36 26" aria-hidden="true"><path fill="#0055A4" d="M0 0h12v26H0z"/><path fill="#FFF" d="M12 0h12v26H12z"/><path fill="#EF4135" d="M24 0h12v26H24z"/></svg>':`<span class="subject-glyph">${esc(icon)}</span>`;
     return `<span class="subject-icon" aria-hidden="true">${flag}</span>`;
   }
-  function subjectCardStyle(value,index=0){
-    const { subjectSurface, colourInk } = window.WortwerkPresentation;
-    const surface=subjectSurface(safeColor(value,subjectColors[index%subjectColors.length]));
-    return `--subject-surface:${surface};--subject-ink:${colourInk(surface)}`;
-  }
   function subjectCardContents(item,fallbackIcon,actions=false){
     const sets=item.id?subjectSets(item.id):[];
     const count=sets.reduce((sum,set)=>sum+countSetCards(set.id),0);
@@ -822,7 +828,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const {item,depth}=pending.pop();
       if(seen.has(item.id))continue;
       seen.add(item.id);
-      markup.push(`<button class="sidebar-folder" data-sidebar-folder="${esc(item.id)}" ${dropAttributes(subjectId,item.id)} style="--folder-depth:${Math.min(depth,6)};--dot:${safeColor(item.color,defaultFolderColor)}" ${activeFolder===item.id||(view==='tests'&&activeExamId===item.id)?'aria-current="page"':''}>${isExam(item)?examIcon():folderSymbol()}<span>${esc(item.name)}</span></button>`);
+      markup.push(`<button class="sidebar-folder" type="button" title="${esc(item.name)}" ${depth?'data-nested':''} data-sidebar-folder="${esc(item.id)}" ${dropAttributes(subjectId,item.id)} style="--folder-depth:${Math.min(depth,6)};--dot:${safeColor(item.color,defaultFolderColor)}" ${activeFolder===item.id||(view==='tests'&&activeExamId===item.id)?'aria-current="page"':''}>${isExam(item)?examIcon():folderSymbol()}<span>${esc(item.name)}</span></button>`);
       const children=branch.get(item.id)??[];
       for(let i=children.length-1;i>=0;i--)pending.push({item:children[i],depth:depth+1});
     }

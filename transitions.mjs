@@ -74,7 +74,7 @@ export function toggleBranch(list, expanded) {
   const height = expanded ? list.scrollHeight : 0;
   list.classList.add('resizing');
   play(list, [
-    { height: current + 'px', opacity, marginBlock: current ? '3px 7px' : '0px' },
-    { height: height + 'px', opacity: expanded ? 1 : 0, marginBlock: expanded ? '3px 7px' : '0px' }
+    { height: current + 'px', opacity },
+    { height: height + 'px', opacity: expanded ? 1 : 0 }
   ], expanded ? 215 : 150, settle, finish);
 }

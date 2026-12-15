@@ -1,10 +1,11 @@
+import './presentation.js';
 import { itemActions } from './item-menu.mjs';
 import { examDateStatus, createExamSetLookup } from './exams.mjs';
 
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character]);
-const subjectColor = subject => typeof subject?.color === 'string' && /^#[0-9a-f]{6}$/i.test(subject.color) ? subject.color : 'var(--accent)';
+const { subjectCardStyle } = globalThis.WortwerkPresentation;
 
 export function examIcon(size = 20) {
   const dimension = Number.isFinite(size) ? Math.max(12, Math.min(64, size)) : 20;
@@ -57,7 +58,7 @@ function examCard(sets, exam, subjects, status) {
   const summary = materials.join(' · ') || 'Noch keine Unterlagen';
   const dateLine = status.state === 'invalid' ? '' :
     `<span class="exam-card-date">${calendarIcon}<time datetime="${escapeText(exam.examDate)}">${date}</time></span>`;
-  return `<article class="exam-card" style="--exam-subject-color:${subjectColor(subject)}">
+  return `<article class="exam-card" ${subject ? `style="${subject.style}"` : ''}>
     <button type="button" class="exam-card-open" data-exam-open="${escapeText(exam.id)}" aria-label="${escapeText(exam.name)} öffnen" aria-description="${subjectName}, ${date}, ${summary}">
       <span class="exam-card-top">
         <span class="exam-card-subject">${subjectName}</span>
@@ -72,7 +73,8 @@ function examCard(sets, exam, subjects, status) {
 }
 
 export function renderExamsPage({ library, exams = [], subjects = library.subjects, subjectId = '', today = new Date() }) {
-  const bySubject = new Map(subjects.map(subject => [subject.id, subject]));
+  const bySubject = new Map(subjects.map(({ id, name, color }, index) =>
+    [id, { name, style: subjectCardStyle(color, index) }]));
   const current = exams.filter(exam => !subjectId || exam.subjectId === subjectId);
   const forthcoming = [], past = [];
   const lookup = createExamSetLookup(library);

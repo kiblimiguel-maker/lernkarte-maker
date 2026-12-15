@@ -57,25 +57,13 @@
   min-width: 0;
   padding: 5px 10px;
   border-radius: var(--radius-compact);
-  background: color-mix(in srgb, var(--exam-subject-color) 16%, var(--surface-raised));
-  color: color-mix(in srgb, var(--exam-subject-color) 32%, var(--text));
+  background: var(--subject-surface, var(--surface-raised));
+  color: var(--subject-ink, var(--text));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent);
   font-size: 13px;
   font-weight: 620;
   line-height: 1.35;
   text-wrap: balance;
-}
-@supports (color: oklch(from #000 l c h)) {
-  /* Keep the subject hue, with predictable contrast for any chosen colour. */
-  .exam-card-subject {
-    --subject-ink-lightness: .43;
-    --subject-tint-lightness: .95;
-    color: oklch(from var(--exam-subject-color) var(--subject-ink-lightness) min(c, .125) h);
-    background: oklch(from var(--exam-subject-color) var(--subject-tint-lightness) min(calc(c * .4), .045) h);
-  }
-  :root[data-appearance="dark"] .exam-card-subject {
-    --subject-ink-lightness: .84;
-    --subject-tint-lightness: .32;
-  }
 }
 .exam-date-badge {
   display: inline-flex;

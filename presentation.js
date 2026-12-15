@@ -73,7 +73,16 @@
       .toString(16).padStart(2, '0')).join('');
   }
 
-  const api = { genderSegments, colourInk, subjectPalette, subjectSurface };
+  const safeColor = (value, fallback = '#7895C8') =>
+    typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+
+  // Keep the same palette fallback and contrast everywhere a subject appears.
+  function subjectCardStyle(value, index = 0) {
+    const surface = subjectSurface(safeColor(value, subjectPalette[index % subjectPalette.length][0]));
+    return `--subject-surface:${surface};--subject-ink:${colourInk(surface)}`;
+  }
+
+  const api = { genderSegments, colourInk, subjectPalette, subjectSurface, subjectCardStyle, safeColor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.WortwerkPresentation = api;
 })();

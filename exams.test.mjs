@@ -172,11 +172,11 @@ assert.doesNotMatch(storedActions, /data-unlink-set/);
 assert.doesNotMatch(itemActions('set',library.sets[0],{count:1}), /disabled|data-unlink-set/, 'A lone library deck can still move to another folder.');
 for (const color of ['#91BB63', '#FFFFFF', '#000000']) {
   const markup=renderExamsPage({library,exams:[savedExam],subjects:[{id:savedExam.subjectId,name:'Fach',color}]});
-  assert.ok(markup.includes(`--exam-subject-color:${color}`));
+  assert.ok(markup.includes(`--subject-surface:${color};--subject-ink:${color==='#000000'?'#FFFFFF':'#000000'}`));
 }
 for (const color of [undefined, '#fff; background: url(https://invalid.example)', '"><img src=x onerror=alert(1)>']) {
   const markup=renderExamsPage({library,exams:[savedExam],subjects:[{id:savedExam.subjectId,name:'Fach',color}]});
-  assert.ok(markup.includes('--exam-subject-color:var(--accent)'));
+  assert.ok(markup.includes('--subject-surface:#C7433D;--subject-ink:#FFFFFF'));
   assert.ok(!markup.includes('<img src=x')&&!markup.includes('url(https://invalid.example)'),'malformed subject colours cannot inject HTML or CSS');
 }
 console.log('Exam model checks passed: valid dates, local calendar boundaries, safe links, independent material references, nested/cyclic folders and stable sorting.');

@@ -521,17 +521,41 @@ async function verifyBackDrop(browser, origin, engine, touch) {
 
 async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   const {page,context,errors,unexpected,db,rejectFolderOnce,rejectOrganisationOnce}=await setup(browser,origin,viewport,reduced,colorScheme);
-  const testsNav=async()=>{if(viewport.width<=760)await page.locator('#navigation-toggle').click();await page.locator('[data-view="tests"]').click();};
+  const navigate=async view=>{
+    if(viewport.width<=760)await page.locator('#navigation-toggle').click();
+    await page.locator(`[data-view="${view}"]`).click();
+  };
+  const testsNav=()=>navigate('tests');
   const noOverflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   const colours=element=>[getComputedStyle(element).backgroundColor,getComputedStyle(element).color];
-  const checkExamColour=async id=>{
+  const checkExamColour=async (id,badge=page.locator('.exam-detail-heading .exam-symbol'))=>{
     const tile=page.locator(`[data-sidebar-subject="${id}"]`).locator('..');
-    assert.deepEqual(await page.locator('.exam-detail-heading .exam-symbol').evaluate(colours),
-      await tile.evaluate(colours),'The test icon follows the selected subject, including its contrast colour.');
+    const actual=await badge.evaluate(colours);
+    assert.deepEqual(actual,await tile.evaluate(colours),'Tests use the exact subject surface and contrast colour.');
+    // These fixture colours are displayed unmodified on the subject tiles.
+    const hex=db.subjects.get(id).data.color;
+    if(hex){
+      const rgb=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16));
+      assert.equal(actual[0],`rgb(${rgb.join(', ')})`,'Subject colours remain solid in both appearance modes.');
+    }
   };
   const screenshot=async name=>{if(process.env.QA_SCREENSHOT_DIR){await mkdir(process.env.QA_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:resolve(process.env.QA_SCREENSHOT_DIR,`exams-${engine}-${viewport.width}-${name}.png`),fullPage:true,animations:'disabled'});}};
   try{
     assert.equal(await page.locator('[data-view="recent"]').count(),0);
+    await navigate('guide');
+    const guide=page.locator('.guide-page');
+    const margins=await guide.evaluate(node=>{
+      const content=node.closest('#content').getBoundingClientRect(), box=node.getBoundingClientRect();
+      return [box.left-content.left,content.right-box.right];
+    });
+    assert.ok(margins.every(value=>value>=0&&value<=36)&&Math.abs(margins[0]-margins[1])<=1,'The guide is centred in the workspace.');
+    const tabs=await guide.getByRole('tab').all();
+    assert.equal(tabs.length,3);
+    for(const tab of tabs){
+      await tab.click();
+      assert.equal(await guide.getByRole('tabpanel').getAttribute('id'),await tab.getAttribute('aria-controls'));
+      await noOverflow();
+    }
     await testsNav();await page.locator('[data-exam-create]').first().click();
     // A native close event may arrive after the same dialog has reopened.
     await page.evaluate(async()=>{
@@ -607,7 +631,10 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(db.folders.get(exam.id).data.kind,'exam');
     assert.equal(db.folders.get(exam.id).data.examDate,'2027-01-15','Folder reordering preserves test metadata.');
     await page.reload();await page.getByRole('heading',{name:'Bibliothek',exact:true}).waitFor();
-    await testsNav();await screenshot('list');await page.locator(`[data-exam-open="${exam.id}"]`).click();
+    await testsNav();await screenshot('list');
+    const originalTile=page.locator(`[data-exam-open="${exam.id}"]`);
+    await checkExamColour('fr',originalTile.locator('.exam-card-subject'));
+    await originalTile.click();
     assert.equal(await page.locator('#exam-title').textContent(),'Verben-Test');
     await page.locator('[data-exam-materials]').click();
     assert.equal(await page.locator('#exam-subject').isDisabled(),false);
@@ -727,7 +754,7 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     const addedSubject={id:'later',name:'Neues Fach',position:2};
     db.subjects.set(addedSubject.id,toRow(addedSubject));
     db.subjects.set('bio',toRow({...frozenSubject,name:'Naturwissenschaften'}));
-    if(subjectScenario!=='new') db.subjects.set('local-bio',toRow({...frozenSubject,id:'local-bio',color:'#AA8866'}));
+    if(subjectScenario!=='new') db.subjects.set('local-bio',toRow({...frozenSubject,id:'local-bio',color:'#29466F'}));
     await page.evaluate(()=>window.WortwerkReloadLibrary());
     await page.locator('[data-exam-subject-filter]').selectOption('later');
     await page.evaluate(token=>{window.location.hash=`share=${token}`;},token);
@@ -759,13 +786,14 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('[data-exam-subject-filter]').inputValue(),importedSubjectId);
     const importedTile=page.locator('[data-exam-open="shared-exam-copy"]');
     assert.equal(await importedTile.locator('.exam-card-subject').textContent(),db.subjects.get(importedSubjectId).data.name);
-    assert.equal(await page.locator('.exam-card').evaluate(card=>card.style.getPropertyValue('--exam-subject-color')),db.subjects.get(importedSubjectId).data.color);
+    await checkExamColour(importedSubjectId,importedTile.locator('.exam-card-subject'));
     await screenshot('shared-copy');
     await importedTile.click();await page.locator('[data-exam-materials]').click();
     await page.locator('#exam-subject').selectOption('later');await page.locator('#exam-save').click();
     await page.locator('#exam-dialog').waitFor({state:'hidden'});await page.locator('[data-exam-back]').click();
     assert.equal(await page.locator('[data-exam-subject-filter]').inputValue(),'later');
     assert.equal(await importedTile.locator('.exam-card-subject').textContent(),addedSubject.name);
+    await checkExamColour(addedSubject.id,importedTile.locator('.exam-card-subject'));
     await page.reload();await page.getByRole('heading',{name:'Bibliothek',exact:true}).waitFor();await testsNav();
     await importedTile.click();await verifySharedMaterials();
     assert.equal(db.folders.get('shared-exam-copy').subject_id,'later');
