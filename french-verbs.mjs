@@ -1,5 +1,11 @@
+import { inferFutureStem } from './french-future-stem.mjs';
+
 const fieldSeparator = ' | ';
-const verbSidePrefix = '@fr-verb:1 ';
+const legacySidePrefix = '@fr-verb:1 ';
+const verbSidePrefix = '@fr-verb:2 ';
+const legacyFieldCount = 10; // Side only, without the German meaning.
+const fieldCount = 11;
+const validWidth = count => count === legacyFieldCount || count === fieldCount;
 const importLineSeparator = /\r\n?|\n|\u2028|\u2029/u;
 const verbImportFields = line => line.replace(/(?<!\\)\\\s*$/u, '').split('|').map(field => field.trim());
 const isGap = value => /^[-‐‑‒–—―−]*$/u.test(value.replace(/[\s\p{Cf}]/gu, ''));
@@ -12,26 +18,32 @@ const presentForms = [
   ['ils / elles', /^(ils\s*\/\s*elles|ils|elles)\s+(.+)$/iu],
 ];
 
+// Both formats end with the auxiliary, participle and six present forms.
+const tailWidth = 2 + presentForms.length;
 export const frenchVerbFormLabels = presentForms.map(([label]) => label);
 
-export const frenchVerbExample = 'rennen / laufen | courir | cour- | avoir | couru | je cours | tu cours | il / elle / on court | nous courons | vous courez | ils / elles courent';
-const reflexiveExample = 'sich Sorgen machen | s’inquiéter | inquiét- | être | inquiété | je m’inquiète | tu t’inquiètes | il / elle / on s’inquiète | nous nous inquiétons | vous vous inquiétez | ils / elles s’inquiètent';
-const impersonalExample = 'man muss | falloir | fall- | avoir | fallu | — | — | il faut | — | — | —';
-const weatherExample = 'regnen | pleuvoir | pleuv- | avoir | plu | — | — | il pleut | — | — | —';
+export const frenchVerbExample = 'rennen / laufen | courir | cour- | courr | avoir | couru | je cours | tu cours | il / elle / on court | nous courons | vous courez | ils / elles courent';
+const reflexiveExample = 'sich Sorgen machen | s’inquiéter | inquiét- | inquiéter | être | inquiété | je m’inquiète | tu t’inquiètes | il / elle / on s’inquiète | nous nous inquiétons | vous vous inquiétez | ils / elles s’inquiètent';
+const impersonalExample = 'man muss | falloir | fall- | faudr | avoir | fallu | — | — | il faut | — | — | —';
+const weatherExample = 'regnen | pleuvoir | pleuv- | pleuvr | avoir | plu | — | — | il pleut | — | — | —';
 
 export const frenchVerbPrompt = `Erstelle aus dem hochgeladenen Vokabular eine Liste französischer Verbkarten für Lernkarten Maker. Übernimm die Verben in der Reihenfolge der Vorlage und schreibe eine Zeile pro Verb.
 
-Trenne die elf Felder mit einem senkrechten Strich. Halte diese Reihenfolge ein.
-Deutsche Bedeutung | französischer Infinitiv | Imparfait-Stamm | Hilfsverb | Partizip Perfekt | je | tu | il / elle / on | nous | vous | ils / elles
+Trenne die zwölf Felder mit je einem senkrechten Strich. Halte diese Reihenfolge ein.
+Deutsche Bedeutung | französischer Infinitiv | Imparfait-Stamm | Futur-simple-Stamm | Hilfsverb | Participe passé | je | tu | il / elle / on | nous | vous | ils / elles
 
-Schreibe zuerst den deutschen Infinitiv oder die natürliche deutsche Entsprechung und danach den französischen Infinitiv. Ins dritte Feld kommt der Imparfait-Stamm mit Bindestrich. Nimm dafür in der Regel die nous-Form im Präsens ohne -ons und ohne Reflexivpronomen: nous tenons → ten-, nous allons → all-, nous fuyons → fuy-. Für être lautet der Stamm ét-, für falloir fall- und für pleuvoir pleuv-. Prüfe den Stamm mit einer Imparfait-Form wie «je tenais» oder «il fallait». Ist der Stamm unsicher, setze — ins dritte Feld. Verwende als Hilfsverb avoir, être oder avoir / être. Gib danach das französische participe passé an.
+Schreibe zuerst die natürliche deutsche Bedeutung und danach den französischen Infinitiv.
+Feld 3 enthält den Imparfait-Stamm mit Bindestrich. Verwende in der Regel die nous-Form im Präsens ohne -ons und ohne Reflexivpronomen. Aus «nous parlons» wird «parl-», aus «nous tenons» wird «ten-». Für être lautet der Stamm ét-, für falloir fall- und für pleuvoir pleuv-.
+Feld 4 enthält den Stamm des Futur simple ohne Bindestrich, Pronomen oder Personalendung. Leite ihn aus der Futurform ab, etwa «je parlerai» → «parler», «je prendrai» → «prendr», «je tiendrai» → «tiendr» oder «j’irai» → «ir». Prüfe unregelmässige Stämme besonders sorgfältig.
+Gib danach das Hilfsverb im Passé composé (avoir, être oder avoir / être) und das Participe passé an.
 
-Schreibe in jedes Präsensfeld das Subjekt und die vollständige Form, z. B. «je lance», «j’aime» oder «je m’inquiète». Stimme Übersetzung, Infinitiv, Hilfsverb und Formen aufeinander ab. Verwende bei «beunruhigen» inquiéter mit avoir und j’inquiète. Verwende bei «sich Sorgen machen» s’inquiéter mit être und je m’inquiète.
+Schreibe in jedes Präsensfeld das Subjekt und die vollständige Form, z. B. «je lance», «j’aime» oder «je m’inquiète». Verwende bei «beunruhigen» inquiéter mit avoir und j’inquiète. Verwende bei «sich Sorgen machen» s’inquiéter mit être und je m’inquiète.
 
-Schreibe einen einzelnen Strich «—» in jedes Feld ohne Angabe, damit es auf der Karte leer bleibt. Bei unpersönlichen Verben wie falloir und pleuvoir steht die Form mit «il» im dritten Präsensfeld. Die übrigen Präsensfelder bleiben durch «—» als Lücken markiert. Behalte alle elf Felder und alle zehn senkrechten Striche bei.
+Markiere fehlende oder unsichere Angaben mit «—». Bei unpersönlichen Verben wie falloir und pleuvoir steht die Form mit «il» im dritten Präsensfeld. In den übrigen Präsensfeldern steht «—». Behalte alle zwölf Felder und alle elf senkrechten Striche bei.
 
-Prüfe jede Zeile vor der Ausgabe auf Feldanzahl, vollständige Pronomen und Übereinstimmung von Bedeutung und Verbform. Gib nur die fertigen Zeilen als Klartext aus. Beende jede Zeile mit dem Inhalt des letzten Felds und einem normalen Zeilenumbruch. Nutze die folgenden Zeilen als Formatbeispiele und übernimm für deine Ausgabe die Verben aus meiner Vorlage.
+Prüfe jede Zeile auf Feldanzahl, Pronomen, beide Stämme und die Übereinstimmung von Bedeutung und Verbformen. Gib nur die Verben meiner Vorlage als Klartext aus, ohne Überschrift oder zusätzliche Zeichen am Zeilenende. Orientiere dich an diesen Formatbeispielen.
 
+sprechen | parler | parl- | parler | avoir | parlé | je parle | tu parles | il / elle / on parle | nous parlons | vous parlez | ils / elles parlent
 ${frenchVerbExample}
 ${reflexiveExample}
 ${impersonalExample}
@@ -54,20 +66,20 @@ export function detectImportFormat(text) {
 
     const fields = verbImportFields(line);
     if (hasEquals) {
-      if (fields.length === 11 && !fields[0].includes('=') && readVerbFields(fields.slice(1)).verb) return 'french-verbs';
+      if (validWidth(fields.length - 1) && !fields[0].includes('=') && readVerbFields(fields.slice(1)).verb) return 'french-verbs';
       continue;
     }
     if (fields.length < 7) {
-      if (fields[0] && fields[1] && readAuxiliary(fields[3] || '')) return 'french-verbs';
+      if (fields[0] && fields[1] && fields.slice(3, 5).some(readAuxiliary)) return 'french-verbs';
       continue;
     }
-    const forms = fields.slice(4);
+    const forms = fields.slice(-presentForms.length);
     const matchingForms = presentForms.filter(([, pattern]) => forms.some(form => pattern.test(form))).length;
     const hasAuxiliary = fields.slice(2, 5).some(readAuxiliary);
 
     // An incomplete verb row should still get verb-specific validation.
-    if (matchingForms >= 4 || (hasAuxiliary && (fields.length === 11 || matchingForms >= 2))
-      || (fields.length === 11 && fields[0] && fields[1] && matchingForms > 0 && isGap(fields[3]))) {
+    if (matchingForms >= 4 || (hasAuxiliary && (validWidth(fields.length - 1) || matchingForms >= 2))
+      || (validWidth(fields.length - 1) && fields[0] && fields[1] && matchingForms > 0 && isGap(fields.at(-tailWidth)))) {
       return 'french-verbs';
     }
   }
@@ -150,11 +162,19 @@ function findImparfaitConflict(verb, evidence) {
 }
 
 function readVerbFields(fields, repair = false) {
-  const [infinitive, rawStem, rawAuxiliary, participle, ...conjugations] = fields;
+  // The older layout has no futur simple column. Keep the last eight fields aligned.
+  const [infinitive, rawStem] = fields;
+  const rawFuture = fields.length === fieldCount ? fields[2] : '';
+  const [rawAuxiliary, participle, ...conjugations] = fields.slice(-tailWidth);
   if (isGap(infinitive)) return { reason: 'Der französische Infinitiv fehlt.' };
 
   const auxiliary = isGap(rawAuxiliary) ? '' : readAuxiliary(rawAuxiliary);
   if (auxiliary === null) return { reason: 'Beim Hilfsverb sind avoir, être, avoir / être oder ein Strich zulässig.' };
+
+  const futureStem = isGap(rawFuture) ? inferFutureStem(infinitive) : stemForComparison(rawFuture);
+  if (futureStem && !/^[\p{L}\p{M}]+r$/u.test(futureStem)) {
+    return { reason: 'Prüfe den Futur-simple-Stamm. Schreibe ihn ohne Endung, z. B. «parler» oder «prendr». Für eine fehlende Angabe steht «—».' };
+  }
 
   const forms = [];
   for (const [index, subject] of frenchVerbFormLabels.entries()) {
@@ -168,7 +188,7 @@ function readVerbFields(fields, repair = false) {
 
   const imparfaitEvidence = getImparfaitEvidence(infinitive, forms);
   const stem = isGap(rawStem) ? imparfaitEvidence.stem : rawStem;
-  return { verb: { infinitive, stem, auxiliary, participle: isGap(participle) ? '' : participle, forms }, imparfaitEvidence };
+  return { verb: { infinitive, stem, futureStem, auxiliary, participle: isGap(participle) ? '' : participle, forms }, imparfaitEvidence };
 }
 
 function findReflexiveConflict(verb) {
@@ -191,24 +211,28 @@ function findReflexiveConflict(verb) {
   return { reason: reason + ' Der Vorschlag behält den angegebenen Infinitiv und «avoir» bei.', replacement: { ...verb, forms } };
 }
 
-export function validateFrenchVerbSide(value) {
+export function validateFrenchVerbSide(value, expectedCount) {
   const text = String(value ?? '').trim();
   if (/[\r\n\u2028\u2029]/u.test(text)) return { reason: 'Die Verbformen gehören auf eine Zeile.' };
 
   const fields = text.split('|').map(field => field.trim());
-  return fields.length === 10
-    ? readVerbFields(fields)
-    : { reason: 'Verwende keine zusätzlichen senkrechten Striche in den Verbformen.' };
+  if (!validWidth(fields.length) || (expectedCount !== undefined && fields.length !== expectedCount)) {
+    return { reason: 'Verwende keine zusätzlichen senkrechten Striche in den Verbformen.' };
+  }
+  return readVerbFields(fields);
 }
 
 export function parseFrenchVerbSide(value) {
   const text = String(value ?? '');
+  if (text.startsWith(legacySidePrefix)) {
+    return validateFrenchVerbSide(text.slice(legacySidePrefix.length), legacyFieldCount).verb ?? null;
+  }
   if (!text.startsWith(verbSidePrefix)) return null;
-  return validateFrenchVerbSide(text.slice(verbSidePrefix.length)).verb ?? null;
+  return validateFrenchVerbSide(text.slice(verbSidePrefix.length), fieldCount).verb ?? null;
 }
 
-function verbFields({ infinitive, stem, auxiliary, participle, forms }) {
-  return [infinitive, stem || '—', auxiliary || '—', participle || '—',
+function verbFields({ infinitive, stem, futureStem, auxiliary, participle, forms }, includeFuture = true) {
+  return [infinitive, stem || '—', ...(includeFuture ? [futureStem || '—'] : []), auxiliary || '—', participle || '—',
     ...forms.map(({ pronoun, separator, form }) => form ? `${pronoun}${separator}${form}` : '—'),
   ];
 }
@@ -233,8 +257,8 @@ export function parseFrenchVerbImport(text) {
     if (!raw.trim()) continue;
     const line = index + 1;
     const [front, ...fields] = verbImportFields(raw);
-    if (fields.length !== 10) {
-      errors.push({ line, text: raw, reason: 'Eine Verbzeile braucht elf Felder, getrennt durch |.' });
+    if (!validWidth(fields.length)) {
+      errors.push({ line, text: raw, reason: 'Eine Verbzeile braucht zwölf Felder, getrennt durch |. Das frühere Format mit elf Feldern ist ebenfalls möglich.' });
       continue;
     }
     if (isGap(front)) {
@@ -253,7 +277,7 @@ export function parseFrenchVerbImport(text) {
     }
     const conflict = findReflexiveConflict(verb) || findImparfaitConflict(verb, imparfaitEvidence);
     if (conflict) {
-      const correction = conflict.replacement && [front, ...verbFields(conflict.replacement)].join(fieldSeparator);
+      const correction = conflict.replacement && [front, ...verbFields(conflict.replacement, fields.length === fieldCount)].join(fieldSeparator);
       errors.push({ line, text: raw, reason: conflict.reason, ...(correction && { correction }) });
       continue;
     }

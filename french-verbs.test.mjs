@@ -12,7 +12,7 @@ import {
 } from './french-verbs.mjs';
 
 const courir = {
-  infinitive: 'courir', stem: 'cour-', auxiliary: 'avoir', participle: 'couru',
+  infinitive: 'courir', stem: 'cour-', futureStem: 'courr', auxiliary: 'avoir', participle: 'couru',
   forms: [
     { pronoun: 'je', separator: ' ', form: 'cours' },
     { pronoun: 'tu', separator: ' ', form: 'cours' },
@@ -27,7 +27,7 @@ const { rows, errors } = parseFrenchVerbImport(frenchVerbExample);
 const courirFields = frenchVerbExample.slice(frenchVerbExample.indexOf('|') + 1).trim();
 assert.deepEqual(errors, []);
 assert.equal(rows[0].front, 'rennen / laufen');
-assert.equal(rows[0].back, `@fr-verb:1 ${courirFields}`);
+assert.equal(rows[0].back, `@fr-verb:2 ${courirFields}`);
 assert.deepEqual(parseFrenchVerbSide(rows[0].back), courir);
 assert.equal(parseFrenchVerbSide(courirFields), null);
 assert.deepEqual(validateFrenchVerbSide(courirFields).verb, courir);
@@ -56,7 +56,7 @@ const fencedImport = `\n${fence}text\n${frenchVerbExample}\nfalsche Zeile\n${fen
 assert.equal(detectImportFormat(fencedImport), 'french-verbs');
 assert.deepEqual(parseFrenchVerbImport(fencedImport), {
   rows: [{ ...rows[0], line: 3 }],
-  errors: [{ line: 4, text: 'falsche Zeile', reason: 'Eine Verbzeile braucht elf Felder, getrennt durch |.' }],
+  errors: [{ line: 4, text: 'falsche Zeile', reason: 'Eine Verbzeile braucht zwölf Felder, getrennt durch |. Das frühere Format mit elf Feldern ist ebenfalls möglich.' }],
 });
 assert.equal(parseFrenchVerbImport(`${fence}text\n${frenchVerbExample}`).errors[0].line, 1);
 
@@ -80,7 +80,7 @@ const derivedStems = parseFrenchVerbImport([aller, tenir, etre, manger, reflexiv
 assert.deepEqual(derivedStems.errors, []);
 assert.deepEqual(derivedStems.rows.map(row => row.back.split(' | ')[1]), ['all-', 'ten-', 'ét-', 'mange-', 'habill-']);
 const oldAller = '@fr-verb:1 ' + aller.slice(aller.indexOf('|') + 2);
-assert.match(frenchVerbCardMarkup(parseFrenchVerbSide(oldAller), 'gehen'), /role="cell">all-<\/span>/);
+assert.match(frenchVerbCardMarkup(parseFrenchVerbSide(oldAller), 'gehen'), /Stamm imparfait<\/span><span>all-<\/span>/);
 assert.equal(parseFrenchVerbSide(oldAller.replace('nous allons', '—')).stem, '');
 assert.equal(parseFrenchVerbSide(oldAller.replace(' | — | ', ' | ir- | ')).stem, 'ir-');
 
@@ -146,7 +146,7 @@ assert.equal(parseFrenchVerbImport(frenchVerbExample.replace('je cours', 'nicht 
 assert.match(parseFrenchVerbImport(vowel.replace('j’aime', 'aime')).rows[0].back, /j’aime/);
 assert.match(parseFrenchVerbImport(reflexive.replace('je m’habille', 'm’habille')).rows[0].back, /je m’habille/);
 assert.match(parseFrenchVerbImport(reflexive.replace('ÊTRE', 'avoir')).errors[0].correction, /s’habiller \| habill- \| être/);
-assert.ok(frenchVerbPrompt.includes(falloir.replace('falloir | —', 'falloir | fall-')));
+assert.ok(frenchVerbPrompt.includes(falloir.replace('falloir | —', 'falloir | fall- | faudr')));
 const pleuvoir = 'regnen | pleuvoir | — | avoir | plu | — | — | il pleut | — | — | —';
 const listWithWeatherVerb = parseFrenchVerbImport([...Array(108).fill(frenchVerbExample), falloir, frenchVerbExample, pleuvoir].join('\n'));
 assert.equal(listWithWeatherVerb.rows.length, 111);
@@ -185,7 +185,7 @@ assert.equal(partialVerb.participle, '');
 assert.equal(partialVerb.forms[1].form, '');
 assert.equal(partialVerb.forms[3].form, 'fuyons');
 assert.match(parseFrenchVerbImport(partialRow.replace('fliehen', 'FUIR')).errors[0].reason, /deutsche Bedeutung/);
-assert.ok(frenchVerbPrompt.includes(pleuvoir.replace('pleuvoir | —', 'pleuvoir | pleuv-')));
+assert.ok(frenchVerbPrompt.includes(pleuvoir.replace('pleuvoir | —', 'pleuvoir | pleuv- | pleuvr')));
 assert.match(frenchVerbPrompt, /französischer Infinitiv \| Imparfait-Stamm/);
 
 const invalid = parseFrenchVerbImport([
@@ -220,4 +220,40 @@ assert.ok(markup.includes('<strong>rennen / &lt;laufen&gt;</strong>'));
 assert.ok(markup.includes('je <strong>cours</strong></span><span role="cell">nous <strong>courons</strong>'));
 assert.ok(markup.includes('il / elle / on <strong>court</strong></span><span role="cell">ils / elles <strong>courent</strong>'));
 
+// New imports, persisted decks, and the copyable guide all describe the same columns.
+const unknownStem = parseFrenchVerbSide(oldAller.replace('aller |', 'aller / partir |'));
+assert.equal(unknownStem.futureStem, '');
+assert.equal(unknownStem.auxiliary, 'être');
+assert.equal(unknownStem.forms[3].form, 'allons');
+const legacyCourir = frenchVerbExample.replace(' | courr', '');
+assert.equal(detectImportFormat(legacyCourir), 'french-verbs');
+assert.deepEqual(parseFrenchVerbSide('@fr-verb:1 ' + courirFields.replace(' | courr', '')), courir);
+assert.deepEqual(parseFrenchVerbImport(legacyCourir), { rows, errors });
+assert.equal(parseFrenchVerbSide('@fr-verb:1 ' + courirFields), null);
+assert.equal(parseFrenchVerbSide('@fr-verb:2 ' + courirFields.replace(' | courr', '')), null);
+assert.equal(parseFrenchVerbSide(oldAller).futureStem, 'ir');
+assert.equal(habiller.futureStem, 'habiller');
+assert.equal(impersonal.futureStem, 'faudr');
+assert.equal(parseFrenchVerbSide(weatherCard.back).futureStem, 'pleuvr');
+for (const input of ['courr-', 'COURR', '—', '']) {
+  assert.deepEqual(parseFrenchVerbImport(frenchVerbExample.replace(' | courr |', ' | ' + input + ' |')), { rows, errors });
+}
+assert.match(parseFrenchVerbImport(frenchVerbExample.replace(' | courr |', ' | courrai |')).errors[0].reason, /Futur-simple/);
+const override = 'bezahlen | payer | pay- | payer | avoir | payé | je paie | tu paies | il paie | nous payons | vous payez | ils paient';
+const explicit = parseFrenchVerbImport(override).rows[0];
+assert.equal(parseFrenchVerbSide(explicit.back).futureStem, 'payer');
+assert.equal(formatFrenchVerbSide(parseFrenchVerbSide(explicit.back)), explicit.back);
+const newCorrection = parseFrenchVerbImport(wrongStem.replace('tiendr- |', 'tiendr- | tiendr |')).errors[0].correction;
+assert.equal(newCorrection, tenir.replace('tenir | —', 'tenir | ten- | tiendr'));
+const examples = frenchVerbPrompt.split('\n').filter(line => line.includes(' | ') && !line.startsWith('Deutsche Bedeutung'));
+assert.ok(examples.length >= 4);
+for (const line of examples) {
+  assert.equal(line.split('|').length, 12);
+  assert.equal(detectImportFormat(line), 'french-verbs');
+  assert.deepEqual(parseFrenchVerbImport(line).errors, []);
+}
+assert.match(markup, /Stamm futur simple/);
+assert.match(markup, /class="french-verb-future">courr</);
+assert.doesNotMatch(frenchVerbCardMarkup(courir, 'rennen', 'front'), /french-verb-future|french-verb-label/);
+assert.doesNotMatch(frenchVerbCardMarkup({ ...courir, futureStem: '<img>' }, 'laufen'), /<img>/);
 console.log('French verb import tests passed');

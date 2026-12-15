@@ -323,6 +323,80 @@ async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
   } finally { await context.close(); }
 }
 
+async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
+  // A stored card from before the extra field must work without a re-import.
+  const cards = [{ id:'parler', setId:'vocab', position:0, front:'sprechen',
+    back:'@fr-verb:1 parler | parl- | avoir | parlé | je parle | tu parles | il / elle / on parle | nous parlons | vous parlez | ils / elles parlent' }];
+  const theme = 'sky-mint-graphite';
+  const library = { ...fixture, sets: [{ ...fixture.sets[0], cardThemeId:theme }] };
+  const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards, library);
+  try {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    await page.locator('[data-quick-edit="vocab"]').click();
+    await page.locator('#start-study').click();
+    const slot = page.locator('.study-card-slot.is-active');
+    const card = slot.locator('.study-card');
+    const table = slot.locator('.study-back .french-verb-card');
+    assert.equal(await slot.getAttribute('data-card-theme'), theme);
+    assert.equal(await slot.locator('.study-front .study-copy-main').innerText(), 'sprechen');
+    await card.press('Space');
+    await table.waitFor({ state:'visible' });
+    assert.match(await table.locator('.french-verb-future').textContent(), /parler/);
+    assert.ok(await table.locator('.french-verb-label').count() >= 7);
+    const copy = slot.locator('.study-back .study-copy');
+    if (await copy.evaluate(el => el.scrollHeight > el.clientHeight + 1)) {
+      await page.getByRole('button', { name:/Weiter unten/i }).waitFor();
+      await card.press('End');
+      assert.ok(await copy.evaluate(el => el.scrollHeight - el.scrollTop <= el.clientHeight + 1));
+    }
+
+    const samples = await table.evaluate(table => {
+      const { themes, applyTheme } = window.WortwerkCardThemes;
+      const slot = table.closest('.study-card-slot'), original = slot.dataset.cardTheme;
+      const back = table.closest('.study-back');
+      // Composite CSS colours and opacity against the actual face before measuring contrast.
+      const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently:true });
+      function luminance(background, foreground) {
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, 1, 1);
+        if (foreground) {
+          ctx.fillStyle = foreground.color;
+          ctx.globalAlpha = Number(foreground.opacity);
+          ctx.fillRect(0, 0, 1, 1);
+          ctx.globalAlpha = 1;
+        }
+        const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, value => value / 255)
+          .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+        return .2126*r + .7152*g + .0722*b;
+      }
+      const results = themes.map(({id,back:palette}) => {
+        applyTheme(id, slot);
+        const background = getComputedStyle(back).backgroundColor;
+        const surface = luminance(background);
+        const contrast = [table, ...table.querySelectorAll('.french-verb-label')].map(el => {
+          const ink = luminance(background, getComputedStyle(el));
+          return (Math.max(surface, ink) + .05) / (Math.min(surface, ink) + .05);
+        });
+        const fits = [back.querySelector('.study-copy'), table, ...table.querySelectorAll('[role="cell"]')]
+          .every(el => el.scrollWidth <= el.clientWidth + 1);
+        return { id, fits, matches:surface === luminance(palette.surface), contrast:Math.min(...contrast) };
+      });
+      applyTheme(original, slot);
+      return results;
+    });
+    for (const sample of samples) {
+      assert.ok(sample.matches && sample.fits && sample.contrast >= 4.5, JSON.stringify(sample));
+    }
+    await card.press('Space');
+    await slot.locator('.study-front').waitFor({ state:'visible' });
+    assert.equal(await card.getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS verb card back', engine, viewport.width, samples.length, 'themes');
+  } finally { await context.close(); }
+}
+
 async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
   const verbs = parseFrenchVerbImport([
     'nehmen | prendre | pren- | avoir | pris | je prends | tu prends | il / elle / on prend | nous prenons | vous prenez | ils / elles prennent',
@@ -1010,6 +1084,7 @@ try {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
         await verifyStudyOverflow(browser, server.origin, engine, viewport, reduced);
+        await verifyVerbBack(browser, server.origin, engine, viewport, reduced);
         await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);
         await verifySidebarNavigation(browser, server.origin, engine, viewport, reduced);
         await verifyPairs(browser, server.origin, engine, viewport, reduced);

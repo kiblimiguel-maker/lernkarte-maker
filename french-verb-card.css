@@ -29,23 +29,54 @@
   font-size: 1.16em;
 }
 
-.french-verb-row > :first-child {
-  border-inline-end: 1px solid var(--verb-divider);
-}
-
-.french-verb-row > :not(.french-verb-past), .french-verb-past > * {
+.french-verb-row > * {
+  min-width: 0;
   padding: var(--verb-spacing) var(--verb-inset);
 }
 
-.french-verb-past {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: stretch;
-}
+.french-verb-row > * + * { border-inline-start: 1px solid var(--verb-divider); }
+.french-verb-meta { grid-template-columns: 2fr 1fr 1fr; }
+.french-verb-auxiliary strong { text-transform: uppercase; }
 
-.french-verb-past strong {
-  border-inline-end: 1px solid var(--verb-divider);
-  text-transform: uppercase;
+/* Size the table to its actual host, including guide, list and import previews. */
+.french-verb-detailed {
+  container: verb / inline-size;
+  --verb-inset: 8px;
+  --verb-spacing: 6px;
+  line-height: 1.25;
+}
+.french-verb-detailed .french-verb-meta { grid-template-columns: 22% 28% 28% 22%; }
+.french-verb-detailed :is(.french-verb-heading, .french-verb-meta) > * {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .28em;
+}
+.french-verb-label {
+  display: block;
+  font-size: clamp(11px, 1.65cqi, 13px);
+  line-height: 1.25;
+  font-weight: 500;
+  opacity: .7;
+  text-wrap: balance;
+}
+.french-verb-tense > * { padding-bottom: 0; }
+@media (forced-colors: active) {
+  .french-verb-label { opacity: 1; }
+}
+@container verb (max-width: 599px) {
+  .french-verb-row {
+    --verb-spacing: clamp(4px, .76vh, 7px);
+    --verb-inset: clamp(6px, 2.1cqi, 10px);
+  }
+}
+@container verb (max-width: 479px) {
+  .french-verb-detailed .french-verb-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .french-verb-meta > :nth-child(3) { border-inline-start: 0; }
+  .french-verb-meta > :nth-child(n+3) { border-top: 1px solid var(--verb-divider); }
+}
+@container verb (max-width: 280px) {
+  .french-verb-row > * { padding-inline: 5px; }
 }
 
 .study-face > .study-copy:has(> .is-verb-card) {
@@ -63,6 +94,18 @@
   --verb-spacing: clamp(8px, 1.6vh, 17px);
   font-size: clamp(14px, 2vw, 22px);
 }
+
+.study-back > .study-copy:has(> .is-verb-card) { width: min(100%, 760px); }
+.study-back .study-copy-main.is-verb-card { max-width: 100%; }
+.study-back .is-verb-card .french-verb-detailed {
+  --verb-spacing: clamp(6px, 1.35vh, 14px);
+  --verb-inset: clamp(8px, 2.7cqi, 22px);
+  font-size: clamp(14px, min(2vw, 3.2vh), 25px);
+  border-radius: 10px;
+}
+.study-back .french-verb-heading { font-size: 1.08em; }
+.study-back .french-verb-meta > * { padding-inline-end: 6px; }
+.study-back .french-verb-auxiliary strong { font-size: .95em; }
 
 .flash-row:has(.french-verb-card) {
   align-items: start;

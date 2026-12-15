@@ -143,7 +143,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     return window.WortwerkParser.parseExampleSide(text)||{term:text,exampleSentence:''};
   }
   function verbCardMarkup(card,side,verb){
-    return frenchVerbCardMarkup(verb,cardSideContent(card,side==='front'?'back':'front').term);
+    return frenchVerbCardMarkup(verb,cardSideContent(card,side==='front'?'back':'front').term,side);
   }
   function bulletMarkup(items,inline=false){
     const list=inline?'span':'ul',item=inline?'span':'li';
@@ -159,10 +159,11 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function describeCardSide(card,side){
     const content=cardSideContent(card,side);
     if(content.verb){
-      const {infinitive,stem,auxiliary,participle,forms}=content.verb;
+      const {infinitive,stem,futureStem,auxiliary,participle,forms}=content.verb;
       const meaning=cardSideContent(card,side==='front'?'back':'front').term;
       const description=[
-        meaning,infinitive,stem&&`Imparfait-Stamm ${stem}`,auxiliary&&`Hilfsverb ${auxiliary}`,participle&&`Partizip ${participle}`,
+        meaning,infinitive,stem&&`Imparfait-Stamm ${stem}`,side==='back'&&futureStem&&`Futur-simple-Stamm ${futureStem}`,
+        auxiliary&&`Hilfsverb ${auxiliary}`,participle&&`Partizip ${participle}`,
         ...forms.filter(({pronoun})=>pronoun).map(({pronoun,form,separator})=>pronoun+separator+form),
         content.exampleSentence&&`Beispielsatz: ${content.exampleSentence}`,
       ].filter(Boolean).join('. ');
@@ -1825,6 +1826,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       <div class="verb-edit-grid">
         ${field('infinitive','Infinitiv',verb.infinitive)}
         ${field('stem','Imparfait-Stamm (optional)',verb.stem,false)}
+        ${field('futureStem','Futur-simple-Stamm (optional)',verb.futureStem,false)}
         <label class="verb-edit-field" for="f-${side}-auxiliary"><span>Hilfsverb</span>
           <select id="f-${side}-auxiliary" name="${side}-auxiliary">
             <option value="">Leer lassen</option>
@@ -1833,7 +1835,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         </label>
         ${field('participle','Partizip Perfekt',verb.participle,false)}
       </div>
-      <div class="field-hint">Gib jede Präsensform mit Pronomen ein. Fehlt der Imparfait-Stamm, leitet ihn die App wenn möglich aus der nous-Form ab.</div>
+      <div class="field-hint">Gib die Präsensformen mit Pronomen ein. Die App ergänzt fehlende Stämme, wenn sie diese ableiten kann.</div>
       <div class="verb-edit-grid verb-edit-forms">
         ${verb.forms.map(({pronoun,separator,form},index)=>field(`form-${index}`,frenchVerbFormLabels[index],pronoun+separator+form,false)).join('')}
       </div>
@@ -1968,7 +1970,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const v={},examples={frontExampleSentence:fd.get('frontExampleSentence').trim(),backExampleSentence:fd.get('backExampleSentence').trim()},timestamp=new Date().toISOString();
       for(const side of ['front','back']){
         if(fd.has(side)){const text=fd.get(side).trim(),bullets=parseLearningGoalBullets(text);v[side]=bullets?formatLearningGoalBullets(bullets):text;continue}
-        const names=['infinitive','stem','auxiliary','participle',...frenchVerbFormLabels.map((_,index)=>`form-${index}`)];
+        const names=['infinitive','stem','futureStem','auxiliary','participle',...frenchVerbFormLabels.map((_,index)=>`form-${index}`)];
         const {verb,reason}=validateFrenchVerbSide(names.map(name=>fd.get(`${side}-${name}`)).join(' | '));
         if(!verb){toast(reason);return}
         v[side]=formatFrenchVerbSide(verb);

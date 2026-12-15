@@ -64,8 +64,8 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
       source: vocabulary, card: { front, back }, prompt: frenchImportPrompt,
     },
     {
-      id: 'french-verbs', label: 'Französische Verben', short: 'Konjugation im Präsens', compact: 'Verben',
-      purpose: 'Vorne steht die deutsche Bedeutung. Hinten stehen die Präsensformen, der Imparfait-Stamm, das Hilfsverb und das Partizip.',
+      id: 'french-verbs', label: 'Französische Verben', short: 'Präsens, Stämme und Partizip', compact: 'Verben',
+      purpose: 'Vorne steht die deutsche Bedeutung. Hinten findest du die Präsensformen, die Stämme für Imparfait und Futur simple, Hilfsverb und Partizip.',
       source: frenchVerbExample, card: parseFrenchVerbImport(frenchVerbExample).rows[0], prompt: frenchVerbPrompt,
     },
   ];

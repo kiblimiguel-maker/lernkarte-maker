@@ -788,6 +788,7 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .verb-edit { min-width: 0; margin: 20px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-control); }
 .verb-edit legend { padding-inline: 4px; color: var(--text); font-size: 13px; font-weight: 610; }
 .verb-edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.verb-edit-grid:not(.verb-edit-forms) > :first-child { grid-column: 1 / -1; }
 .verb-edit-field { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 12px; }
 .verb-edit-forms { grid-template-rows: repeat(3, auto); grid-auto-flow: column; margin-top: 8px; }
 @media (max-width: 520px) {
