@@ -4,48 +4,69 @@ import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './fr
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeText = value => String(value).replace(/[&<>"']/g, character => entities[character]);
 
-function previewCard(card, side, cardSideMarkup) {
-  return `<div class="guide-card guide-card-${side}">
+const icons = {
+  goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
+  vocabulary: '<path d="M3 5h12M9 3v2M6 8c1.4 3.3 4 5.7 6 7M13 5c-.7 5-4.4 9-9 11M12 21l4.5-11L21 21M13.5 17.5h6"/>',
+  verbs: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M3 14.5h18M12 9v11"/>',
+  flip: '<path d="M3 9a9.6 9.6 0 0 1 17.3-2L22 10m0 0V4m0 6h-6M21 15a9.6 9.6 0 0 1-17.3 2L2 14m0 0v6m0-6h6"/>',
+  copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  write: '<path d="m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1Z"/>',
+  audio: '<path d="M11 4 5 9H2v6h3l6 5zM15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14"/>',
+};
+const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">${icons[name]}</svg>`;
+
+function previewCard(id, card, side, cardSideMarkup) {
+  return `<div class="guide-card guide-card-${side}" id="guide-${id}-${side}" aria-hidden="${side === 'back'}">
     <span class="guide-card-label">${side === 'front' ? 'Vorderseite' : 'Rückseite'}</span>
     <div class="guide-card-copy">${cardSideMarkup(card, side)}</div>
+    <span class="guide-turn-hint" aria-hidden="true">${icon('flip')} Karte umdrehen</span>
   </div>`;
 }
 
-function promptPanel(format, index, cardSideMarkup) {
-  const { id, label, purpose, source, card, prompt } = format;
+function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup) {
   return `
     <section class="guide-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${index ? ' hidden' : ''}>
-      <div class="guide-panel-head">
-        <h3>${label}</h3>
-        <p>${purpose}</p>
-      </div>
       <figure class="guide-result">
-        <figcaption class="guide-result-caption">Kartenvorschau</figcaption>
+        <figcaption class="sr-only">Beispielkarte für ${label}</figcaption>
         <div class="guide-card-pair">
-          ${previewCard(card, 'front', cardSideMarkup)}
-          ${previewCard(card, 'back', cardSideMarkup)}
+          <button type="button" class="guide-flip" aria-label="Beispielkarte umdrehen" aria-pressed="false" aria-describedby="guide-${id}-front"></button>
+          <div class="guide-card-inner">
+            ${previewCard(id, card, 'front', cardSideMarkup)}
+            ${previewCard(id, card, 'back', cardSideMarkup)}
+          </div>
+        </div>
+        <div class="guide-panel-tools">
+          <details class="guide-disclosure">
+            <summary>Importtext ansehen</summary>
+            <pre class="guide-example" data-guide-source><code>${escapeText(source)}</code></pre>
+          </details>
+          <button type="button" class="text-button" data-guide-import="${id}">Beispiel im Import öffnen ${icon('arrow')}</button>
         </div>
       </figure>
-      <div class="guide-prompt-box">
-        <div class="guide-prompt-toolbar">
-          <div>
-            <label for="guide-prompt-${id}">KI-Prompt<span class="sr-only"> für ${label}</span></label>
-            <p class="guide-copy-status" role="status"></p>
+      <ol class="guide-steps" aria-label="Karten mit KI erstellen">
+        <li>
+          <h2>Prompt an die KI senden</h2>
+          <p>Kopiere den Prompt und sende ihn mit deinen Unterlagen an eine KI deiner Wahl.</p>
+          <div class="guide-prompt-toolbar">
+            <button type="button" class="primary-button" data-guide-copy aria-label="Prompt kopieren">
+              <span class="guide-copy-label">${icon('copy')} Prompt kopieren</span>
+              <span class="guide-copy-status" role="status"></span>
+            </button>
+            <button type="button" class="text-button" data-guide-show aria-expanded="false" aria-controls="guide-prompt-${id}">Prompt anzeigen</button>
           </div>
-          <button type="button" class="primary-button" data-guide-copy>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 4H6a2 2 0 0 0-2 2v10"/></svg>
-            Prompt kopieren
-          </button>
-        </div>
-        <textarea readonly spellcheck="false" class="guide-prompt" rows="7" id="guide-prompt-${id}">${escapeText(prompt)}</textarea>
-      </div>
-      <div class="guide-panel-tools">
-        <details class="guide-disclosure">
-          <summary>Importtext ansehen</summary>
-          <pre class="guide-example" data-guide-source><code>${escapeText(source)}</code></pre>
-        </details>
-        <button type="button" class="quiet-button" data-guide-import="${id}">Beispiel im Import öffnen</button>
-      </div>
+          <textarea hidden readonly spellcheck="false" class="guide-prompt" aria-label="KI-Prompt für ${label}" rows="7" id="guide-prompt-${id}">${escapeText(prompt)}</textarea>
+          <span class="guide-copy-hint" role="status"></span>
+        </li>
+        <li>
+          <h2>Antwort einfügen</h2>
+          <p>Öffne im Lernstapel <b>Karten importieren</b> und füge die Antwort der KI ein.</p>
+        </li>
+        <li>
+          <h2>Karten prüfen und speichern</h2>
+          <p>Wähle <b>Import prüfen</b>. Korrigiere bei Bedarf die Vorschau und wähle <b>Lernkarten erstellen</b>.</p>
+        </li>
+      </ol>
     </section>`;
 }
 
@@ -54,18 +75,15 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
   const [front, back] = vocabulary.split(' = ');
   const formats = [
     {
-      id: 'learning-goals', label: 'Lernziele & Stichpunkte', short: 'Für Schulfächer',
-      purpose: 'Vorne steht das Lernziel. Hinten findest du die Antwort in Stichpunkten.',
+      id: 'learning-goals', label: 'Lernziele & Stichpunkte', compact: 'Lernziele', symbol: 'goals',
       source: learningGoalExample.source, card: learningGoalExample, prompt: learningGoalPrompt,
     },
     {
-      id: 'vocabulary', label: 'Französische Vokabeln', short: 'Wörter und Beispielsätze', compact: 'Vokabeln',
-      purpose: 'Vorne steht der deutsche Begriff, hinten die französische Übersetzung. Beide Seiten zeigen einen Beispielsatz.',
+      id: 'vocabulary', label: 'Französische Vokabeln', compact: 'Vokabeln', symbol: 'vocabulary',
       source: vocabulary, card: { front, back }, prompt: frenchImportPrompt,
     },
     {
-      id: 'french-verbs', label: 'Französische Verben', short: 'Präsens, Stämme und Partizip', compact: 'Verben',
-      purpose: 'Vorne steht die deutsche Bedeutung. Hinten findest du die Präsensformen, die Stämme für Imparfait und Futur simple, Hilfsverb und Partizip.',
+      id: 'french-verbs', label: 'Französische Verben', compact: 'Verben', symbol: 'verbs',
       source: frenchVerbExample, card: parseFrenchVerbImport(frenchVerbExample).rows[0], prompt: frenchVerbPrompt,
     },
   ];
@@ -74,48 +92,46 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
       <header class="page-heading">
         <div>
           <h1 class="page-title" id="guide-title" tabindex="-1">Anleitung</h1>
-          <p class="page-subtitle">Erstelle Lernkarten aus deinen Notizen oder Vokabellisten.</p>
+          <p class="page-subtitle">Erstelle in drei Schritten Lernkarten aus deinen Unterlagen.</p>
         </div>
       </header>
-      <section class="guide-section" aria-labelledby="guide-format-title">
-        <h2 id="guide-format-title">Kartentyp wählen</h2>
-        <div class="guide-tabs" role="tablist" aria-labelledby="guide-format-title">
-          ${formats.map(({ id, label, short, compact }, index) => `
-            <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
-              <strong${compact ? ' class="guide-tab-full"' : ''}>${label}</strong>
-              <span class="guide-tab-hint">${short}</span>
-              ${compact ? `<small class="guide-tab-language">Französisch</small><strong class="guide-tab-compact">${compact}</strong>` : ''}
-            </button>`).join('')}
-        </div>
-        ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}
-      </section>
-      <section class="guide-section guide-workflow" aria-labelledby="guide-workflow-title">
-        <h2 id="guide-workflow-title">Karten importieren</h2>
-        <ol class="guide-steps">
-          <li><strong>Prompt und Material senden</strong><span>Kopiere den Prompt und sende ihn mit deinen Unterlagen an die KI deiner Wahl.</span></li>
-          <li><strong>Antwort einfügen</strong><span>Öffne <b>Karten importieren</b> in deinem Stapel und füge die Antwort ein.</span></li>
-          <li><strong>Vorschau prüfen</strong><span>Wähle <b>Import prüfen</b>. Korrigiere die Vorschau bei Bedarf und wähle <b>Lernkarten erstellen</b>.</span></li>
-        </ol>
-      </section>
-      <section class="guide-section guide-reference" aria-labelledby="guide-reference-title">
-        <h2 id="guide-reference-title">Textformat und Aussprache</h2>
+      <div class="guide-tabs" role="tablist" aria-label="Kartentyp wählen">
+        ${formats.map(({ id, label, compact, symbol }, index) => `
+          <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
+            ${icon(symbol)}<span class="guide-tab-full">${label}</span><span class="guide-tab-compact">${compact}</span>
+          </button>`).join('')}
+      </div>
+      ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}
+      <section class="guide-reference" aria-labelledby="guide-reference-title">
+        <h2 id="guide-reference-title">Tipps zum Import</h2>
         <details class="guide-disclosure">
-          <summary>Karten selbst schreiben</summary>
-          <p>Schreibe eine Karte pro Zeile. Das erste Gleichheitszeichen trennt Vorder- und Rückseite.</p>
+          <summary>${icon('write')} Karten selbst schreiben</summary>
+          <p>Schreibe eine Karte pro Zeile. Bei Vokabeln und Lernzielen trennt das erste Gleichheitszeichen Vorder- und Rückseite.</p>
           <pre class="guide-example"><code>Vorderseite ((Beispielsatz vorne)) = Rückseite ((Beispielsatz hinten))</code></pre>
-          <p>Text in doppelten Klammern erscheint als Beispielsatz. Bei Lernzielen beginnt jeder Stichpunkt mit <code>•</code>.</p>
+          <p>Setze Beispielsätze in doppelte Klammern. Bei Lernzielen beginnt jeder Stichpunkt mit <code>•</code>.</p>
+          <p>Für französische Verben trennst du zwölf Felder mit <code>|</code>. Nach der Bedeutung und dem Infinitiv folgen die Stämme für Imparfait und Futur simple. Das vollständige Beispiel findest du unter <b>Verben</b> bei <b>Importtext ansehen</b>.</p>
         </details>
         <details class="guide-disclosure">
-          <summary>Geschlecht französischer Nomen</summary>
+          <summary>${icon('vocabulary')} Geschlecht französischer Nomen</summary>
           <p><code>(m)</code> steht für maskulin, <code>(f)</code> für feminin. <code>(m pl)</code> und <code>(f pl)</code> kennzeichnen die Mehrzahl. Bei <code>le</code>, <code>la</code>, <code>un</code> und <code>une</code> genügt der Artikel.</p>
         </details>
         <details class="guide-disclosure">
-          <summary>Französische Aussprache anhören</summary>
-          <p>Wähle auf der französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Bei Konjugationskarten kannst du unter <strong>Verbformen</strong> einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
+          <summary>${icon('audio')} Französische Aussprache anhören</summary>
+          <p>Wähle auf der französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Unter <strong>Verbformen</strong> kannst du einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
           <p>Unter <strong>Lernstapel bearbeiten</strong> wählst du die Seite für die Aussprache. Fehlt eine französische Stimme, lade sie in den Spracheinstellungen deines Geräts.</p>
         </details>
       </section>
     </section>`;
+}
+
+function turnCard(panel, back) {
+  const flip = panel.querySelector('.guide-flip');
+  const frontFace = panel.querySelector('.guide-card-front');
+  const backFace = panel.querySelector('.guide-card-back');
+  flip.setAttribute('aria-pressed', String(back));
+  frontFace.setAttribute('aria-hidden', String(back));
+  backFace.setAttribute('aria-hidden', String(!back));
+  flip.setAttribute('aria-describedby', back ? backFace.id : frontFace.id);
 }
 
 export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
@@ -127,6 +143,7 @@ export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
       tab.tabIndex = selected ? 0 : -1;
       tab.setAttribute('aria-selected', String(selected));
       panels[position].hidden = !selected;
+      if (!selected) turnCard(panels[position], false);
     });
   }
 
@@ -148,17 +165,36 @@ export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
   });
 
   panels.forEach(panel => {
+    const flip = panel.querySelector('.guide-flip');
+    flip.addEventListener('click', () => turnCard(panel, flip.getAttribute('aria-pressed') !== 'true'));
+
     const prompt = panel.querySelector('.guide-prompt');
+    const toggle = panel.querySelector('[data-guide-show]');
+    const hint = panel.querySelector('.guide-copy-hint');
+    function showPrompt(visible) {
+      prompt.hidden = !visible;
+      toggle.setAttribute('aria-expanded', String(visible));
+      toggle.textContent = visible ? 'Prompt ausblenden' : 'Prompt anzeigen';
+      hint.textContent = '';
+    }
+    toggle.addEventListener('click', () => showPrompt(prompt.hidden));
+    let resetCopy;
     const status = panel.querySelector('.guide-copy-status');
     panel.querySelector('[data-guide-copy]').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(prompt.value);
-        if (prompt.isConnected) showCopyConfirmation(status, 'Prompt kopiert.');
+        if (!prompt.isConnected || panel.hidden) return;
+        hint.textContent = '';
+        showCopyConfirmation(status, 'Kopiert');
+        clearTimeout(resetCopy);
+        resetCopy = setTimeout(() => status.replaceChildren(), 2200);
       } catch {
         if (!prompt.isConnected || panel.hidden) return;
+        status.replaceChildren();
+        showPrompt(true);
         prompt.focus();
         prompt.select();
-        status.textContent = 'Prompt markiert. Wähle «Kopieren».';
+        hint.textContent = 'Der Prompt ist markiert. Wähle «Kopieren».';
       }
     });
     panel.querySelector('[data-guide-import]').addEventListener('click', event => {

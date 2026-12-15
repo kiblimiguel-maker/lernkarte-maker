@@ -519,6 +519,72 @@ async function verifyBackDrop(browser, origin, engine, touch) {
   } finally { await context.close(); }
 }
 
+async function verifyGuide(page,viewport,noOverflow){
+  const guide=page.locator('.guide-page');
+  const margins=await guide.evaluate(node=>{
+    const content=node.closest('#content').getBoundingClientRect(), box=node.getBoundingClientRect();
+    return [box.left-content.left,content.right-box.right];
+  });
+  assert.ok(margins.every(value=>value>=0&&value<=36)&&Math.abs(margins[0]-margins[1])<=1,'The guide is centred in the workspace.');
+  const tabs=await guide.getByRole('tab').all();
+  assert.equal(tabs.length,3);
+  const panel=guide.getByRole('tabpanel');
+  const flip=panel.locator('.guide-flip');
+  const prompt=panel.locator('.guide-prompt');
+  const copy=panel.locator('[data-guide-copy]');
+  const verifySide=async back=>{
+    assert.equal(await flip.getAttribute('aria-pressed'),String(back));
+    assert.equal(await panel.locator('.guide-card-front').getAttribute('aria-hidden')==='true',back);
+    assert.equal(await panel.locator('.guide-card-back').getAttribute('aria-hidden')==='true',!back);
+  };
+
+  // Keep every clipboard operation inside this page, including the denied case.
+  await page.evaluate(()=>{
+    let copied='';
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:async value=>{copied=value;},
+      readText:async()=>copied
+    }});
+  });
+  for (const tab of tabs) {
+    await tab.click();
+    assert.equal(await panel.getAttribute('id'),await tab.getAttribute('aria-controls'));
+    await verifySide(false);
+    const size=await flip.evaluate(el=>[el.clientWidth,el.clientHeight]);
+    if(viewport.width>=1000)assert.ok(size[0]>0&&size[0]<=size[1]*2.5,'The desktop preview keeps card proportions.');
+    await flip.press('Space');
+    await verifySide(true);
+    await flip.press('Enter');
+    await verifySide(false);
+    await flip.click();
+    await verifySide(true);
+    await noOverflow();
+    const toggle=panel.locator('[data-guide-show]');
+    assert.equal(await prompt.isVisible(),false);
+    await toggle.click();
+    assert.equal(await prompt.isVisible(),true);
+    await noOverflow();
+    await toggle.click();
+    assert.equal(await prompt.isVisible(),false);
+    const expected=await prompt.inputValue();
+    assert.ok(expected.trim());
+    await copy.click();
+    assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),expected);
+  }
+  await tabs.at(-1).press('Home');
+  assert.equal(await panel.getAttribute('id'),await tabs[0].getAttribute('aria-controls'));
+  await verifySide(false);
+  await page.evaluate(()=>{
+    navigator.clipboard.writeText=async()=>{throw new DOMException('Copy blocked','NotAllowedError');};
+  });
+  await copy.click();
+  await prompt.waitFor({state:'visible'});
+  assert.ok(await prompt.evaluate(el=>el===document.activeElement&&el.selectionStart===0&&el.selectionEnd===el.value.length),
+    'Denied clipboard access reveals and selects the full prompt for manual copying.');
+  await page.evaluate(()=>{delete navigator.clipboard;});
+  await noOverflow();
+}
+
 async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   const {page,context,errors,unexpected,db,rejectFolderOnce,rejectOrganisationOnce}=await setup(browser,origin,viewport,reduced,colorScheme);
   const navigate=async view=>{
@@ -543,19 +609,7 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   try{
     assert.equal(await page.locator('[data-view="recent"]').count(),0);
     await navigate('guide');
-    const guide=page.locator('.guide-page');
-    const margins=await guide.evaluate(node=>{
-      const content=node.closest('#content').getBoundingClientRect(), box=node.getBoundingClientRect();
-      return [box.left-content.left,content.right-box.right];
-    });
-    assert.ok(margins.every(value=>value>=0&&value<=36)&&Math.abs(margins[0]-margins[1])<=1,'The guide is centred in the workspace.');
-    const tabs=await guide.getByRole('tab').all();
-    assert.equal(tabs.length,3);
-    for(const tab of tabs){
-      await tab.click();
-      assert.equal(await guide.getByRole('tabpanel').getAttribute('id'),await tab.getAttribute('aria-controls'));
-      await noOverflow();
-    }
+    await verifyGuide(page,viewport,noOverflow);
     await testsNav();await page.locator('[data-exam-create]').first().click();
     // A native close event may arrive after the same dialog has reopened.
     await page.evaluate(async()=>{

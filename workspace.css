@@ -230,7 +230,7 @@
 #import-preview .preview-head { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
   #share-create[aria-busy="true"]::before, .save-status[data-state="pending"]::before { animation: auth-spin .85s linear infinite; }
-  #share-link-field:not([hidden]), .library-card-match[open] .library-card-preview, .guide-panel:not([hidden]) .guide-panel-head,
+  #share-link-field:not([hidden]), .library-card-match[open] .library-card-preview,
   .preview-head + .preview-line.bad, .preview-head, .shared-library-counts:not([hidden]) {
     animation: gallery-in 195ms var(--motion-ease-out);
   }
