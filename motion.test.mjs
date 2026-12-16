@@ -79,7 +79,7 @@ console.log('Motion checks passed: immediate state, interrupted feedback, search
 // Opening, closing and immediately reopening must keep the same folder links.
 globalThis.Element = class { animate() {} };
 globalThis.getComputedStyle = () => ({ opacity: '1' });
-const { toggleBranch, revealPage, finishBoot, fillMeter } = await import('./transitions.mjs');
+const { toggleBranch, revealPage, finishBoot, fillMeter, switchPanel } = await import('./transitions.mjs');
 const meter = { firstElementChild: mockElement(), getAttribute: () => '50' };
 fillMeter(meter, 50);
 assert.equal(meter.firstElementChild.effects.length, 0, 'unchanged results stay still');
@@ -88,6 +88,21 @@ assert.equal(meter.firstElementChild.effects.length, 1);
 meter.getAttribute = () => null;
 fillMeter(meter, 50);
 assert.equal(meter.firstElementChild.effects[0].cancelled, true, 'reset reverses a filling bar');
+const panels = { '#study-stage': mockElement(), '#study-write-panel': mockElement(), '#study-pairs-panel': mockElement() };
+const dialog = { open:true, querySelector: key => panels[key] };
+switchPanel(dialog, 'cards', 'write');
+switchPanel(dialog, 'write', 'play');
+assert.ok(panels['#study-write-panel'].effects[0].cancelled);
+const board = panels['#study-pairs-panel'];
+assert.ok(board.effects[0].frames.every(frame => !frame.translate && !frame.transform));
+switchPanel(dialog, 'play', 'play');
+assert.equal(board.effects.length, 1);
+document.hidden = true;
+switchPanel(dialog, 'play', 'cards');
+assert.equal(panels['#study-stage'].effects.length, 0);
+assert.ok(board.effects[0].cancelled);
+document.hidden = false;
+
 const classes = new Set();
 const list = {
   ...mockElement(), hidden: true, scrollHeight: 180, children: 5,

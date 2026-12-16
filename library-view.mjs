@@ -29,8 +29,14 @@ export const recordsBySubject = indexByCollection(items => groupBy(items, 'subje
 export const cardsByDeck = indexByCollection(libraryCardsBySet);
 
 const searchSpellings = { '’': "'", '‘': "'", 'ʼ': "'", œ: 'oe', æ: 'ae', ß: 'ss' };
-const searchable = value => String(value || '').normalize('NFKD').replace(/\p{M}/gu, '').toLocaleLowerCase('de')
-  .replace(/[’‘ʼœæß]/gu, char => searchSpellings[char]);
+function searchable(value) {
+  const text = String(value || '');
+  if (!/[^\x00-\x7f]/.test(text)) return text.toLowerCase();
+  const folded = text.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  return /[’‘ʼœæß]/u.test(folded)
+    ? folded.replace(/[’‘ʼœæß]/gu, char => searchSpellings[char])
+    : folded;
+}
 const searchWords = query => searchable(query).split(/\s+/).filter(Boolean);
 const cardTextCache = new WeakMap();
 
@@ -97,7 +103,8 @@ function matchesCard(card, words) {
       text: searchable([front, back, frontExampleSentence, backExampleSentence].join(' ')) };
     cardTextCache.set(card, entry);
   }
-  return words.every(word => entry.text.includes(word));
+  for (const word of words) if (!entry.text.includes(word)) return false;
+  return true;
 }
 
 // Search the current library scope without changing saved order or ownership.
@@ -123,15 +130,22 @@ export function searchLibrary(library, query, { subjectId = null, folderId = nul
       pending.push(...(children.get(current) || []));
     }
   }
+  // Siblings share the same path. Keep this cache local to a single query
+  // so renames and moves never need invalidation.
+  const paths = new Map();
   const location = (item, parentId) => {
-    const names = [], seen = new Set();
+    const subjectName = subjects.get(item.subjectId)?.name || '';
     let parent = folders.get(parentId);
+    if (!parent || parent.subjectId !== item.subjectId) return subjectName;
+    if (paths.has(parentId)) return paths.get(parentId);
+    const names = [], seen = new Set();
     while (parent && parent.subjectId === item.subjectId && !seen.has(parent.id)) {
       seen.add(parent.id);names.unshift(parent.name);parent = folders.get(parent.parentId);
     }
-    const subjectName = subjects.get(item.subjectId)?.name;
     if (subjectName) names.unshift(subjectName);
-    return names.join(' / ');
+    const path = names.join(' / ');
+    paths.set(parentId, path);
+    return path;
   };
   const matches = (item, path) => {
     const value = searchable(`${item.name || ''} ${path}`);
@@ -142,11 +156,15 @@ export function searchLibrary(library, query, { subjectId = null, folderId = nul
   const foundFolders = !recentIds ? library.folders.filter(item =>
     (!subjectId || item.subjectId === subjectId) && (!folderId || item.id !== folderId && withinFolder.has(item.id))
   ).map(item => ({ item, path: location(item, item.parentId) })).filter(({ item, path }) => matches(item, path)) : [];
-  const scopedSets = library.sets.filter(item =>
-    (!subjectId || item.subjectId === subjectId) && (!folderId || withinFolder.has(item.folderId)) && (!recentIds || recentIds.has(item.id))
-  ).map(item => ({ item, path: location(item, item.folderId) }));
-  const foundSets = scopedSets.filter(({ item, path }) => matches(item, path));
-  const parents = new Map(scopedSets.map(entry => [entry.item.id, entry]));
+  const parents = new Map(), foundSets = [];
+  for (const item of library.sets) {
+    if ((subjectId && item.subjectId !== subjectId) || (folderId && !withinFolder.has(item.folderId)) ||
+        (recentIds && !recentIds.has(item.id))) continue;
+    const path = location(item, item.folderId);
+    const entry = { item, path };
+    parents.set(item.id, entry);
+    if (matches(item, path)) foundSets.push(entry);
+  }
   let remaining = Math.max(1, Number.isFinite(limit) ? Math.floor(limit) : 100);
   const take = items => { const selected = items.slice(0, remaining);remaining -= selected.length;return selected; };
   const results = { subjects: take(foundSubjects), folders: take(foundFolders), sets: take(foundSets), cards: [],

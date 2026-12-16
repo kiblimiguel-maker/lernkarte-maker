@@ -265,7 +265,7 @@ export function libraryOrganisationChanges(before, after, rawRows, userId) {
   return { p_expected: expected, p_changes: changes };
 }
 
-function pendingChanges(next, previous, queued) {
+function pendingChanges(next, previous, queued, complete = true) {
   if (!previous) return undefined;
   const changes = {};
   for (const [table, nextRows] of next) {
@@ -282,7 +282,8 @@ function pendingChanges(next, previous, queued) {
       const prior = priorById.get(table === 'study_sessions' ? after.setId : id);
       if (oldRow === serialized && !prior) continue;
       let before = oldRow ? JSON.parse(oldRow).data : null;
-      if (!before && table === 'study_sessions') {
+      // A sparse study snapshot has already ruled out a replaced round.
+      if (complete && !before && table === 'study_sessions') {
         sessionsBySet ??= new Map([...known.values()].map(row => {
           const record = JSON.parse(row).data;
           return [record.setId, record];
@@ -372,13 +373,22 @@ async function reconcileWrite(client, userId, { table, attempted }, known, store
 }
 
 // Navigation changes a round and grading additionally changes one card. Capture
-// only those existing records, including any unacknowledged earlier answers.
-// Structural edits, new rounds and completions always take a full snapshot.
+// only those records, including any unacknowledged earlier answers.
+// Structural edits and completions always take a full snapshot.
 function studySnapshot(userId, change, baseline, prior) {
   if (!change || !baseline || (prior && !prior.partial)) return null;
   const { card, round } = change;
-  if ((!card && !round) || (card && !baseline.get('cards').has(card.id)) ||
-      (round && !baseline.get('study_sessions').has(round.id))) return null;
+  if ((!card && !round) || (card && !baseline.get('cards').has(card.id))) return null;
+  const sessions = baseline.get('study_sessions');
+  const queued = prior?.partial.get('study_sessions');
+  if (round && !sessions.has(round.id) && !queued?.has(round.id)) {
+    // A first round only inserts one row. Replacing an existing round also
+    // deletes its predecessor, which requires the complete snapshot.
+    if (!baseline.get('sets').has(round.setId)) return null;
+    for (const rows of [sessions, queued]) {
+      for (const row of rows?.values() || []) if (JSON.parse(row).set_id === round.setId) return null;
+    }
+  }
   const rows = new Map();
   for (const [table, record] of [['cards', card], ['study_sessions', round]]) {
     const group = new Map(prior?.partial.get(table));
@@ -393,6 +403,7 @@ function studySnapshot(userId, change, baseline, prior) {
 export function createLibraryWriter({ client, onStart = () => {}, onSuccess = () => {}, onError = () => {} }) {
   let queue = Promise.resolve();
   let pending = 0;
+  let waitingStudy = null;
   const baselines = new Map();
   // Keep an extra snapshot only when the persisted row differs from the
   // application baseline (legacy defaults, or metadata omitted by a move).
@@ -411,6 +422,7 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
   }
   return {
     releaseOwners() {
+      waitingStudy = null;
       // A request already on the wire may finish after sign-out. Drop all
       // private comparison snapshots once those requests have settled.
       queue = queue.then(() => {
@@ -423,6 +435,7 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
       });
     },
     prime(userId, library, rawRows) {
+      waitingStudy = null;
       queuedDrafts.delete(userId);
       latestSave.delete(userId);
       unconfirmed.delete(userId);
@@ -444,6 +457,7 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
       )])));
     },
     organise(before, after, userId, isCurrentOwner) {
+      waitingStudy = null;
       const operation = queue.then(async () => {
         assertCurrentOwner(isCurrentOwner);
         const raw = organisationBaselines.get(userId);
@@ -479,27 +493,43 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
       queue = operation.catch(() => {});
       return operation;
     },
-    flush() { return queue; },
+    flush() {
+      waitingStudy = null;
+      return queue;
+    },
     recoveryChanges(library, userId) {
       return pendingChanges(encode(library, userId), baselines.get(userId), queuedDrafts.get(userId));
     },
     save(library, userId, { onRecoveryChanges, isCurrentOwner, studyChange } = {}) {
       // Capture immutable rows once when enqueuing. Decode only changed rows
       // when writing or staging recovery, keeping the comparison cheap.
-      const partial = studySnapshot(userId, studyChange, baselines.get(userId), latestSave.get(userId));
-      const next = partial || encode(library, userId);
-      const ticket = { partial };
-      latestSave.set(userId, ticket);
-      let draft;
+      const prior = latestSave.get(userId);
+      const partial = studySnapshot(userId, studyChange, baselines.get(userId), prior);
+      // Send the leading answer immediately. While it is on the wire, merge
+      // only unstarted writes for the same owner and round (or deck for
+      // exam practice). A later deck conflict must not reject earlier grades.
+      const scope = partial && (studyChange.round ? 'round:' + studyChange.round.id : 'deck:' + studyChange.card.setId);
+      const merge = scope && waitingStudy && waitingStudy === prior && prior.scope === scope;
+      const ticket = merge ? prior : { scope, guards: [], baseDraft: queuedDrafts.get(userId) };
+      const complete = partial ? null : encode(library, userId);
+      ticket.partial = partial;
+      if (isCurrentOwner) ticket.guards.push(isCurrentOwner);
       if (onRecoveryChanges) {
-        draft = pendingChanges(next, baselines.get(userId), queuedDrafts.get(userId));
-        queuedDrafts.set(userId, draft);
-        onRecoveryChanges(draft);
+        // Only sent versions can reappear on the server during recovery.
+        ticket.draft = pendingChanges(partial || complete, baselines.get(userId), ticket.baseDraft, Boolean(complete));
+        queuedDrafts.set(userId, ticket.draft);
+        onRecoveryChanges(ticket.draft);
       }
+      if (merge) return ticket.operation;
+      latestSave.set(userId, ticket);
+      waitingStudy = partial && pending ? ticket : null;
       pending += 1;
-      onStart({ pending, userId });
       let inFlight;
       const operation = queue.then(async () => {
+        if (waitingStudy === ticket) waitingStudy = null;
+        const next = ticket.partial || complete;
+        ticket.baseDraft = null;
+        const isCurrentOwner = () => ticket.guards.every(guard => guard());
         if (!userId) throw new Error('Keine aktive Sitzung');
         assertCurrentOwner(isCurrentOwner);
         const previous = baselines.get(userId) || new Map(LIBRARY_TABLES.map(table => [table, new Map()]));
@@ -515,7 +545,7 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
           const known = previous.get(table);
           const writes = [], removed = [];
           for (const [id, row] of nextRows) if (known.get(id) !== row) writes.push(row);
-          if (!partial) {
+          if (complete) {
             for (const id of known.keys()) if (!nextRows.has(id)) removed.push(id);
           }
           plan.set(table, { writes, removed });
@@ -581,11 +611,12 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
         }
         // Successful batches are tracked even after a later failure. A retry
         // sends pending changes; a local rollback restores already-written rows.
-        if (!partial) baselines.set(userId, next);
+        if (complete) baselines.set(userId, next);
       });
+      ticket.operation = operation;
       queue = operation.then(() => {
         if (latestSave.get(userId) === ticket) latestSave.delete(userId);
-        if (queuedDrafts.get(userId) === draft) queuedDrafts.delete(userId);
+        if (queuedDrafts.get(userId) === ticket.draft) queuedDrafts.delete(userId);
         pending -= 1;
         onSuccess({ pending, userId });
       }, error => {
@@ -596,19 +627,22 @@ export function createLibraryWriter({ client, onStart = () => {}, onSuccess = ()
         pending -= 1;
         onError(error, { pending, userId });
       });
+      onStart({ pending, userId });
       return operation;
     }
   };
 }
 
-export async function readLibraryRows(client, table, userId, pageSize = LIBRARY_PAGE_SIZE) {
+export async function readLibraryRows(client, table, userId, pageSize = LIBRARY_PAGE_SIZE, assertCurrent = () => {}) {
   if (!Number.isInteger(pageSize) || pageSize < 1) throw new RangeError('pageSize must be a positive integer');
+  assertCurrent();
   const rows = [];
   let cursor;
   for (;;) {
     let query = client.from(table).select(libraryColumns[table]).eq('user_id', userId).order('id', { ascending: true });
     if (cursor !== undefined) query = query.gt('id', cursor);
     const { data, error } = await query.range(0, pageSize - 1);
+    assertCurrent();
     if (error) throw error;
     if (!Array.isArray(data) || data.some(row => typeof row?.id !== 'string' || !plainRecord(row.data))) {
       throw new Error('Die Bibliothek konnte wegen einer unvollständigen Serverantwort nicht geladen werden.');

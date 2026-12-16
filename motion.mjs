@@ -3,7 +3,11 @@
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const active = new Map();
 const easeOut = 'cubic-bezier(.22,.72,.26,1)';
-const spring = 'cubic-bezier(.24,1.48,.35,1)';
+const spring = 'cubic-bezier(.24,1.38,.35,1)';
+export const motion = Object.freeze({
+  state: 165, switch: 210, page: 230, shared: 285, settle: 260,
+  easeOut, spring, decelerate: 'cubic-bezier(.2,.83,.27,1)'
+});
 
 export function stopMotion(element) {
   const previous = active.get(element);
@@ -13,12 +17,12 @@ export function stopMotion(element) {
 }
 
 export function allowsMotion() {
-  return !reduced.matches && !document.hidden && typeof Element.prototype.animate === 'function';
+  return !reduced.matches && !globalThis.document?.hidden && typeof globalThis.Element?.prototype.animate === 'function';
 }
 
 export function play(element, frames, duration, easing = easeOut, cleanup, delay = 0) {
   stopMotion(element);
-  if (reduced.matches || !element.animate || !element.isConnected) {
+  if (reduced.matches || globalThis.document?.hidden || !element.animate || !element.isConnected) {
     cleanup?.();
     return;
   }
@@ -32,9 +36,12 @@ export function play(element, frames, duration, easing = easeOut, cleanup, delay
   animation.finished.then(settle, settle);
 }
 
-reduced.addEventListener('change', () => {
-  if (reduced.matches) for (const effect of active.values()) effect.cancel();
-});
+function cancelInvisibleEffects() {
+  if (!reduced.matches && !globalThis.document?.hidden) return;
+  for (const effect of active.values()) effect.cancel();
+}
+reduced.addEventListener('change', cancelInvisibleEffects);
+globalThis.document?.addEventListener('visibilitychange', cancelInvisibleEffects);
 
 export function swapText(element, next) {
   const previous = element.textContent;
@@ -42,7 +49,7 @@ export function swapText(element, next) {
   element.textContent = next;
   if (previous && next) play(element, [
     { opacity: .48, translate: '0 3px' }, { opacity: 1, translate: '0 0' }
-  ], 165);
+  ], motion.state);
 }
 
 export function updateCount(element, value, animate = true) {
@@ -54,7 +61,7 @@ export function updateCount(element, value, animate = true) {
     { scale: '.85', opacity: .65 },
     { scale: '1.1', opacity: 1, offset: .42 },
     { scale: '1', opacity: 1 }
-  ], 260, 'ease-out');
+  ], motion.settle, easeOut);
 }
 
 export function shake(element) {
@@ -69,7 +76,7 @@ export function dismissToast(element, remove) {
 export function bindControlFeedback(root) {
   root.addEventListener('change', ({ target }) => {
     if (!target.matches('input[type="checkbox"]:enabled:not([role="switch"])')) return;
-    if (target.checked) play(target, [{ scale: '.72' }, { scale: '1' }], 260, spring);
+    if (target.checked) play(target, [{ scale: '.72' }, { scale: '1' }], motion.settle, spring);
     else stopMotion(target);
   });
   // A single form submission can report many missing fields at once.
@@ -92,11 +99,12 @@ export function dissolveSearch(input, previous) {
   ghost.textContent = previous;
   ghost.style.left = input.offsetLeft + 'px';
   ghost.style.width = input.offsetWidth + 'px';
+  const scroll = input.scrollLeft;
   input.after(ghost);
-  ghost.scrollLeft = input.scrollLeft;
+  if (scroll) ghost.scrollLeft = scroll;
   play(ghost, [
-    { opacity: .9, translate: '0 0', filter: 'blur(0)' },
-    { opacity: 0, translate: '0 -3px', filter: 'blur(2px)' }
+    { opacity: .9, translate: '0 0' },
+    { opacity: 0, translate: '0 -3px' }
   ], 155, easeOut, () => ghost.remove());
 }
 

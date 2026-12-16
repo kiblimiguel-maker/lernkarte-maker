@@ -98,7 +98,7 @@
 .study-back > .study-copy:has(> .is-verb-card) { width: min(100%, 760px); }
 .study-back .study-copy-main.is-verb-card { max-width: 100%; }
 .study-back .is-verb-card .french-verb-detailed {
-  --verb-spacing: clamp(6px, 1.35vh, 14px);
+  --verb-spacing: clamp(6px, 1.35vh, 12px);
   --verb-inset: clamp(8px, 2.7cqi, 22px);
   font-size: clamp(14px, min(2vw, 3.2vh), 25px);
   border-radius: var(--radius-control);

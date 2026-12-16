@@ -41,6 +41,7 @@ export function createLibraryDragVisuals(source, { x, y }) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const motionStyle = getComputedStyle(source);
   const easing = motionStyle.getPropertyValue('--motion-ease-out').trim() || fallbackEasing;
+  const pickupEasing = motionStyle.getPropertyValue('--motion-spring').trim() || easing;
   const duration = (name, fallback) => {
     const value = motionStyle.getPropertyValue(name).trim();
     const match = /^(\d+(?:\.\d+)?|\.\d+)(ms|s)$/.exec(value);
@@ -66,7 +67,7 @@ export function createLibraryDragVisuals(source, { x, y }) {
 
   const motions = new Map();
   const gridTiles = new WeakMap();
-  let markedTargets = [];
+  let markedTargets = new Set();
   let highlightedTarget;
   let pickup;
   let landing;
@@ -193,9 +194,10 @@ export function createLibraryDragVisuals(source, { x, y }) {
   }
 
   function markTargets(elements) {
-    for (const target of markedTargets) target.classList.remove('drop-allowed');
-    markedTargets = [...elements];
-    for (const target of markedTargets) target.classList.add('drop-allowed');
+    const next = new Set(elements);
+    for (const target of markedTargets) if (!next.has(target)) target.classList.remove('drop-allowed');
+    for (const target of next) if (!markedTargets.has(target)) target.classList.add('drop-allowed');
+    markedTargets = next;
   }
 
   function highlight(target, label = '') {
@@ -227,15 +229,17 @@ export function createLibraryDragVisuals(source, { x, y }) {
     restore();
     status.remove();
 
-    const goal = destination?.isConnected ? destination.getBoundingClientRect() : null;
+    const animate = ghost.animate && !reducedMotion.matches;
+    const goal = animate && destination?.isConnected ? destination.getBoundingClientRect() : null;
+    const coverTransform = goal && pickup ? getComputedStyle(cover).transform : null;
     document.body.classList.remove('is-organising');
-    const visible = goal?.width && goal.height && goal.bottom > 0 && goal.top < window.innerHeight &&
-      goal.right > 0 && goal.left < window.innerWidth;
-    if (!ghost.animate || reducedMotion.matches) {
+    if (!animate) {
       clean();
       return;
     }
 
+    const visible = goal?.width && goal.height && goal.bottom > 0 && goal.top < window.innerHeight &&
+      goal.right > 0 && goal.left < window.innerWidth;
     const returningToTile = visible && destination.dataset.sortId === source.dataset.sortId &&
       destination.dataset.sortType === source.dataset.sortType;
     if (returningToTile) destination.classList.add('library-drag-arrival');
@@ -252,10 +256,9 @@ export function createLibraryDragVisuals(source, { x, y }) {
       { transform: ghost.style.transform, opacity: 1 },
       { transform, opacity: returningToTile ? 1 : 0 },
     ], { duration: visible ? moveDuration : dismissDuration, easing, fill: 'forwards' });
-    if (visible && pickup) {
-      const transform = getComputedStyle(cover).transform;
+    if (visible && coverTransform) {
       pickup.cancel();
-      coverLanding = cover.animate([{ transform }, { transform: 'none' }], { duration: moveDuration, easing, fill: 'forwards' });
+      coverLanding = cover.animate([{ transform: coverTransform }, { transform: 'none' }], { duration: moveDuration, easing, fill: 'forwards' });
     }
     cancelLanding = clean;
     landing.finished.then(clean, clean);
@@ -265,7 +268,7 @@ export function createLibraryDragVisuals(source, { x, y }) {
   preview(null);
   if (!reducedMotion.matches) {
     pickup = cover.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.018)' }], {
-      duration: pickupDuration, easing, fill: 'forwards',
+      duration: pickupDuration, easing: pickupEasing, fill: 'forwards',
     });
   }
   return { move, preview, markTargets, highlight, restore, layoutSettled, finish };

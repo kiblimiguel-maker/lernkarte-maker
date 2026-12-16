@@ -141,10 +141,16 @@ console.log('Drag visual checks passed: pressed-source geometry, live reduced mo
 const { bindLibraryDrag } = await import('./library-drag.mjs');
 const listeners = {};
 const listen = (name, fn) => { listeners[name] = fn; };
-let held, menus = 0, drops = 0, menuOnly = false;
+let held, spring, frame, menus = 0, drops = 0, menuOnly = false, sorting = false;
 globalThis.Element = TestElement;
 window.addEventListener = listen;
+window.scrollY = 0;
+window.scrollBy = (_, delta) => { window.scrollY = Math.max(0, Math.round(window.scrollY + delta)); };
 document.addEventListener = listen;
+document.removeEventListener = (name, fn) => {
+  assert.equal(listeners[name], fn);
+  delete listeners[name];
+};
 document.elementFromPoint = () => body;
 body.closest = () => null;
 body.setPointerCapture = () => {};
@@ -152,23 +158,28 @@ body.hasPointerCapture = () => false;
 source.closest = selector => selector.includes('[data-sort-id]') ? source : null;
 const originals = { setTimeout, clearTimeout };
 globalThis.setTimeout = (fn, time) => {
+  if (time === 700) return spring = fn;
   assert.equal(time, 330);
   held = fn;
   return fn;
 };
-globalThis.clearTimeout = timer => { if (timer === held) held = null; };
-globalThis.requestAnimationFrame = () => 1;
-globalThis.cancelAnimationFrame = () => {};
+globalThis.clearTimeout = timer => {
+  if (timer === held) held = null;
+  if (timer === spring) spring = null;
+};
+globalThis.requestAnimationFrame = fn => { frame = fn; return 1; };
+globalThis.cancelAnimationFrame = () => { frame = null; };
 setReducedMotion(true);
 bindLibraryDrag({
-  identify: () => ({ menuOnly, onHold: () => menus++, hint: 'Fach ziehen' }),
+  identify: () => ({ menuOnly, onHold: sorting ? null : () => menus++, hint: 'Fach ziehen' }),
   destinations: () => null, targets: () => [],
-  resolve: (_, hit, x) => x > 100 ? { element: hit, label: 'Ziel' } : null,
+  resolve: (_, hit, x) => x > 100 ? { element: hit, label: 'Ziel', open: true } : null,
+  navigate: () => assert.fail('Returning to the original slot must cancel folder navigation'),
   drop: (_, target, visual) => { drops++; visual.finish(null); }
 });
-function pointer(event, x = 30, pointerType = 'touch') {
+function pointer(event, x = 30, pointerType = 'touch', y = 30) {
   listeners['pointer' + event]({
-    target: source, pointerId: 1, pointerType, button: 0, isPrimary: true, clientX: x, clientY: 30
+    target: source, pointerId: 1, pointerType, button: 0, isPrimary: true, clientX: x, clientY: y
   });
 }
 try {
@@ -178,8 +189,10 @@ try {
   pointer('down');
   pointer('move', 50);
   assert.ok(!held && !menus, 'scrolling before pickup clears the timer');
+  assert.ok(!listeners.touchmove, 'ordinary scrolling has no blocking listener');
   pointer('down');
   held();
+  assert.ok(listeners.touchmove);
   pointer('move', 33);
   pointer('up', 32);
   assert.equal(menus, 1, 'a steady long press tolerates small finger movements');
@@ -199,11 +212,47 @@ try {
     pointer('up', 130, type);
   }
   assert.equal(drops, 2, 'mouse and touch drops both commit');
-  for (const cancel of [() => pointer('cancel'), () => listeners.blur()]) {
+  for (const timeoutFirst of [false, true]) {
     pointer('down');
     held();
-    cancel();
+    pointer('move', 130);
+    frame(0);
+    assert.ok(body.classList.contains('drop-over'));
+    const slot = body.children.find(child => child.className === 'library-drag-slot');
+    slot.closest = selector => selector === '.library-drag-slot' ? slot : null;
+    document.elementFromPoint = () => slot;
+    pointer('move');
+    if (timeoutFirst) spring(); // The hover timer can fire before the next paint.
     pointer('up');
+    assert.ok(!spring && !body.classList.contains('drop-over'));
+    assert.equal(drops, 2, 'the origin slot never commits a stale folder drop');
+    document.elementFromPoint = () => body;
+  }
+  sorting = true;
+  const secondFinger = () => listeners.pointerdown({ pointerType: 'touch', isPrimary: false, pointerId: 2 });
+  const hide = () => { document.hidden = true; listeners.visibilitychange(); document.hidden = false; };
+  for (const cancel of [() => pointer('cancel'), () => listeners.blur(), hide, secondFinger]) {
+    pointer('down');
+    held();
+    pointer('move', 130);
+    cancel();
+    assert.ok(!listeners.touchmove, 'cancellation immediately releases scrolling');
+    pointer('up', 130);
+  }
+  sorting = false;
+  function scrollDistance(hz, y) {
+    window.scrollY = 0;
+    pointer('down', 30, 'mouse');
+    pointer('move', 90, 'mouse', y);
+    frame(0);
+    const start = window.scrollY;
+    for (let i = 1; i <= hz; i++) frame(i * 1000 / hz);
+    pointer('cancel', 90, 'mouse');
+    return window.scrollY - start;
+  }
+  for (const y of [window.innerHeight, window.innerHeight - 60]) {
+    const distance = scrollDistance(60, y);
+    assert.ok(distance > 0 && Math.abs(scrollDistance(120, y) - distance) < 1, 'auto-scroll speed follows time, not frame count');
   }
   assert.equal(menus, 1);
   assert.equal(drops, 2);
@@ -229,4 +278,4 @@ try {
 } finally {
   Object.assign(globalThis, originals);
 }
-console.log('Subject checks passed: touch slop, tap suppression, drop, return, scroll and cancellation.');
+console.log('Subject checks passed: touch slop, tap suppression, drop, return, timed hover, 60/120 Hz scroll and cancellation.');

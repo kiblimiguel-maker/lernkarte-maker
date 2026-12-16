@@ -5,6 +5,7 @@ const interactive = 'button, a, summary, details, input, select, textarea, [cont
 const holdTime = 330;
 const touchSlop = 9;
 const springTime = 700;
+const frameAt60Hz = 1000 / 60;
 
 export function bindLibraryDrag({ identify, targets, resolve, destinations, navigate, cancelNavigation, drop }) {
   let drag;
@@ -32,7 +33,6 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   function clearSpring(state) {
     clearTimeout(state.springTimer);
     state.springTimer = null;
-    state.springKey = null;
   }
 
   function recheckAfterLayout(state) {
@@ -48,9 +48,12 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
 
   function refreshTarget(state, hit) {
     state.dirty = false;
-    if (hit?.closest('.library-drag-slot')) return;
-    const candidate = resolve(state.source, hit, state.x, state.y);
     const previous = state.target;
+    // Only a reorder moves the placeholder to the intended destination.
+    // Returning to the original slot must disarm a folder or back button.
+    const onSlot = hit?.closest('.library-drag-slot');
+    if (onSlot && previous?.placement) return;
+    const candidate = onSlot ? null : resolve(state.source, hit, state.x, state.y);
     if (candidate?.element === previous?.element && candidate?.placement === previous?.placement) {
       if (!candidate) recheckAfterLayout(state);
       return;
@@ -61,9 +64,11 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     clearSpring(state);
     if (!candidate) recheckAfterLayout(state);
     if (!candidate?.open) return;
-    state.springKey = candidate.key;
     state.springTimer = setTimeout(() => {
-      if (drag !== state || state.springKey !== candidate.key || !candidate.element.isConnected) return;
+      if (drag !== state || state.target !== candidate) return;
+      // A move can arrive between the last frame and the hover timeout.
+      refreshTarget(state, document.elementFromPoint(state.x, state.y));
+      if (state.target !== candidate || !candidate.element.isConnected) return;
       state.visual.restore(false);
       state.target = null;
       state.navigated = navigate(state.source, candidate) || state.navigated;
@@ -80,44 +85,51 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     return 0;
   }
 
-  function scroll(state, hit) {
+  function scroll(state, hit, now) {
     // A stationary long press picks up the tile without moving the view under the finger.
     if (state.x === state.startX && state.y === state.startY) return false;
     if (hit?.closest('#go-back.drop-allowed')) return false;
     const bar = state.bar?.contains(hit) ? state.bar : null;
-    if (bar) {
-      const rect = bar.getBoundingClientRect();
-      const delta = edgeDelta(state.x, rect.left, rect.right);
-      if (!delta) return false;
-      const old = bar.scrollLeft;
-      bar.scrollLeft = old + delta;
-      return old !== bar.scrollLeft;
-    }
     const sidebar = hit?.closest('.app-sidebar');
-    if (sidebar) {
-      const scroller = state.compactSidebar.matches ? sidebar : sidebar.querySelector('.sidebar-subjects');
+    let scroller = window;
+    let delta;
+    if (bar) {
+      scroller = bar;
+      const rect = bar.getBoundingClientRect();
+      delta = edgeDelta(state.x, rect.left, rect.right);
+    } else if (sidebar) {
+      scroller = state.compactSidebar.matches ? sidebar : sidebar.querySelector('.sidebar-subjects');
       const rect = scroller.getBoundingClientRect();
-      const delta = edgeDelta(state.y, rect.top, rect.bottom);
-      if (!delta) return false;
-      const old = scroller.scrollTop;
-      scroller.scrollTop = old + delta;
-      return old !== scroller.scrollTop;
+      delta = edgeDelta(state.y, rect.top, rect.bottom);
+    } else {
+      const barTop = state.bar?.getBoundingClientRect().top || window.innerHeight;
+      delta = edgeDelta(state.y, 30, barTop);
     }
-    const barTop = state.bar?.getBoundingClientRect().top || window.innerHeight;
-    const delta = edgeDelta(state.y, 30, barTop);
     if (!delta) return false;
-    const old = window.scrollY;
-    window.scrollBy(0, delta);
-    return old !== window.scrollY;
+    // Keep the same speed across refresh rates, even when browsers round
+    // each scroll to whole pixels. Cap jumps after a stalled frame.
+    const continuing = state.lastScroll != null && state.scroller === scroller;
+    const step = continuing ? Math.min(2, (now - state.lastScroll) / frameAt60Hz) : 1;
+    const distance = delta * step + (continuing ? state.remainder : 0);
+    const pixels = Math.trunc(distance);
+    state.scroller = scroller;
+    state.remainder = distance - pixels;
+    if (!pixels) return true;
+    const axis = bar ? 'scrollLeft' : scroller === window ? 'scrollY' : 'scrollTop';
+    const old = scroller[axis];
+    if (scroller === window) window.scrollBy(0, pixels);
+    else scroller[axis] = old + pixels;
+    return old !== scroller[axis];
   }
 
   function scheduleFrame(state) {
     if (state.holdAction || state.frame != null) return;
-    state.frame = requestAnimationFrame(() => {
+    state.frame = requestAnimationFrame(now => {
       state.frame = null;
       if (state !== drag) return;
       const hit = document.elementFromPoint(state.x, state.y);
-      const scrolled = scroll(state, hit);
+      const scrolled = scroll(state, hit, now);
+      state.lastScroll = scrolled ? now : null;
       refreshTarget(state, scrolled ? document.elementFromPoint(state.x, state.y) : hit);
       state.visual.move(state.x, state.y);
       if (scrolled) scheduleFrame(state);
@@ -125,7 +137,8 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   }
 
   function start(state) {
-    if (state !== drag || !state.tile.isConnected) return;
+    if (state !== drag) return;
+    if (!state.tile.isConnected) return finish();
     clearTimeout(state.holdTimer);
     if (state.pointerType !== 'mouse') state.holdAction = state.source.onHold;
     if (state.source.menuOnly) {
@@ -133,6 +146,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
       return;
     }
     state.visual = createLibraryDragVisuals(state.tile, { x: state.startX, y: state.startY });
+    if (state.pointerType === 'touch') document.addEventListener('touchmove', preventScroll, { passive: false });
     if (state.holdAction) state.visual.highlight(null, 'Für Aktionen loslassen · Zum Verschieben ziehen');
     state.bar = destinations(state.source);
     state.compactSidebar = window.matchMedia('(max-height: 480px)');
@@ -147,6 +161,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     clearTimeout(state.holdTimer);
     clearSpring(state);
     cancelAnimationFrame(state.frame);
+    if (state.pointerType === 'touch' && state.visual) document.removeEventListener('touchmove', preventScroll);
     if (state.source.menuOnly) state.tile.classList.remove('is-held');
     if (!state.visual && !state.holdAction) return;
     suppressClickUntil = performance.now() + 450;
@@ -169,7 +184,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
   }
 
   document.addEventListener('pointerdown', event => {
-    if (!event.isPrimary && drag?.source.onHold && drag.pointerType === event.pointerType) finish();
+    if (!event.isPrimary && drag?.pointerType === event.pointerType) finish();
     if (drag || event.button !== 0 || !event.isPrimary || !(event.target instanceof Element)) return;
     suppressClickUntil = 0;
     const tile = event.target.closest(tileSelector);
@@ -197,11 +212,9 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     else finish();
   });
 
-  // An active touch drag owns movement. Before the hold elapses, native page
-  // scrolling can take over and cancel the pending gesture.
-  document.addEventListener('touchmove', event => {
-    if (drag?.visual && drag.pointerType === 'touch' && event.cancelable) event.preventDefault();
-  }, { passive: false });
+  function preventScroll(event) {
+    if (event.cancelable) event.preventDefault();
+  }
 
   document.addEventListener('pointerup', event => {
     if (!drag || drag.pointerId !== event.pointerId) return;
@@ -251,5 +264,6 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
     finish();
   }, true);
   window.addEventListener('blur', () => finish());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   return () => finish();
 }

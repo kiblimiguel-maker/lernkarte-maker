@@ -136,14 +136,25 @@
   .exam-card-title { margin-top: 11px; }
   .exam-card-date { margin-bottom: 14px; }
 }
+@media (max-width: 560px), (pointer: coarse) {
+  .exam-filter select { font-size: 16px; }
+}
 @media (max-width: 560px) {
   .exams-page .exam-heading { grid-template-columns: 1fr auto; margin-bottom: 20px; }
   .exam-filter { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  .exam-filter select { font-size: 16px; }
   .exam-grid { gap: 12px; }
   .exam-card-open { padding: 14px 16px 0; }
   .exam-card-title { margin-top: 10px; }
   .exam-card-date { margin-bottom: 14px; }
+}
+/* With the sidebar open, a portrait tablet has room for two compact
+   columns. Measure that space instead of guessing it from screen width. */
+@container workspace (490px <= width < 576px) {
+  .exam-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .exam-card-open { padding: 14px 12px 0; }
+  .exam-card-top { gap: var(--space-2); }
+  .exam-card-subject { padding-inline: 7px; }
+  .exam-card-title { font-size: var(--type-section); }
 }
 @media (forced-colors: active) {
   .exam-card-subject, .exam-date-badge { outline: 1px solid CanvasText; }
@@ -221,7 +232,7 @@
   .exam-links a { transition: var(--motion-colors); }
   .exam-links a:active { transition-duration: 0s; }
 }
-@media (max-width: 760px) {
+@container exam (max-width: 480px) {
   .exam-material-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @container exam (max-width: 860px) {
@@ -235,6 +246,8 @@
   .exam-detail-heading .exam-symbol { width: 46px; height: 46px; border-radius: var(--radius-control); }
   .exam-detail-heading .exam-symbol svg { width: 26px; height: 26px; }
   .exam-detail-status { grid-column: 1 / -1; font-size: 13px; }
+}
+@container exam (max-width: 440px) {
   .exam-detail-heading > .library-detail-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -244,12 +257,29 @@
   .exam-detail-heading .library-detail-actions .management-menu { margin: 0; }
   .exam-detail-heading .management-menu summary { justify-content: center; }
 }
-@media (max-width: 480px) {
-  .exam-material-heading .section-actions { width: 100%; }
-  .exam-material-heading .section-actions button { flex: 1 1 auto; }
-  .exam-material-panel { padding: 16px; }
+@container exam (width < 620px) {
+  .exam-material-heading .section-actions { width: 100%; gap: var(--space-2); }
+  .exam-material-heading .section-actions button { flex: 1 1 auto; padding-inline: 8px; }
+  .exam-material-panel { padding: var(--space-4); }
 }
+@container exam (min-width: 620px) {
+  .exam-material-heading .section-actions { width: auto; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  .content:has(> :is(.exams-page, .exam-detail)) { padding-top: var(--space-3); }
+  .exams-page .exam-heading, .exam-detail-heading { margin-bottom: var(--space-3); }
+  .exams-page .section-head, .exam-material-heading { margin-bottom: var(--space-2); }
+  .exam-card-open { padding: 12px 14px 0; }
+  .exam-card-title { margin-block: 8px 4px; font-size: var(--type-section); }
+  .exam-card-date { margin-bottom: 10px; }
+  .exam-card-footer { min-height: 46px; padding-block: 5px; }
+  .exam-detail-heading { row-gap: var(--space-3); }
+  .exam-detail-heading .page-title { font-size: 22px; }
+  .exam-detail-heading .subject-heading { row-gap: 4px; }
+}
+#exam-form-fields > .field-label:first-child { margin-top: 0; }
 .exam-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.exam-form-grid > div { min-width: 0; }
 .exam-date-control { position: relative; min-width: 0; }
 .dialog .exam-date-control > input { padding-inline-end: 52px; font-variant-numeric: tabular-nums; }
 .exam-date-calendar { position: absolute; inset: 0 0 0 auto; display: grid; place-items: center; width: var(--control-size); border-radius: 0 var(--radius-control) var(--radius-control) 0; color: var(--muted); }
@@ -272,14 +302,14 @@
 .exam-set-choice:has(:checked) { background: var(--accent-subtle); border-color: var(--accent-border); }
 .exam-set-choice:has(:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .exam-form-links-heading { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 20px; }
-.exam-link-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 40px; gap: 8px; align-items: end; margin-top: 12px; }
+.exam-link-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; align-items: end; margin-top: 12px; }
 .exam-link-editor label { display: grid; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.5; }
 .exam-form-error { flex-basis: 100%; margin: 0; color: var(--danger); font-size: 12px; line-height: 1.5; }
 #exam-title:focus { outline: none; }
 @media (hover: hover) { .exam-set-choice:hover:not(:has(:checked)) { background: var(--surface-hover); } }
 @media (max-width: 480px) {
   .exam-form-grid { grid-template-columns: 1fr; gap: 0; }
-  .exam-link-editor { grid-template-columns: minmax(0, 1fr) 44px; }
+  .exam-link-editor { grid-template-columns: minmax(0, 1fr) auto; }
   .exam-link-editor > label { grid-column: 1; }
   .exam-link-editor > button { grid-column: 2; grid-row: 2; }
 }

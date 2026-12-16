@@ -1,8 +1,7 @@
 import { importGuideExamples, frenchImportPrompt } from './import-guide.mjs';
 import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './french-verbs.mjs';
 
-const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeText = value => String(value).replace(/[&<>"']/g, character => entities[character]);
+import { escapeText } from './view-helpers.mjs';
 
 const icons = {
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',

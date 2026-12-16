@@ -106,10 +106,16 @@ body[data-consent-banner] .main-area { padding-bottom: calc(var(--consent-banner
   box-shadow: none;
   animation: none;
 }
-@media (min-width: 681px) {
+@media (min-width: 681px), (min-width: 552px) and (max-height: 480px) {
   .auth-login:has(.consent-banner:not([hidden])) .auth-preview { border-bottom-right-radius: 0; }
 }
-@media (max-width: 680px) {
+@media (min-width: 552px) and (max-width: 680px) and (max-height: 480px) {
+  .consent-banner:not(.consent-banner--notice) { padding: 12px; }
+  .consent-banner-choice { grid-template-columns: minmax(0, 1fr) minmax(248px, 1fr); column-gap: 14px; }
+  .consent-banner-actions .quiet-button { padding-inline: 4px; }
+  .consent-banner-links { column-gap: 8px; }
+}
+@media (max-width: 551px), (max-width: 680px) and (min-height: 481px) {
   .consent-banner { max-width: 440px; padding: 16px 16px 8px; }
   .consent-banner-choice { grid-template-columns: minmax(0, 1fr); }
   .consent-banner-copy { grid-row: auto; margin-bottom: 8px; }

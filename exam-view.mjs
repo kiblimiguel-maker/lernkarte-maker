@@ -2,9 +2,8 @@ import './presentation.js';
 import { itemActions } from './item-menu.mjs';
 import { examDateStatus, createExamSetLookup } from './exams.mjs';
 
-const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-})[character]);
+import { escapeText } from './view-helpers.mjs';
+
 const { subjectCardStyle } = globalThis.WortwerkPresentation;
 
 export function examIcon(size = 20) {

@@ -1,5 +1,4 @@
-const htmlEntities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeText = value => String(value ?? '').replace(/[&<>"']/g, character => htmlEntities[character]);
+import { escapeText } from './view-helpers.mjs';
 
 function conjugationCell({ pronoun, form, separator }) {
   if (!form) return '<span role="cell"></span>';

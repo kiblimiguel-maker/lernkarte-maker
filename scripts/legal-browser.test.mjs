@@ -98,9 +98,13 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     assert.equal(await login.locator('html').getAttribute('data-appearance'), colorScheme);
     assert.ok(signIn.y + signIn.height <= loginPanel.y + 1, 'The banner has its own space below sign-in.');
     assert.ok(loginPanel.x >= 0 && loginPanel.x + loginPanel.width <= viewport.width + 1);
-    if (viewport.width <= 680) {
-      const preview = await login.locator('.auth-preview').boundingBox();
-      assert.ok(loginPanel.y + loginPanel.height <= preview.y + 1, 'Card preview follows the banner on phones.');
+    const preview = await login.locator('.auth-preview').boundingBox();
+    if (viewport.width < 552 || (viewport.width <= 680 && viewport.height > 480)) {
+      assert.ok(loginPanel.y + loginPanel.height <= preview.y + 1, 'In a single column the card preview follows the banner.');
+    } else {
+      assert.ok(preview.y + preview.height <= loginPanel.y + 1, 'In two columns the banner is below both panels.');
+      assert.ok(signIn.x + signIn.width <= preview.x + 1);
+      assert.ok(preview.y >= 0 && preview.y + preview.height <= viewport.height + 1, 'The preview fits in the visible window.');
     }
     if (process.env.QA_SCREENSHOT_DIR) {
       await mkdir(process.env.QA_SCREENSHOT_DIR, {recursive:true});
@@ -215,6 +219,6 @@ try{
   server=await startServer();
   for(const engine of (process.env.QA_ENGINES||'chromium,webkit').split(',')){
     const browser=await playwright[engine].launch(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});
-    try{for(const [viewport,colorScheme,reduced] of [[{width:1366,height:768},'dark',false],[{width:834,height:1112},'light',false],[{width:390,height:740},'light',false],[{width:320,height:568},'dark',true]])await verify(browser,server.origin,engine,viewport,colorScheme,reduced);}finally{await browser.close();}
+    try{for(const [viewport,colorScheme,reduced] of [[{width:1366,height:768},'dark',false],[{width:834,height:1112},'light',false],[{width:390,height:740},'light',false],[{width:320,height:568},'dark',true],[{width:568,height:320},'light',true]])await verify(browser,server.origin,engine,viewport,colorScheme,reduced);}finally{await browser.close();}
   }
 }finally{if(server?.child){server.child.kill();await once(server.child,'exit');}}

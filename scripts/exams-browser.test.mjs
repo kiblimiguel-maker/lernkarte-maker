@@ -72,9 +72,9 @@ async function startServer() {
   throw new Error(`Lokale Testvorschau ist nicht erreichbar: ${startup}`);
 }
 
-async function setup(browser, origin, viewport, reduced, colorScheme) {
+async function setup(browser, origin, viewport, reduced, colorScheme, library = fixture) {
   const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
-  const db = Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
+  const db = Object.fromEntries(Object.entries(library).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   let failFolderWrite = false, failOrganisationWrite = false;
   let pendingOrganisationWrite;
@@ -358,6 +358,18 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     assert.equal(await down.evaluate(el=>document.activeElement===el),true);
 
     const search=page.locator('#card-search');
+    const firstRow=await rows.first().elementHandle();
+    await page.locator('#card-list-more').press('Enter');
+    assert.equal(await rows.count(),103);
+    assert.ok(await firstRow.evaluate(el=>el.isConnected),'Appending retains existing rows');
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.moveCard),'extra-100');
+    await search.fill('Begriff');
+    const match=await rows.first().elementHandle();
+    await search.fill('Begriff ');
+    assert.ok(await match.evaluate(el=>el.isConnected),'Identical results retain their controls');
+    await page.locator('#card-list-more').press('Enter');
+    assert.equal(await rows.count(),102);
+    assert.equal(await page.evaluate(()=>document.activeElement.dataset.moveCard),'extra-101');
     await search.fill('das Wort');
     assert.equal(await rows.count(),1);
     await down.press('Enter');
@@ -373,6 +385,14 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     await click('#import-this');
     await page.fill('#import-text','Buch = livre\n'.repeat(130)+'Fehlerhafte Zeile');
     await click('#import-submit');
+    const edited=page.locator('#import-front-0');
+    await edited.fill('Buch & Heft');
+    const retained=await edited.elementHandle();
+    await page.locator('#import-preview-more').press('Enter');
+    assert.ok(await retained.evaluate(input=>input.isConnected),'Import pagination keeps the edited field');
+    assert.equal(await edited.inputValue(),'Buch & Heft');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'import-front-100');
+    assert.equal(await page.locator('#import-preview .editable-preview').count(),130);
     await click('[data-import-jump="0"]');
     assert.ok(await page.locator('#import-text').evaluate(input=>input.scrollTop>0&&input.scrollTop+input.clientHeight>=input.scrollHeight-2),
       'The selected line must be visible even after a long import');
@@ -928,6 +948,58 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   }finally{await context.close();}
 }
 
+async function verifyResponsiveWorkspace(browser, origin, engine) {
+  const library = structuredClone(fixture);
+  for (const record of [library.subjects[0], library.folders[0], library.sets[0]]) {
+    record.name = 'Informationsverarbeitungstechnologien'.repeat(2);
+  }
+  const { page, context, errors, unexpected } = await setup(browser, origin, { width: 320, height: 568 }, true, 'dark', library);
+  try {
+    const checkWidth = async () => {
+      const clipped = await page.evaluate(() => {
+        const containers = document.querySelectorAll('html, dialog[open], dialog[open] :is(.dialog-body, .dialog-actions)');
+        return [...containers].filter(el => el.scrollWidth > el.clientWidth + 2).map(el => el.id || el.className || el.tagName);
+      });
+      assert.deepEqual(clipped, [], 'Long names must fit the workspace and editor at phone width');
+    };
+    for (const selector of ['[data-open-subject="fr"]', '[data-open-folder="unit"]', '[data-open-set="vocab"]']) {
+      await page.locator(selector).click();
+      await checkWidth();
+    }
+    for (const selector of ['#add-card', '#import-this']) {
+      await page.locator(selector).click();
+      await page.locator('dialog[open]').waitFor();
+      await checkWidth();
+      await page.keyboard.press('Escape');
+      await page.locator('dialog[open]').waitFor({ state: 'hidden' });
+    }
+
+    // A desktop preference must survive the drawer opening in a short landscape window.
+    const resize = async (width, height, label) => {
+      await page.setViewportSize({ width, height });
+      await page.locator(`#navigation-toggle[aria-label="${label}"]`).waitFor();
+    };
+    await resize(834, 1194, 'Seitenleiste ausblenden');
+    assert.ok(await page.locator('#card-search').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16));
+    await page.locator('#navigation-toggle').click();
+    await resize(844, 390, 'Navigation öffnen');
+    await page.locator('#navigation-toggle').click();
+    await page.waitForFunction(() => {
+      const nav = document.querySelector('#app-navigation');
+      const rect = nav.getBoundingClientRect();
+      return nav.getAttribute('aria-modal') === 'true' && !nav.inert && rect.left >= -1 && rect.width > 0 && rect.width < innerWidth;
+    });
+    await resize(834, 1194, 'Seitenleiste einblenden');
+    assert.ok(await page.locator('#app-navigation').evaluate(el => el.inert && !el.hasAttribute('aria-modal')));
+    assert.ok(await page.locator('#card-search').isVisible());
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS', engine, 'phone editors, long labels, tablet controls and landscape navigation');
+  } finally {
+    await context.close();
+  }
+}
+
 let server;
 try{
   server=process.env.QA_BASE_URL?{origin:new URL(process.env.QA_BASE_URL).origin}:await startServer();
@@ -937,6 +1009,7 @@ try{
     const profiles=[[{width:1366,height:768},false,'dark'],[{width:390,height:740},false,'light'],[{width:320,height:568},true,'dark']];
     try{
       await verifyDeckWorkspace(browser,server.origin,engine);
+      await verifyResponsiveWorkspace(browser,server.origin,engine);
       await verifySubjectActions(browser,server.origin,engine);
       await verifyExamPractice(browser,server.origin,engine);
       await verifyExamOrder(browser,server.origin,engine,false);

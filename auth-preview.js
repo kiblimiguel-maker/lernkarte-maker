@@ -43,6 +43,10 @@ tiltAllowed.addEventListener('change', resetTilt);
 preview.addEventListener('click', () => {
   const face = preview.classList.toggle('is-flipped') ? back : front;
   const language = face.querySelector('small').textContent;
-  preview.setAttribute('aria-label', face.querySelector('.auth-preview-action-label').textContent);
-  status.replaceChildren(`${language}. `, face.querySelector('strong').cloneNode(true));
+  // CSS changes face visibility halfway through the turn. The name must
+  // already describe the new action if the user immediately turns it back.
+  const term = face.querySelector('strong');
+  const action = face.querySelector('.auth-preview-action-label').textContent;
+  preview.setAttribute('aria-label', [language, term.textContent, action].join(' '));
+  status.replaceChildren(`${language}. `, term.cloneNode(true));
 });

@@ -46,10 +46,12 @@ export async function loadLibrary(normalize, { client = supabase, storage = brow
   const ticket = loadGuard.begin();
   await writer.flush();
   const user = await loadGuard.verifyOwner(ticket, client, expectedUserId);
+  const assertCurrent = () => loadGuard.assertCurrent(ticket);
   const tableResults = await Promise.all(tables.map(async table => {
-    const rows = await readLibraryRows(client, table, user.id);
+    const rows = await readLibraryRows(client, table, user.id, undefined, assertCurrent);
     return [table, rows];
   }));
+  assertCurrent();
   const rawRows = Object.fromEntries(tableResults);
   const result = libraryFromRows(rawRows);
   const hasRemote = tableResults.some(([, rows]) => rows.length > 0);
@@ -66,7 +68,7 @@ export async function loadLibrary(normalize, { client = supabase, storage = brow
     migrationOwner = 'unavailable';
     console.warn('Lokaler Lernkarten-Cache konnte nicht geprüft werden.', error);
   }
-  const legacy = await claimLegacyCache({ legacyRaw: localRaw, migrationOwner, hasRemote, remote, normalize, persist, userId: user.id, storage, assertCurrent: () => loadGuard.assertCurrent(ticket) });
+  const legacy = await claimLegacyCache({ legacyRaw: localRaw, migrationOwner, hasRemote, remote, normalize, persist, userId: user.id, storage, assertCurrent });
   if (legacy.imported) await loadGuard.verifyOwner(ticket, client, user.id);
   loadGuard.commit(ticket, user.id);
   failedWrites.delete(user.id);

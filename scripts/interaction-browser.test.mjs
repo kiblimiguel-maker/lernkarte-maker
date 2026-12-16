@@ -64,7 +64,15 @@ async function startServer() {
 }
 
 async function setup(browser, origin, viewport, reduced, cards = fixture.cards, library = fixture) {
-  const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme: viewport.width < 800 ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference' });
+  const compact = viewport.width < 800;
+  const context = await browser.newContext({
+    viewport,
+    // Firefox supports small touch viewports, but not Playwright's mobile emulation.
+    isMobile: compact && browser.browserType().name() !== 'firefox',
+    hasTouch: compact,
+    colorScheme: compact ? 'dark' : 'light',
+    reducedMotion: reduced ? 'reduce' : 'no-preference'
+  });
   const db = Object.fromEntries(Object.entries({ ...library, cards }).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   await context.addInitScript(session => {
@@ -86,7 +94,7 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards, 
     if (url.origin === origin && url.pathname === '/' && request.isNavigationRequest()) {
       const response = await route.fetch();
       // Production CSS minification expresses this custom property in seconds.
-      const body = (await response.text()).replace('<head>', '<head><style>:root{--study-flip-duration:.23s!important;--study-step-duration:.16s!important;--study-swipe-duration:.68s!important}</style>');
+      const body = (await response.text()).replace('<head>', '<head><style>:root{--study-flip-duration:.23s!important;--study-step-duration:.16s!important;--study-swipe-duration:.42s!important}</style>');
       return route.fulfill({ response, body });
     }
     if (url.origin === origin) return route.continue();
@@ -744,6 +752,21 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
       const dialog = el.closest('dialog');
       return dialog.scrollWidth <= dialog.clientWidth + 1;
     }), 'Auch ein volles Spielbrett passt in die Breite des Dialogs');
+    if (viewport.width === 320) {
+      await page.setViewportSize({ width: viewport.height, height: viewport.width });
+      const fitsLandscape = await board.evaluate(el => {
+        const dialog = el.closest('dialog').getBoundingClientRect();
+        return [...el.querySelectorAll('button')].every(tile => {
+          const rect = tile.getBoundingClientRect();
+          return rect.top >= dialog.top && rect.bottom <= dialog.bottom &&
+            rect.left >= dialog.left && rect.right <= dialog.right &&
+            rect.width >= 24 && rect.height >= 24;
+        });
+      });
+      assert.ok(fitsLandscape, 'Im kleinen Querformat sind alle 18 Kärtchen ohne Scrollen erreichbar');
+      await page.setViewportSize(viewport);
+      assert.deepEqual(await choices(), first, 'Drehen erhält die laufende Runde und Kartenreihenfolge');
+    }
     await page.keyboard.press('m');
     await page.keyboard.press('ArrowRight');
     const firstTile = board.getByRole('button', { name: first[0] + ', Vorderseite', exact: true });
@@ -870,6 +893,17 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
     assert.ok(await focused(page.locator('#navigation-close')));
   };
   try {
+    const linked = await page.evaluate(() => {
+      const tile = '[data-open-subject="fr"]';
+      const motions = selector => document.querySelector(selector).getAnimations().filter(
+        animation => animation.effect.getKeyframes().some(frame => frame.translate)
+      ).length;
+      document.querySelector(tile).click();
+      const incoming = motions('.subject-heading .subject-icon');
+      document.querySelector('#go-back').click();
+      return [incoming, motions(tile + ' .subject-icon')];
+    });
+    assert.deepEqual(linked, reduced ? [0, 0] : [1, 1], 'Only matching icons travel, including an immediate return');
     if (mobile) {
       await openDrawer();
       const folderToggle = sidebar.locator('[data-sidebar-toggle="fr"]');
@@ -951,7 +985,9 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
       await matches.first().locator('summary').press('Enter');
       const firstPreview = matches.first().getByRole('button', {name:'Lernstapel öffnen'});
       await firstPreview.waitFor();
+      const retained = await matches.nth(2).elementHandle();
       await page.locator('#library-search-more').press('Enter');
+      assert.ok(await retained.evaluate(item => item.isConnected), 'Closed matches are retained as well');
       assert.ok(await firstPreview.isVisible(), 'Loading more matches preserves the expanded card.');
       assert.ok(await matches.nth(100).locator('summary').evaluate(node => node === document.activeElement), 'Keyboard focus moves to the first newly listed card.');
     }
@@ -1031,7 +1067,10 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
         const samples = [.3, .7].map(fraction => {
           for (const animation of animations) animation.currentTime = duration * fraction;
           const face = faces.find(face => getComputedStyle(face).visibility === 'visible');
-          return { visible: visible(), tilt: Math.abs(new DOMMatrix(getComputedStyle(face).transform).m13) };
+          const bounds = face.getBoundingClientRect();
+          const clear = bounds.top >= document.querySelector('#study-progress-track').getBoundingClientRect().bottom
+            && bounds.bottom <= document.querySelector('.study-controls').getBoundingClientRect().top;
+          return { visible: visible(), tilt: Math.abs(new DOMMatrix(getComputedStyle(face).transform).m13), clear };
         });
         for (const animation of animations) animation.finish();
         return { duration, samples, end: visible() };
@@ -1040,9 +1079,50 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
       if (!reduced) {
         assert.deepEqual(flip.samples.map(sample => sample.visible), [[back, !back], [!back, back]]);
         assert.ok(flip.samples.every(sample => sample.tilt > .1), 'Both halves rotate in 3D');
+        assert.ok(flip.samples.every(sample => sample.clear), 'Drehung lässt Fortschritt und Bewertungstasten frei');
       }
       assert.deepEqual(flip.end, [!back, back], 'Only the correct face remains visible');
       assert.equal(await card.getAttribute('aria-pressed'), String(back));
+    }
+    if (!reduced) {
+      const interrupted = await page.evaluate(async () => {
+        const stage = document.querySelector('#study-stage');
+        const active = () => stage.querySelector('.is-active .study-card');
+        const interrupt = async element => {
+          const [animation] = element.getAnimations();
+          const finished = animation.finished;
+          animation.cancel();
+          await Promise.allSettled([finished]);
+        };
+        active().click();
+        for (const face of active().querySelectorAll('.study-face')) {
+          const [turn] = face.getAnimations();
+          turn.pause();
+          turn.currentTime = turn.effect.getTiming().duration * .3;
+        }
+        document.querySelector('#study-next').click();
+        const leaving = stage.querySelector('.is-leaving .study-card-swipe-layer');
+        const outgoingOpacity = getComputedStyle(leaving.querySelector('button')).opacity;
+        const front = getComputedStyle(leaving.querySelector('.study-front'));
+        const heldAngle = front.visibility === 'visible' && Math.abs(new DOMMatrix(front.transform).m13) > .1;
+        const covered = getComputedStyle(active().querySelector('.study-card-inner')).opacity === '0';
+        // Even if only the exit effect is interrupted, the group must settle.
+        await interrupt(leaving);
+        const settled = !stage.querySelector('.is-leaving') && !stage.getAnimations({ subtree: true }).length;
+        const prepared = stage.querySelector('.is-stack .study-copy-main')?.textContent;
+        document.querySelector('#study-prev').click();
+        active().click();
+        const revealed = !stage.querySelector('.is-leaving') && active().getAttribute('aria-pressed') === 'true';
+        const faces = [...active().querySelectorAll('.study-face')];
+        await interrupt(faces[1]);
+        const visible = faces.map(face => getComputedStyle(face).visibility === 'visible');
+        active().click();
+        return { outgoingOpacity, heldAngle, covered, settled, prepared, revealed, visible };
+      });
+      assert.deepEqual(interrupted, {
+        outgoingOpacity: '1', heldAngle: true, covered: true,
+        settled: true, prepared: 'Deutsch 2', revealed: true, visible: [false, true]
+      }, 'Abgebrochene Wechsel und Drehungen zeigen sofort die aktuelle Kartenseite');
     }
     const quick = await page.evaluate(() => {
       const active = () => document.querySelector('.study-card-slot.is-active .study-card');
@@ -1070,7 +1150,7 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(quick.next.front, 'Deutsch 1');
     assert.equal(quick.next.pressed, 'false');
     assert.equal(quick.back.front, 'Deutsch 0');
-    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 680]);
+    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 420]);
     assert.equal(quick.current.front, 'Deutsch 3');
     assert.equal(quick.known, '2');
     assert.equal(quick.missed, '1');

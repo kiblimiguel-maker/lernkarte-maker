@@ -137,7 +137,7 @@ async function verifySignIn(browser, origin, engine, mobile) {
     assert.equal(await back.isVisible(), false);
     if (mobile) await card.tap();
     else { await card.focus(); await page.keyboard.press('Space'); }
-    assert.equal(await card.getAttribute('aria-label'), 'Frage zeigen');
+    assert.ok(await page.getByRole('button', { name: /Französisch\s+le souvenir\s+Frage zeigen/i }).count());
     assert.match(await page.locator('#auth-preview-status').textContent(), /le souvenir/);
     await back.waitFor();
     await front.waitFor({state:'hidden'});
@@ -145,12 +145,12 @@ async function verifySignIn(browser, origin, engine, mobile) {
     await google.click();
     assert.equal(new URL(page.url()).origin, origin, 'Anmeldung ohne Verbindung muss auf der Vorschau bleiben.');
     await error.getByText(/Internetverbindung/).waitFor({timeout:2000});
-    assert.equal(await card.getAttribute('aria-label'), 'Frage zeigen');
+    assert.ok(await page.getByRole('button', { name: /Französisch\s+le souvenir\s+Frage zeigen/i }).count());
     await context.setOffline(false);
     await error.waitFor({state:'hidden', timeout:2000});
     if (mobile) assert.equal(await back.evaluate(el=>getComputedStyle(el).transitionDuration), '0s');
     await card.press('Enter');
-    assert.equal(await card.getAttribute('aria-label'), 'Antwort zeigen');
+    assert.ok(await page.getByRole('button', { name: /Deutsch\s+die Erinnerung\s+Antwort zeigen/i }).count());
     await front.waitFor();
 
     await page.goto(origin+'/?error=access_denied&error_description=User+denied+access');

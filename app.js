@@ -6,9 +6,12 @@ import './model.js';
 import { supabase } from './supabaseClient.js';
 import { showCardVersions } from './card-conflict-view.mjs';
 import { getAnalytics } from './analytics.mjs';
-import { cardListPage, cardsByDeck, recordsById, recordsBySubject, searchLibrary, createSearchPreview } from './library-view.mjs';
+import { createCardList } from './card-list-view.mjs';
+import { escapeText as esc, searchIcon, bindSearchEscape, actionIcon } from './view-helpers.mjs';
+import { cardsByDeck, recordsById, recordsBySubject, searchLibrary, createSearchPreview } from './library-view.mjs';
 import { actionDots, itemActions, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
+import { bindStudyMotion } from './study-motion.mjs';
 import { bindStudyScroll } from './study-scroll.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
@@ -26,9 +29,11 @@ import { DONATIONS_ENABLED, DONATION_PRESETS_CENTS, formatDonationAmount, markDo
 import { isExam, sortedExams, examSets, createExamSetLookup, reorderedExamSetIds, validateExamInput, planExamSubjectChange } from './exams.mjs';
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
+import './guide.css';
+import './study.css';
 import './exam-view.css';
 import './workspace.css';
-import { fillMeter, revealPage, toggleBranch } from './transitions.mjs';
+import { captureNavigation, navigationAnchor, fillMeter, revealPage, switchPanel, toggleBranch } from './transitions.mjs';
 import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
@@ -65,7 +70,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       dialog.querySelector('#f-name, #form-fields textarea, .verb-edit input')?.focus({preventScroll:true});
     }
   }
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
   const id = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const initial = () => ({subjects:[],folders:[],sets:[],cards:[],recent:[],studySessions:{},studyHistory:[]});
   if (!DONATIONS_ENABLED) {
@@ -99,7 +104,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   let examDateInput = null;
   let librarySorting = false, librarySortSaving = false, entitySaving = false, libraryLoading = false;
   let libraryLoadFailed = false;
-  let cardsBySet=new Map(),cardListSetId=null,cardListQuery='',cardListLimit=100,recoveryAwaitingChoice=false;
+  let cardsBySet=new Map(),recoveryAwaitingChoice=false;
+  const cardList=createCardList({cardSideMarkup,save,editCard,deleteCard});
   let librarySearchScope='',librarySearchQuery='',librarySearchLimit=100;
   // Sidebar disclosure is independent from the current library location.
   const expandedSidebarSubjects = new Set();
@@ -261,12 +267,18 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       tile.style.setProperty('--set-back',result.theme.back.surface);
     });
   }
-  let renderedLocation = '';
+  let renderedLocation = '',lastAnchor=null;
   function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
     const changedLocation=location!==renderedLocation;
     if (changedLocation) trackCurrentPage();
     const navigating=changedLocation&&Boolean(renderedLocation);
+    const animatePage=navigating&&!libraryLoading&&!librarySorting&&!document.body.classList.contains('is-organising');
+    const nextAnchor=view==='library'
+      ? navigationAnchor({subject:activeSubject,folder:activeFolder,set:activeSet})
+      : view==='tests'?navigationAnchor({exam:activeExamId}):null;
+    const transition=animatePage?captureNavigation($('#content'),lastAnchor,nextAnchor):null;
+    lastAnchor=nextAnchor;
     const restorePageFocus=navigating&&$('#app-shell').contains(document.activeElement);
     if(renderedLocation==='donations'&&changedLocation&&donationSubmitting)donationCheckoutRequestId=null;
     renderedLocation=location;
@@ -295,9 +307,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     if(changedLocation){
       window.scrollTo({top:0,left:0,behavior:'instant'});
-      if(navigating&&!libraryLoading&&!librarySorting&&!document.body.classList.contains('is-organising')){
-        revealPage($('#content'));
-      }
+      if(animatePage)revealPage($('#content'),transition);
     }
     if((focusDestination||(restorePageFocus&&document.activeElement===document.body))&&!$('dialog[open]')){
       const heading=$('#content h1, #content .empty-state h2');
@@ -324,12 +334,20 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     content.setAttribute('aria-busy',String(libraryLoading||librarySortSaving||examSaving));
   }
   $('.main-navigation [data-view="tests"]').insertAdjacentHTML('afterbegin',examIcon());
+  const viewButtons=document.querySelectorAll('.app-sidebar [data-view]');
+  viewButtons.forEach(button=>button.addEventListener('click',event=>{
+    event.preventDefault();
+    closeNavigation({restoreFocus:false});
+    librarySorting=false;
+    activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;
+    view=button.dataset.view;
+    if(view!=='donations'){donationReturn=null;donationPayment=null}
+    render({focusDestination:true});
+  }));
+  let sidebarMarkup=null;
   function renderNav(){
-    document.querySelectorAll('[data-view]').forEach(button=>button.onclick=event=>{
-      event.preventDefault();closeNavigation({restoreFocus:false});librarySorting=false;activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;view=button.dataset.view;if(view!=='donations'){donationReturn=null;donationPayment=null}render({focusDestination:true});
-    });
     const atLibraryRoot=!activeSubject&&!activeFolder&&!activeSet;
-    document.querySelectorAll('.app-sidebar [data-view]').forEach(button=>{
+    viewButtons.forEach(button=>{
       const navigationView=examReturnId&&activeSet?'tests':view;
       const current=button.dataset.view===navigationView&&(navigationView!=='library'||atLibraryRoot);
       if(current)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
@@ -342,7 +360,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       branch.get(parentId).push(item);
     }
     $('#sidebar-subject-count').textContent=data.subjects.length;
-    $('#sidebar-subjects').innerHTML=data.subjects.map((item,index)=>{
+    const markup=data.subjects.map((item,index)=>{
       const branch=folderBranches.get(item.id),expanded=Boolean(branch)&&expandedSidebarSubjects.has(item.id),listId=`sidebar-folders-${index}`;
       const isCurrent=view==='library'&&activeSubject===item.id&&!activeFolder&&!activeSet;
       const currentBranch=view==='library'&&activeSubject===item.id;
@@ -359,10 +377,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         ${branch?`<div class="sidebar-folder-list" id="${listId}"${expanded?'':' hidden'}>${expanded?sidebarFolders(item.id,branch):''}</div>`:''}
       </div>`;
     }).join('')||'<p class="sidebar-empty">Deine Fächer erscheinen hier.</p>';
-    $('#sidebar-subjects').onclick=event=>{
+    const sidebar=$('#sidebar-subjects');
+    if(sidebarMarkup!==markup){
+      sidebar.innerHTML=markup;
+      sidebarMarkup=markup;
+    }
+    sidebar.onclick=event=>{
       const button=event.target.closest('button');
       if(!button)return;
       if(button.hasAttribute('data-sidebar-toggle')){
+        sidebarMarkup=null; // Disclosure changes the cached markup in place.
         const subjectId=button.dataset.sidebarToggle,expanded=!expandedSidebarSubjects.has(subjectId);
         const list=document.getElementById(button.getAttribute('aria-controls'));
         if(expanded){
@@ -423,7 +447,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       $('[data-exam-practice]')?.addEventListener('click',()=>beginStudy(null,{exam:item,cards:missedCards}));
       $('[data-exam-materials]').onclick=()=>openExamForm(item.id,true);
       $('[data-exam-new-set]').onclick=()=>{activeSubject=item.subjectId;activeFolder=item.id;examReturnId=item.id;formContext={type:'set',defaultSubjectId:item.subjectId,defaultFolderId:item.id};fillForm('set');openFormDialog($('#form-dialog'))};
-      bindSetCards();
     }else{
       activeSubject=null;activeFolder=null;activeSet=null;
       if(!subject(examSubjectFilter))examSubjectFilter='';
@@ -620,11 +643,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     confirmation.append(check,message);
     status.replaceChildren(confirmation);
   }
-  const mobileNavigation=window.matchMedia('(max-width:760px)');
+  const mobileNavigation=window.matchMedia('(max-width:760px), (max-width:960px) and (max-height:500px)');
   let sidebarCollapsed=false;try{sidebarCollapsed=localStorage.getItem('lernkarten-sidebar-collapsed')==='true'}catch{}
-  $('#app-shell').classList.toggle('sidebar-collapsed',sidebarCollapsed);
   const sidebar=$('#app-navigation'),navigationToggle=$('#navigation-toggle');
   function syncNavigation(){
+    // Rotation must not carry the hidden desktop sidebar into the open drawer.
+    $('#app-shell').classList.toggle('sidebar-collapsed',!mobileNavigation.matches&&sidebarCollapsed);
     const open=mobileNavigation.matches&&$('#app-shell').classList.contains('navigation-open');
     sidebar.inert=mobileNavigation.matches?!open:sidebarCollapsed;
     $('.main-area').inert=open;
@@ -640,7 +664,17 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     syncNavigation();
     if(wasOpen&&restoreFocus)navigationToggle.focus({preventScroll:true});
   }
-  $('#navigation-toggle').onclick=()=>{if(!mobileNavigation.matches){sidebarCollapsed=!sidebarCollapsed;$('#app-shell').classList.toggle('sidebar-collapsed',sidebarCollapsed);try{localStorage.setItem('lernkarten-sidebar-collapsed',String(sidebarCollapsed))}catch{}syncNavigation();return}$('#app-shell').classList.add('navigation-open');syncNavigation();$('#navigation-close').focus()};
+  navigationToggle.onclick=()=>{
+    if(mobileNavigation.matches){
+      $('#app-shell').classList.add('navigation-open');
+      syncNavigation();
+      $('#navigation-close').focus();
+      return;
+    }
+    sidebarCollapsed=!sidebarCollapsed;
+    try{localStorage.setItem('lernkarten-sidebar-collapsed',String(sidebarCollapsed))}catch{}
+    syncNavigation();
+  };
   $('#navigation-scrim').onclick=closeNavigation;$('#navigation-close').onclick=closeNavigation;
   mobileNavigation.addEventListener('change',()=>{
     const focused=document.activeElement;
@@ -1523,16 +1557,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(view==='tests')void reorderExamSet(activeExamId,{id:itemId,targetId:target.id,placement});
     else reorderItem(type,itemId,target.id,placement);
   });
-  const searchIcon='<svg class="library-search-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
-  function bindSearchEscape(input){
-    input.addEventListener('keydown',event=>{
-      if(event.key!=='Escape'||!input.value||event.isComposing)return;
-      event.preventDefault();
-      event.stopPropagation();
-      input.value='';
-      input.dispatchEvent(new Event('input',{bubbles:true}));
-    });
-  }
   function renderLibrarySearch(){
     if(activeSet||view==='donations'||librarySorting||!data.subjects.length)return;
     const scope=`${view}:${activeSubject||''}:${activeFolder||''}`;
@@ -1572,7 +1596,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   }
   function cardSearchResults(entries, highlight) {
     if (!entries.length) return '';
-    return `<section class="library-search-group"><h2>Lernkarten <span class="count-label">${entries.length}</span></h2>${entries.map(({item, path}) => {
+    return entries.map(({item, path}) => {
       const examples = [];
       const preview = side => {
         const content = cardSideContent(item, side);
@@ -1584,7 +1608,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         <summary class="library-search-result"><span class="library-search-result-copy"><strong>${preview('front')}</strong><span class="library-card-answer">${preview('back')}</span>${examples.map(text=>`<span class="library-match-example">${text}</span>`).join('')}<small>${esc(path)}</small></span><span class="management-chevron" aria-hidden="true"></span></summary>
         <div class="library-card-preview"></div>
       </details>`;
-    }).join('')}</section>`;
+    }).join('');
   }
 
   function showCardMatch(event) {
@@ -1599,7 +1623,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       <button type="button" class="quiet-button">Lernstapel öffnen</button>`;
     preview.querySelector('button').onclick = () => openLibrarySet(card.setId);
   }
-  function refreshLibrarySearch(){
+  function refreshLibrarySearch(append=false){
     const toolbar=$('.library-search-toolbar'),results=$('.library-search-results');if(!toolbar||!results)return;
     const searching=Boolean(librarySearchQuery.trim());
     for(const child of $('#content').children){
@@ -1614,18 +1638,29 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     $('.library-search-summary').textContent=`${count<found.total?`${count} von `:''}${found.total} Treffer`;
     const highlight=createSearchPreview(librarySearchQuery,esc);
     const group=(entries,type,label)=>entries.length?`<section class="library-search-group"><h2>${label}<span class="count-label">${entries.length}</span></h2>${entries.map(({item,path})=>`<button type="button" class="library-search-result" data-open-${type}="${esc(item.id)}"><span class="library-search-result-icon" style="--dot:${safeColor(item.color)}" aria-hidden="true">${type==='folder'?(isExam(item)?examIcon():folderSymbol()):type==='subject'?'▤':'<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 18H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><rect x="8" y="6" width="13" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>'}</span><span class="library-search-result-copy"><strong>${highlight(item.name)}</strong><small>${highlight(path)}</small></span><span class="library-search-result-kind">${type==='set'?`${countSetCards(item.id)} ${countSetCards(item.id)===1?'Karte':'Karten'}`:type==='subject'?'Fach':isExam(item)?'Test':'Ordner'}</span><span aria-hidden="true">→</span></button>`).join('')}</section>`:'';
-    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+group(found.sets,'set','Lernstapel')+cardSearchResults(found.cards,highlight)+(!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+(count<found.total?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
+    const more=count<found.total;
+    const current=append&&results.querySelector('[data-card-results]');
+    if(current){
+      const offset=current.childElementCount-1; // The first child is the group heading.
+      const previous=current.lastElementChild;
+      current.insertAdjacentHTML('beforeend',cardSearchResults(found.cards.slice(offset),highlight));
+      current.querySelector('.count-label').textContent=found.cards.length;
+      if(!more)$('#library-search-more').remove();
+      previous.nextElementSibling?.querySelector('summary')?.focus();
+      return;
+    }
+    const cards=found.cards.length
+      ? `<section class="library-search-group" data-card-results><h2>Lernkarten <span class="count-label">${found.cards.length}</span></h2>${cardSearchResults(found.cards,highlight)}</section>`
+      : '';
+    results.innerHTML=group(found.subjects,'subject','Fächer')+group(found.folders,'folder','Ordner')+
+      group(found.sets,'set','Lernstapel')+cards+
+      (!found.total?'<div class="library-search-empty"><h2>Keine Treffer</h2><p>Suche nach einem anderen Begriff, Fach oder Ordner.</p></div>':'')+
+      (more?'<button class="quiet-button" type="button" id="library-search-more">Weitere 100 Ergebnisse anzeigen</button>':'');
     $('#library-search-more')?.addEventListener('click', () => {
-      const expanded = [...results.querySelectorAll('details[data-search-card][open]')];
-      librarySearchLimit += 100;
-      refreshLibrarySearch();
-      for (const previous of expanded) {
-        const selector = `details[data-search-card="${CSS.escape(previous.dataset.searchCard)}"]`;
-        results.querySelector(selector)?.replaceWith(previous);
-      }
-      results.querySelectorAll('.library-search-result')[count]?.focus();
+      librarySearchLimit+=100;
+      refreshLibrarySearch(true);
     });
-    bindSubjectCards(results);bindFolderCards(results);bindSetCards(results);
+    if(append)results.querySelectorAll('.library-search-result')[librarySearchLimit-100]?.focus();
   }
   function renderLibrary(){
     activeSubject=null;activeFolder=null;activeSet=null;
@@ -1633,16 +1668,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     $('#content').innerHTML=`<div class="page-heading library-heading"><div><h1 class="page-title">Bibliothek</h1><p class="page-subtitle">${data.subjects.length?`${data.subjects.length} ${data.subjects.length===1?'Fach':'Fächer'} · ${data.sets.length} Lernstapel · ${data.cards.length} ${data.cards.length===1?'Karte':'Karten'}`:'Dein Platz für Fächer und Lernstapel'}</p></div><div class="page-primary-actions"><button class="quiet-button" id="home-add-subject"><span class="create-plus" aria-hidden="true">＋</span> Fach anlegen</button><button class="primary-button" id="home-create-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>${data.subjects.length?`<section class="library-section"><div class="section-head"><h2>Fächer</h2>${data.subjects.length>1?sortingButton():''}</div>${librarySorting?'<p class="sort-instructions">Halte eine Kachel gedrückt und ziehe sie. Mit den Pfeilen kannst du sie ebenfalls verschieben.</p>':''}<div class="subject-grid">${subjectCards}</div></section>`:empty('Deine Bibliothek ist leer','Lege dein erstes Fach an. Dort sammelst du deine Lernstapel.')}`;
     $('#home-add-subject')?.addEventListener('click',()=>openEntity('subject'));
     $('#home-create-set')?.addEventListener('click',()=>openEntity('set'));
-    bindSubjectCards();bindSetCards();
   }
   function empty(title,copy,showLibraryLink=false){
     return `<div class="empty-state"><span class="empty-stack" aria-hidden="true"><span></span><span></span></span><h2>${title}</h2><p>${copy}</p>${showLibraryLink?'<button type="button" class="quiet-button" id="empty-to-library">Zur Bibliothek</button>':''}</div>`;
-  }
-  function bindSubjectCards(root=document){
-    root.querySelectorAll('[data-open-subject]').forEach(element=>{
-      const open=()=>{activeSubject=element.dataset.openSubject;activeExamId=null;examReturnId=null;expandedSidebarSubjects.add(activeSubject);activeFolder=null;activeSet=null;view='library';render()};
-      element.onclick=event=>{if((event.target.closest('button,details')&&event.target.closest('button,details')!==element)||librarySorting)return;open()};element.onkeydown=event=>{if(event.target===element&&!librarySorting&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open()}};
-    });
   }
   function libraryProgressBar(round){
     if(!round)return '<div class="library-progress" aria-hidden="true"><span></span></div>';
@@ -1679,13 +1707,38 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       ${sortControls('set',set,view==='tests'?index:undefined,group?.length)}
     </article>`;
   }
-  function bindSetCards(root=document){
-    root.querySelectorAll('[data-open-set]').forEach(element=>{
-      const open=()=>openLibrarySet(element.dataset.openSet);
-      element.onclick=event=>{if((event.target.closest('button,details')&&event.target.closest('button,details')!==element)||librarySorting)return;open()};element.onkeydown=event=>{if(event.target===element&&!librarySorting&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open()}};
-    });
-    root.querySelectorAll('[data-quick-study]').forEach(button=>button.onclick=event=>{event.stopPropagation();beginStudy(button.dataset.quickStudy)});
-    root.querySelectorAll('[data-quick-edit]').forEach(button=>button.onclick=event=>{event.stopPropagation();openLibrarySet(button.dataset.quickEdit)});
+  // Library grids, exam decks and search results share one activation path.
+  // Nested menus, quick actions and native buttons retain their own semantics.
+  const tileSelector='[data-open-subject],[data-open-folder],[data-open-set]';
+  $('#content').addEventListener('click',event=>{
+    if(event.defaultPrevented)return;
+    const control=event.target.closest('button,details');
+    if(control?.hasAttribute('data-quick-study'))return beginStudy(control.dataset.quickStudy);
+    if(control?.hasAttribute('data-quick-edit'))return openLibrarySet(control.dataset.quickEdit);
+    const tile=event.target.closest(tileSelector);
+    if(tile&&(!control||control===tile))openTile(tile);
+  });
+  $('#content').addEventListener('keydown',event=>{
+    const tile=event.target;
+    if(event.defaultPrevented||event.isComposing||!['Enter',' '].includes(event.key)||
+       !tile.matches(tileSelector)||tile.matches('button'))return;
+    event.preventDefault();
+    if(!event.repeat)openTile(tile);
+  });
+  function openTile(tile){
+    if(librarySorting)return;
+    const {openSet,openSubject,openFolder}=tile.dataset;
+    if(openSet)return openLibrarySet(openSet);
+    const item=openFolder?folder(openFolder):null;
+    if(isExam(item))return openExam(item.id);
+    activeSubject=openSubject||item?.subjectId||null;
+    activeFolder=item?.id||null;
+    if(openSubject||tile.classList.contains('library-search-result'))expandedSidebarSubjects.add(activeSubject);
+    activeExamId=null;
+    examReturnId=null;
+    activeSet=null;
+    view='library';
+    render();
   }
   function openLibrarySet(key){
     const item=setById(key);if(!item)return;
@@ -1708,14 +1761,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function folderCard(item, { sets: count, folders: children }){
     return `<article class="folder-card" ${sortAttributes('folder',item)} ${dropAttributes(item.subjectId,item.id)} tabindex="0" data-open-folder="${esc(item.id)}" style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="folder-icon" data-organise-handle aria-hidden="true">${folderSymbol()}</span><div class="folder-card-copy"><h3>${esc(item.name)}</h3><p>${count} Lernstapel${children?` · ${children} Unterordner`:''}</p></div>${itemActions('folder',item)}${sortControls('folder',item)}</article>`;
   }
-  function bindFolderCards(root=document){
-    root.querySelectorAll('[data-open-folder]').forEach(element=>{
-      const open=()=>{const item=folder(element.dataset.openFolder);if(isExam(item)){openExam(item.id);return}activeExamId=null;examReturnId=null;activeFolder=item?.id;activeSubject=item?.subjectId||null;activeSet=null;view='library';if(element.classList.contains('library-search-result')&&activeSubject)expandedSidebarSubjects.add(activeSubject);render()};
-      element.onclick=event=>{if((event.target.closest('button,details')&&event.target.closest('button,details')!==element)||librarySorting)return;open()};element.onkeydown=event=>{if(event.target===element&&!librarySorting&&(event.key==='Enter'||event.key===' ')){event.preventDefault();open()}};
-    });
-    document.querySelectorAll('[data-edit-folder]').forEach(button=>button.onclick=()=>editEntity('folder',button.dataset.editFolder));
-    document.querySelectorAll('[data-delete-folder]').forEach(button=>button.onclick=()=>deleteFolder(button.dataset.deleteFolder));
-  }
   function backButton(label,dropSubject,dropFolder){
     const destination=esc(label?`Zurück zu ${label}`:'Zurück');
     return `<button type="button" class="back-button" id="go-back" ${dropSubject?dropAttributes(dropSubject,dropFolder):''} aria-label="${destination}" title="${destination}"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 6-6 6 6 6M7 12h12"/></svg></button>`;
@@ -1730,7 +1775,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const looseSection=looseSets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${looseSets.length}</span></h2></div><div class="set-grid">${looseSets.map(setCard).join('')}</div></section>`:'';
     $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${allSets.length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder"><span class="create-plus" aria-hidden="true">＋</span> Ordner anlegen</button><button class="primary-button" id="subject-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSubject=null;activeFolder=null;render()};$('#edit-subject').onclick=()=>editEntity('subject',item.id);$('#delete-subject').onclick=()=>deleteSubject(item.id);$('#add-folder').onclick=()=>openEntity('folder');$('#subject-new-set').onclick=()=>openEntity('set');
-    bindFolderCards();bindSetCards();bindSubjectCards();
   }
   function renderFolder(){
     const item=folder(activeFolder);if(!item){activeFolder=null;return renderSubject()}
@@ -1741,31 +1785,26 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const subfolders=children.length?`<section class="library-section"><div class="section-head"><h2>Unterordner <span class="count-label">${children.length}</span></h2></div>${folderGrid(children,allFolders,allSets)}</section>`:'';
     const stacks=sets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${sets.length}</span></h2></div><div class="set-grid">${sets.map(setCard).join('')}</div></section>`:'';
     $('#content').innerHTML=`<div class="subpage-heading">${backButton(folder(item.parentId)?.name||parent.name,item.subjectId,item.parentId||null)}<div class="subject-heading library-folder-heading" ${dropAttributes(item.subjectId,item.id)} style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="subject-icon" aria-hidden="true">${folderSymbol()}</span><div><div class="page-context">Ordner</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${children.length} Unterordner · ${sets.length} Lernstapel</p></div></div>${libraryDetailActions('folder',item,`<button id="edit-folder-current">Ordner bearbeiten</button><button data-move-item="folder" data-item-id="${esc(item.id)}">Ordner verschieben …</button><button class="danger-action" id="delete-folder-current">Ordner löschen</button>`)}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-subfolder"><span class="create-plus" aria-hidden="true">＋</span> Unterordner</button><button class="primary-button" id="folder-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div>${subfolders}${stacks}${!children.length&&!sets.length?`<div ${dropAttributes(item.subjectId,item.id)}>${empty('Dieser Ordner ist leer','Lege einen Lernstapel oder einen Unterordner an.')}</div>`:''}`;
-    $('#go-back').onclick=()=>{librarySorting=false;activeFolder=item.parentId||null;render()};$('#edit-folder-current').onclick=()=>editEntity('folder',item.id);$('#delete-folder-current').onclick=()=>deleteFolder(item.id);$('#folder-new-set').onclick=()=>openEntity('set');$('#add-subfolder').onclick=()=>openEntity('folder');bindFolderCards();bindSetCards();bindSubjectCards();
+    $('#go-back').onclick=()=>{librarySorting=false;activeFolder=item.parentId||null;render()};$('#edit-folder-current').onclick=()=>editEntity('folder',item.id);$('#delete-folder-current').onclick=()=>deleteFolder(item.id);$('#folder-new-set').onclick=()=>openEntity('set');$('#add-subfolder').onclick=()=>openEntity('folder');
   }
   function renderSet(){
     const item=setById(activeSet);if(!item){activeSet=null;return render()}
     const parent=subject(item.subjectId),parentFolder=folder(item.folderId),cards=setCards(item.id);
-    if(cardListSetId!==item.id){cardListSetId=item.id;cardListQuery='';cardListLimit=100}
     crumbs(libraryCrumbs(item,true));
     const previous=parentFolder?.name||parent?.name;
     const returnExam=folder(examReturnId);
     if(isExam(returnExam))crumbs([{label:'Tests',level:'tests'},{label:returnExam.name,level:'exam',id:returnExam.id},{label:item.name}]);
     const round=window.WortwerkModel.getLastFullRound(item);
     const progress=window.WortwerkModel.getSetProgress(cards);
-    const positions=new Map(cards.map((card,index)=>[card.id,index]));
     const studyLabel=studyActionLabel(item.id);
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,`<button id="edit-set">Lernstapel bearbeiten</button><button data-move-item="set" data-item-id="${esc(item.id)}">Lernstapel verschieben …</button><button id="swap-card-sides" ${cards.length?'':'disabled'}>Vorder- und Rückseiten tauschen</button><button class="danger-action" id="delete-set">Lernstapel löschen</button>`)}</div>${cards.length?studySummary(round,progress,studyLabel):''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?renderCardList(cards,positions):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,`<button id="edit-set">Lernstapel bearbeiten</button><button data-move-item="set" data-item-id="${esc(item.id)}">Lernstapel verschieben …</button><button id="swap-card-sides" ${cards.length?'':'disabled'}>Vorder- und Rückseiten tauschen</button><button class="danger-action" id="delete-set">Lernstapel löschen</button>`)}</div>${cards.length?studySummary(round,progress,studyLabel):''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?cardList.render(item.id,cards):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSet=null;activeFolder=item.folderId||null;render()};$('#edit-set').onclick=()=>editEntity('set',item.id);$('#delete-set').onclick=()=>deleteSet(item.id);$('#start-study')?.addEventListener('click',()=>beginStudy(item.id));$('#reset-progress')?.addEventListener('click',()=>openResetProgress(item.id));$('#swap-card-sides').onclick=()=>swapSetSides(item.id);$('#add-card').onclick=()=>openEntity('card');$('#import-this').onclick=()=>openImport(item.id);
-    bindCardList(cards,positions);bindSubjectCards();
+    if(cards.length)cardList.bind($('#content'),cards);
     if(isExam(returnExam)){
       $('#go-back').setAttribute('aria-label',`Zurück zu ${returnExam.name}`);
       $('#go-back').title=`Zurück zu ${returnExam.name}`;
       $('#go-back').onclick=()=>openExam(returnExam.id);
     }
-  }
-  function actionIcon(path){
-    return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   }
   function studySummary(round,progress,studyLabel){
     const result=round
@@ -1783,106 +1822,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         <button class="icon-button" id="reset-progress" title="Lernfortschritt zurücksetzen" aria-label="Lernfortschritt zurücksetzen">${actionIcon('M3 4v6h6M3.4 10a9 9 0 1 1 1.4 7')}</button>
       </div>
     </section>`;
-  }
-  function pageCount(page){
-    if(!cardListQuery && page.cards.length===page.total)return '';
-    if(page.cards.length===page.total)return `${page.total} Treffer`;
-    return `${page.cards.length} von ${page.total} ${cardListQuery?'Treffern':'Karten'}`;
-  }
-  function renderCardList(cards,positions){
-    const page=cardListPage(cards,cardListQuery,cardListLimit);
-    return `<div class="card-list-toolbar">
-      <label class="card-search">${searchIcon}<span class="sr-only">Lernkarten durchsuchen</span><input type="search" id="card-search" placeholder="Karten durchsuchen" value="${esc(cardListQuery)}"></label>
-      <span class="card-list-count" role="status">${pageCount(page)}</span>
-    </div><div id="card-list-results">${cardRows(page,positions,cards.length)}</div><span id="card-move-status" class="sr-only" role="status"></span>`;
-  }
-  function cardRow(card,index,total){
-    const id=esc(card.id), progress=window.WortwerkModel.getCardProgress(card);
-    const label=progress.state==='secure'?'Sicher':progress.state==='practice'?'Zu üben':'Neu';
-    const attempts=progress.attempts?` · ${progress.attempts} ${progress.attempts===1?'Versuch':'Versuche'}`:'';
-    return `<div class="flash-row" data-card-key="${id}">
-      <div class="term">${cardSideMarkup(card,'front')}<small class="flash-progress" data-state="${esc(progress.state)}">${label}${attempts}</small></div>
-      <div class="definition">${cardSideMarkup(card,'back')}</div>
-      <div class="row-actions">
-        <button data-move-card="${id}" data-direction="-1" aria-label="Karte nach oben verschieben" title="Karte nach oben verschieben" ${index===0?'disabled':''}>${actionIcon('M5 11l7-7 7 7M12 4v16')}</button>
-        <button data-move-card="${id}" data-direction="1" aria-label="Karte nach unten verschieben" title="Karte nach unten verschieben" ${index===total-1?'disabled':''}>${actionIcon('M5 13l7 7 7-7M12 20V4')}</button>
-        <button data-edit-card="${id}" aria-label="Karte bearbeiten" title="Karte bearbeiten">${actionIcon('m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1Z')}</button>
-        <button data-delete-card="${id}" aria-label="Karte löschen" title="Karte löschen">${actionIcon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7')}</button>
-      </div>
-    </div>`;
-  }
-  function cardRows(page,positions,total){
-    if(!page.total)return '<p class="section-note">Keine passenden Karten. Versuche einen anderen Suchbegriff.</p>';
-    return `<div class="card-list-columns" aria-hidden="true"><span>Vorderseite</span><span>Rückseite</span><span></span></div>
-      <div class="card-list">${page.cards.map(card=>cardRow(card,positions.get(card.id),total)).join('')}</div>
-      ${page.cards.length<page.total?'<button type="button" class="quiet-button card-list-more" id="card-list-more">Weitere 100 Karten anzeigen</button>':''}`;
-  }
-  function bindCardList(cards,positions){
-    const search=$('#card-search'),results=$('#card-list-results'),count=$('.card-list-count');
-    if(!search||!results)return;
-    function refresh(){
-      const page=cardListPage(cards,cardListQuery,cardListLimit);
-      results.innerHTML=cardRows(page,positions,cards.length);
-      count.textContent=pageCount(page);
-    }
-    function moveRow(button,key,direction){
-      const from=positions.get(key),to=from+direction;
-      if(!window.WortwerkModel.moveCardInOrder(cards,key,direction,new Date().toISOString()))return;
-      [cards[from],cards[to]]=[cards[to],cards[from]];
-      positions.set(key,to);
-      positions.set(cards[from].id,from);
-      save();
-
-      let row=button.closest('.flash-row'),animateMove;
-      const keyboard=button.matches(':focus-visible');
-      const neighbour=direction>0?row.nextElementSibling:row.previousElementSibling;
-      if(neighbour?.dataset.cardKey===cards[from].id){
-        const rows=[row,neighbour];
-        const before=allowsMotion()?rows.map(node=>node.getBoundingClientRect().top):null;
-        rows.forEach(stopMotion);
-        if(direction>0)neighbour.after(row);
-        else neighbour.before(row);
-        for(const node of rows){
-          const index=positions.get(node.dataset.cardKey);
-          node.querySelector('[data-direction="-1"]').disabled=index===0;
-          node.querySelector('[data-direction="1"]').disabled=index===cards.length-1;
-        }
-        if(before){
-          const offsets=rows.map((node,i)=>before[i]-node.getBoundingClientRect().top);
-          animateMove=()=>rows.forEach((node,i)=>play(node,[{translate:`0 ${offsets[i]}px`},{translate:'0 0'}],190));
-        }
-      }else{
-        // A filtered-out neighbour or a move across the pagination boundary.
-        if(direction>0&&!neighbour&&to>=cardListLimit&&!cardListQuery.trim())cardListLimit+=100;
-        refresh();
-        row=results.querySelector(`[data-card-key="${CSS.escape(key)}"]`);
-      }
-      const target=row?.querySelector(`[data-direction="${direction}"]:enabled`)||row?.querySelector('[data-move-card]:enabled');
-      target?.focus({preventScroll:true});
-      if(keyboard)target?.scrollIntoView({block:'nearest'});
-      animateMove?.();
-      $('#card-move-status').textContent=`Karte auf Position ${to+1} von ${cards.length} verschoben.`;
-    }
-    bindSearchEscape(search);
-    search.oninput=()=>{
-      dissolveSearch(search,cardListQuery);
-      cardListQuery=search.value;cardListLimit=100;refresh();
-    };
-    results.addEventListener('click',event=>{
-      const button=event.target.closest('button');
-      if(!button||button.disabled)return;
-      const {moveCard:move,editCard:edit,deleteCard:remove}=button.dataset;
-      if(move)moveRow(button,move,Number(button.dataset.direction));
-      else if(edit)editCard(edit);
-      else if(remove)deleteCard(remove);
-      else if(button.id==='card-list-more'){
-        const fromKeyboard=event.detail===0;
-        const previousLimit=cardListLimit;
-        cardListLimit+=100;
-        refresh();
-        if(fromKeyboard)results.querySelectorAll('.flash-row')[previousLimit]?.querySelector('button:not(:disabled)')?.focus();
-      }
-    });
   }
   function openEntity(type){formContext={type};fillForm(type);openFormDialog($('#form-dialog'))}
   function editEntity(type,key){formContext={type,key};fillForm(type, type==='subject'?subject(key):type==='folder'?folder(key):setById(key));openFormDialog($('#form-dialog'))}
@@ -2235,9 +2174,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     input.scrollIntoView({block:'center'});
   }
-  function renderImportPreview(){
-    const preview=$('#import-preview'),verbs=importPreviewFormat==='french-verbs';
-    const rows=importRows.slice(0,importPreviewLimit).map((row,index)=>{
+  function importPreviewRows(start=0){
+    const verbs=importPreviewFormat==='french-verbs';
+    return importRows.slice(start,importPreviewLimit).map((row,offset)=>{
+      const index=start+offset;
       if(verbs)return importVerbPreview(row,index);
       const goal=row.requireBullets;
       const frontLabel=goal?'Lernziel':'Vorderseite';
@@ -2264,6 +2204,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
         <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
       </div>`;
     }).join('');
+  }
+  function importPreviewHint(){
+    return `${importPreviewLimit} von ${importRows.length} Karten angezeigt. Alle gültigen Karten werden übernommen.`;
+  }
+  function renderImportPreview(){
+    const preview=$('#import-preview');
     const errors=importErrors.slice(0,100).map((error,index)=>`<div class="preview-line bad">
       <button type="button" class="preview-index" data-import-jump="${index}" aria-label="Zeile ${error.line} im Text bearbeiten">Zeile ${error.line}</button>
       <div class="preview-error"><strong>${esc(error.reason)}</strong><br><code>${esc(error.text)}</code>
@@ -2274,12 +2220,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       <div class="preview-head"><span>IMPORT-VORSCHAU</span><span>${importRows.length} Karten · ${importErrors.length} Fehler</span></div>
       ${errors}
       ${importErrors.length>100?'<p class="field-hint">Die Vorschau zeigt die ersten 100 Fehler. Korrigiere den Text und wähle «Import prüfen».</p>':''}
-      ${rows}
-      ${importRows.length>importPreviewLimit?`<p class="field-hint">${importPreviewLimit} von ${importRows.length} Karten angezeigt. Alle gültigen Karten werden übernommen.</p><button type="button" class="quiet-button" id="import-preview-more">Weitere 100 anzeigen</button>`:''}`:'';
-    $('#import-preview-more')?.addEventListener('click',()=>{
+      ${importPreviewRows()}
+      ${importRows.length>importPreviewLimit?`<p class="field-hint" id="import-preview-hint">${importPreviewHint()}</p><button type="button" class="quiet-button" id="import-preview-more">Weitere 100 anzeigen</button>`:''}`:'';
+    $('#import-preview-more')?.addEventListener('click',event=>{
       const from=importPreviewLimit;
       importPreviewLimit+=100;
-      renderImportPreview();
+      const hint=$('#import-preview-hint');
+      // Preserve edits, undo history and field-level validation in earlier rows.
+      hint.insertAdjacentHTML('beforebegin',importPreviewRows(from));
+      if(importPreviewLimit<importRows.length)hint.textContent=importPreviewHint();
+      else{hint.remove();event.currentTarget.remove()}
       preview.querySelector(`[data-import-front="${from}"],[data-import-remove="${from}"]`)?.focus();
     });
     updateImportActionState();
@@ -2438,24 +2388,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     return save({studyChange:{card,round}});
   }
   let activeSlotIndex = 0;
-  let studyTransition = null;
   const reducedStudyMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
   const showScrollSide = bindStudyScroll($('#study-scroll-more'), reducedStudyMotion);
-  const studyMotion=(()=>{
-    const styles=getComputedStyle(document.documentElement);
-    function duration(name, fallback) {
-      // CSS minification can express durations in seconds. Web Animations takes milliseconds.
-      const value = styles.getPropertyValue(`--study-${name}-duration`).trim();
-      const time = /^(\d*\.?\d+)(ms|s)$/.exec(value);
-      return time ? Number(time[1]) * (time[2] === 's' ? 1000 : 1) : fallback;
-    }
-    return {
-      step: duration('step', 160),
-      swipe: duration('swipe', 680),
-      flip: duration('flip', 230),
-      easing: styles.getPropertyValue('--motion-ease-out').trim() || 'ease-out'
-    };
-  })();
   const studySlots=[0,1].map(idx=>({
       slot:$(`#study-slot-${idx}`),
       swipeLayer:$(`#study-swipe-${idx}`),
@@ -2467,29 +2401,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       backExampleText:$(`#card-back-example-${idx}`),
       feedback:$(`#study-feedback-${idx}`),
       feedbackText:$(`#study-feedback-text-${idx}`),
-      card:null,
-      flipAnimation:null
+      card:null
   }));
   const getSlot=idx=>studySlots[idx];
-  const canAnimateStudy=()=>!reducedStudyMotion.matches&&typeof studySlots[0].slot.animate==='function';
-  function stopStudyTransition(settle=false){
-    if(!studyTransition)return;
-    const {exit,enter,outgoing,nextCardId}=studyTransition;
-    studyTransition=null;
-    exit.onfinish=null;
-    exit.cancel();
-    enter.cancel();
-    if(settle)prepareStudyStack(outgoing,nextCardId);
-  }
-  function stopStudyFlip(slot){
-    slot.flipAnimation?.front.cancel();
-    slot.flipAnimation?.back.cancel();
-    slot.flipAnimation=null;
+  const { stopStudyTransition, stopStudyFlip, animateStudyFlip, animateStudyStep } = bindStudyMotion(prepareStudyStack);
+  function settleStudyMotion() {
+    stopStudyTransition(true);
+    stopStudyFlip();
   }
   reducedStudyMotion.addEventListener('change',event=>{
-    if(!event.matches)return;
-    stopStudyTransition(true);
-    studySlots.forEach(stopStudyFlip);
+    if(event.matches)settleStudyMotion();
   });
   function beginStudy(key,{exam=null,cards=setCards(key)}={}){
     if(!cards.length){toast(exam?'Es gibt keine zuletzt falsch beantworteten Karten.':'Dieses Set enthält noch keine Karten.');return}
@@ -2632,6 +2553,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       }
       studyPairs.start(pairs);
     }
+    switchPanel(studyDialog,previousMode,mode);
     const lostStepFocus = (focused === previousButton || focused === nextButton) && focused.disabled;
     if (mode === 'cards' && (restoreCardFocus || lostStepFocus || (previousMode === 'write' && session.requestedMode === 'write'))) {
       active.button.focus({preventScroll:true});
@@ -2640,39 +2562,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     showScrollSide(mode === 'cards' ? active.frontText.parentElement : null);
     return nextCardId;
   }
-  function animateStudyFlip(slot, from, to) {
-    const timing = {duration: studyMotion.flip * Math.abs(to - from) / 180, easing: 'ease-in-out', fill: 'backwards'};
-    const angles = [from];
-    if (Math.min(from, to) < 90 && Math.max(from, to) > 90) angles.push(90);
-    angles.push(to);
-    function turn(face, back) {
-      const frames = angles.map(angle => ({
-        offset: (angle - from) / (to - from),
-        transform: `perspective(1200px) rotateY(${back ? Math.max(-90, angle - 180) : Math.min(90, angle)}deg)`,
-        visibility: (back ? angle > 90 : angle < 90) ? 'visible' : 'hidden'
-      }));
-      return face.animate(frames, timing);
-    }
-    slot.flipAnimation = {
-      front: turn(slot.inner.querySelector('.study-front'), false),
-      back: turn(slot.inner.querySelector('.study-back'), true),
-      from, to
-    };
-  }
   function flip(){
     if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode!=='cards')return;
-    const previousAngle=session.flipped?180:0;
     session.flipped=!session.flipped;
     const active=getSlot(activeSlotIndex);
     active.inner.classList.toggle('flipped',session.flipped);
-    if(canAnimateStudy()){
-      const moving=active.flipAnimation;
-      const progress=moving?.front.effect.getComputedTiming().progress??0;
-      const from=moving&&moving.front.playState!=='finished'?moving.from+(moving.to-moving.from)*progress:previousAngle;
-      const to=session.flipped?180:0;
-      stopStudyFlip(active);
-      if(Math.abs(to-from)>=1)animateStudyFlip(active,from,to);
-    }
+    animateStudyFlip(active,session.flipped);
     const card=window.WortwerkModel.getStudyCard(session);
     active.button.setAttribute('aria-label',describeCardSide(card,session.flipped?'back':'front'));
     active.button.setAttribute('aria-pressed',String(session.flipped));
@@ -2682,35 +2577,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function showStudyCard(direction,rating=null){
     stopStudyTransition();
     const outgoing=getSlot(activeSlotIndex);
-    const animate=session.requestedMode!=='write'&&canAnimateStudy();
+    const animate=session.requestedMode!=='write'&&allowsMotion();
     const restoreCardFocus=outgoing.button===document.activeElement;
     session.flipped=false;
     activeSlotIndex=1-activeSlotIndex;
     const nextCardId=renderStudyCard({outgoing:animate?outgoing:null,rating,restoreCardFocus});
-    if(!animate)return;
-
-    // Reusing either slot cancels its visual animation before it changes role.
-    // The new card is already active, including for keyboard and touch input.
-    const scored=rating!==null;
-    const timing = {
-      duration: scored ? studyMotion.swipe : studyMotion.step,
-      easing: scored ? 'cubic-bezier(.55,.04,.32,1)' : studyMotion.easing,
-      fill: 'both'
-    };
-    const exitFrames = [{offset: 0, transform: 'translate3d(0, 0, 0) rotate(0deg)', opacity: 1}];
-    // Keep the rating legible during the first part of the swipe.
-    if (scored) exitFrames.push({offset: .58, opacity: 1});
-    exitFrames.push({
-      offset: 1, opacity: 0,
-      transform: `translate3d(${direction * (scored ? 105 : 8)}%, ${scored ? -2 : 0}%, 0) rotate(${scored ? direction * 2 : 0}deg)`
-    });
-    const exit = outgoing.swipeLayer.animate(exitFrames, timing);
-    const enter=getSlot(activeSlotIndex).slot.animate([
-      {transform:`translate3d(${scored?0:-direction*2}%, 8px, 0) scale(.965)`,opacity:.86},
-      {transform:'translate3d(0, 0, 0) scale(1)',opacity:1}
-    ],timing);
-    studyTransition={exit,enter,outgoing,nextCardId};
-    exit.onfinish=()=>{if(studyTransition?.exit===exit)stopStudyTransition(true)};
+    if(animate)animateStudyStep(outgoing,getSlot(activeSlotIndex),direction,rating!==null,nextCardId);
   }
   function moveStudy(delta){
     if(!session||!$('#study-complete').hidden)return false;
@@ -2753,8 +2625,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function finishStudy(){
     if(!session)return;
     showScrollSide();
-    stopStudyTransition(true);
-    studySlots.forEach(stopStudyFlip);
+    settleStudyMotion();
     syncStudySpeech();
     const results=completeCurrentStudyRound();
     const {known,missed,unrated,percentage}=window.WortwerkModel.summarizeResults(results);
@@ -2912,7 +2783,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     speechForms.open=false;
     $('#study-speech-forms-summary').focus();
   });
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&studyDialog.open)studySpeech.stop()});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&studyDialog.open){
+      studySpeech.stop();
+      settleStudyMotion();
+    }
+  });
   studyDialog.addEventListener('close',()=>{if(!studyDialog.open)studySpeech.stop()});
   function syncFullscreenButton(){const active=document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen'),button=$('#study-expand');button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Vollbild verlassen':'Lernmodus im Vollbild öffnen');button.title=active?'Vollbild verlassen':'Vollbild';swapText($('#study-expand-label'),active?'Fenster':'Vollbild')}
   async function toggleStudyFullscreen(){if(document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen')){studyDialog.classList.remove('is-fullscreen');if(document.fullscreenElement===studyDialog){try{await document.exitFullscreen()}catch(error){console.warn('Vollbildmodus konnte nicht beendet werden.',error)}}syncFullscreenButton();return}try{if(studyDialog.requestFullscreen)await studyDialog.requestFullscreen();else studyDialog.classList.add('is-fullscreen')}catch(error){studyDialog.classList.add('is-fullscreen')}syncFullscreenButton()}
@@ -2921,8 +2797,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const setId=session?.setId;
     const examId=session?.examId;
     syncStudySpeech();
-    stopStudyTransition(true);
-    studySlots.forEach(stopStudyFlip);
+    settleStudyMotion();
     if(document.fullscreenElement===studyDialog)document.exitFullscreen().catch(()=>{});
     studyDialog.classList.remove('is-fullscreen');
     studyDialog.close();
@@ -3058,7 +2933,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     activeSubject=null;activeFolder=null;activeSet=null;activeExamId=null;examReturnId=null;
     expandedSidebarSubjects.clear();view='library';renderedLocation='';
     librarySearchScope='';librarySearchQuery='';librarySearchLimit=100;
-    cardListSetId=null;cardListQuery='';cardListLimit=100;
+    cardList.reset();
     examSubjectFilter='';examContext=null;formContext=null;moveContext=null;shareContext=null;resetSetId=null;
     donationReturn=null;donationPayment=null;donationStatusChecking=null;donationSubmitting=false;donationCheckoutRequestId=null;
     librarySorting=false;librarySortSaving=false;libraryLoading=false;libraryLoadFailed=false;
@@ -3070,6 +2945,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     pendingImportFile=null;importSource='text';$('#import-form').reset();
     $('#import-file-name').textContent='TXT · UTF-8';
     resetImportPreview();shareUrlField.value='';
+    sidebarMarkup=null;lastAnchor=null;
     $('#sidebar-subjects').onclick=null;
     for(const element of document.querySelectorAll('#content, #sidebar-subject-count, #sidebar-subjects, #breadcrumbs, #form-fields, #exam-form-fields, #import-set, #move-destination, #move-item-name, #move-origin, #share-item-name, #reset-progress-copy')){
       element.replaceChildren();

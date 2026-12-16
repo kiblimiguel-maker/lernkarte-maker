@@ -1,7 +1,7 @@
 import { applyFixtureCardChanges } from './scripts/card-write-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { normalizeLibrary, reorderLibraryItems, moveLibraryItem, getLibrarySiblings } = createRequire(import.meta.url)('./model.js');
+const { normalizeLibrary, reorderLibraryItems, moveLibraryItem, getLibrarySiblings, updateCardAnswer } = createRequire(import.meta.url)('./model.js');
 import { libraryFromRows, toLibraryRows, claimLegacyCache, createLibraryLoadGuard, createLibraryWriter, createPendingRecovery, deriveRecentStudySets, mergePendingLibrary, deleteStaleRows, LIBRARY_STORAGE_KEY, LEGACY_MIGRATION_KEY, readAllRows, readLibraryRows, userLibraryCacheKey, userLibraryPendingKey } from './repository-core.mjs';
 
 const rows = Array.from({ length: 50_251 }, (_, index) => ({ id: `card-${index}` }));
@@ -44,6 +44,15 @@ const keyedReadClient = {
 assert.deepEqual((await readLibraryRows(keyedReadClient, 'cards', 'owner-a', 3)).map(row => row.id),
   ['card-0', 'card-1', 'card-2', 'card-3', 'card-4', 'card-5']);
 assert.deepEqual(cursors, [undefined, 'card-2', 'card-5'], 'a cursor advances without skipping rows when an earlier record is deleted');
+{
+  const guard = createLibraryLoadGuard();
+  const ticket = guard.begin();
+  const before = cursors.length;
+  const loading = readLibraryRows(keyedReadClient, 'cards', 'owner-a', 3, () => guard.assertCurrent(ticket));
+  guard.reset();
+  await assert.rejects(loading, { code: 'STALE_LIBRARY_LOAD' });
+  assert.equal(cursors.length - before, 1, 'a sign-out during the first page stops subsequent reads');
+}
 await assert.rejects(readLibraryRows({
   from() { return { select() { return this; }, eq() { return this; }, order() { return this; }, async range() { return { data: [{ id: 'bad', data: null }] }; } }; }
 }, 'cards', 'owner-a'), /unvollständigen Serverantwort/);
@@ -409,6 +418,151 @@ for (const action of ['edit', 'insert', 'delete']) {
   await answer(first);
   assert.equal(savedCard('untouched').front, 'updated offline');
   assert.equal(savedCard('first').correctCount, 2);
+}
+// Starting a round must not repeatedly capture every unrelated card while
+// waiting for the first save. Each answer needs a recoverable local draft.
+{
+  const scoped = createLibraryWriter({ client: writerClient });
+  const library = normalizeLibrary({
+    subjects: [{ id: 'burst' }], sets: [{ id: 'burst-set', subjectId: 'burst' }],
+    cards: Array.from({ length: 12 }, (_, i) => ({ id: 'burst-' + i, setId: 'burst-set', front: 'mot' }))
+  });
+  await scoped.save(library, currentUser);
+  const round = { id: 'burst-round', setId: 'burst-set', cardIds: library.cards.map(c => c.id), results: Array(12).fill(null), index: 0 };
+  library.studySessions[round.setId] = round;
+  const untouched = library.cards.at(-1);
+  Object.defineProperty(untouched, 'toJSON', { configurable: true, value: () => assert.fail('fresh round captured unrelated cards') });
+  const before = writes.length, checks = ownerChecks;
+  const drafts = [];
+  const answer = card => scoped.save(library, currentUser, {
+    studyChange: { card, round }, onRecoveryChanges: delta => drafts.push(delta)
+  });
+  const saving = [answer()];
+  for (const card of library.cards.slice(0, 10)) {
+    card.correctCount++;
+    round.results[round.index++] = true;
+    saving.push(answer(card));
+  }
+  assert.deepEqual(drafts.map(delta => delta.studySessions[0].after.index), Array.from({ length: 11 }, (_, i) => i));
+  assert.equal(drafts.at(-1).cards.length, 10);
+  await Promise.all(saving);
+  assert.equal(ownerChecks - checks, 2, 'one owner check per server batch');
+  assert.deepEqual(writes.slice(before).map(({ table, count }) => [table, count]), [['study_sessions', 1], ['cards', 10], ['study_sessions', 1]]);
+  const sessions = remoteTables.get('study_sessions');
+  assert.deepEqual(sessions.get(currentUser + ':' + round.id).data, round);
+  for (const card of library.cards.slice(0, 10)) {
+    assert.deepEqual(remoteTables.get('cards').get(currentUser + ':' + card.id).data, card);
+  }
+  delete untouched.toJSON;
+  const replacement = { ...round, id: 'replacement' };
+  library.studySessions[round.setId] = replacement;
+  await scoped.save(library, currentUser, { studyChange: { round: replacement } });
+  assert.equal(sessions.has(currentUser + ':' + round.id), false, 'replacing an old round still removes its predecessor');
+  assert.equal(sessions.has(currentUser + ':' + replacement.id), true);
+
+  // A committed answer can lose its reply while two corrections wait.
+  // The draft must recognise the committed version and restore the latest.
+  const card = library.cards[0];
+  const grade = count => {
+    card.correctCount = count;
+    return scoped.save(library, currentUser, {
+      studyChange: { card }, onRecoveryChanges: delta => drafts.push(delta)
+    });
+  };
+  loseReplyAfterCommit = true;
+  const lost = assert.rejects(grade(2), /connection lost/);
+  const committed = structuredClone(library);
+  const correction = grade(3);
+  const final = grade(4);
+  const restored = mergePendingLibrary(committed, null, { changes: drafts.at(-1) });
+  assert.equal(restored.cards[0].correctCount, 4);
+  assert.deepEqual(drafts.at(-1).cards[0].intermediate.map(row => row.correctCount), [2],
+    'a superseded correction that never left the queue cannot match a remote edit');
+  await Promise.all([lost, correction, final]);
+  const saved = () => remoteTables.get('cards').get(currentUser + ':' + card.id).data.correctCount;
+  assert.equal(saved(), 4);
+  const first = grade(5), second = grade(6);
+  const flushed = scoped.flush();
+  const overdue = grade(7);
+  card.correctCount = 8;
+  const cancelled = scoped.save(library, currentUser, { studyChange: { card }, isCurrentOwner: () => false });
+  await Promise.all([first, second, flushed, assert.rejects(overdue, /aktive Sitzung/), assert.rejects(cancelled, /aktive Sitzung/)]);
+  assert.equal(saved(), 6, 'a flush separates batches and an invalid owner prevents the entire later batch');
+}
+// Two independent tabs load the same deck. One edits a translation while
+// the other grades multiple cards from the old version in quick succession.
+{
+  const editor = createLibraryWriter({ client: writerClient });
+  const learner = createLibraryWriter({ client: writerClient });
+  const local = normalizeLibrary({
+    subjects: [{ id: 'tabs' }], sets: ['en', 'fr'].map(id => ({ id, subjectId: 'tabs' })),
+    cards: ['one', 'two', 'three', 'un', 'deux'].map((id, i) => ({ id: 'tabs-' + id, setId: i < 3 ? 'en' : 'fr', front: id })),
+    studySessions: { fr: { id: 'tabs-fr', setId: 'fr', index: 0, cardIds: ['tabs-un', 'tabs-deux'], results: [null, null] } }
+  });
+  const server = structuredClone(local);
+  await editor.save(server, currentUser);
+  learner.prime(currentUser, local);
+  server.cards[1].back = 'zwei';
+  server.cards[1].updatedAt = '2026-12-10T08:59:59.000Z';
+  server.studySessions.fr.index = 1;
+  await editor.save(server, currentUser);
+
+  const learnerBackup = createPendingRecovery({ storage });
+  const editorBackup = createPendingRecovery({ storage });
+  const otherToken = editorBackup.stage(currentUser, server);
+  const round = local.studySessions.en = { id: 'tabs-en', setId: 'en', cardIds: local.cards.slice(0, 3).map(c => c.id), results: [null, null, null], index: 0 };
+  const submit = card => {
+    let token;
+    return learner.save(local, currentUser, {
+      studyChange: { round, card },
+      onRecoveryChanges: changes => { token = learnerBackup.stage(currentUser, local, { changes }); }
+    }).then(() => learnerBackup.acknowledge(currentUser, token));
+  };
+  const start = submit();
+  const answers = local.cards.slice(0, 2).map((card, i) => {
+    updateCardAnswer(card, null, i === 0, '2026-12-10T09:00:0' + i + '.000Z');
+    round.results[round.index++] = i === 0;
+    return assert.rejects(submit(card), { code: 'WW409' });
+  });
+  await Promise.all([start, ...answers]);
+  assert.equal(editorBackup.get(currentUser).token, otherToken);
+  assert.equal(learnerBackup.get('another-owner'), null);
+  const draft = learnerBackup.get(currentUser);
+  assert.deepEqual(draft.changes.studySessions.map(entry => entry.after.id), [round.id]);
+  assert.deepEqual(draft.changes.cards.map(entry => entry.after), local.cards.slice(0, 2));
+  const persisted = id => remoteTables.get('study_sessions').get(currentUser + ':' + id).data;
+  assert.deepEqual(persisted('tabs-fr'), server.studySessions.fr, 'an unrelated round changed by another tab remains untouched');
+  server.studySessions.en = persisted(round.id);
+  const restored = mergePendingLibrary(server, null, draft);
+  assert.equal(restored.cards[1].back, 'zwei');
+  assert.deepEqual(restored.studySessions.en, round);
+  for (const [i, card] of restored.cards.slice(0, 2).entries()) {
+    for (const field of ['lastReviewedAt', 'nextReviewAt', 'updatedAt']) assert.equal(card[field], local.cards[i][field]);
+  }
+  const divergent = structuredClone(server);
+  updateCardAnswer(divergent.cards[0], null, false, '2026-12-10T09:00:05.000Z');
+  assert.throws(() => mergePendingLibrary(divergent, null, draft), { code: 'RECOVERY_CONFLICT' });
+  learnerBackup.acknowledge(currentUser, draft.token);
+  editorBackup.acknowledge(currentUser, otherToken);
+}
+// A stale grade in a second deck must not roll back a valid queued answer
+// from the first deck by joining it in the same atomic card request.
+{
+  const scoped = createLibraryWriter({ client: writerClient });
+  const library = normalizeLibrary({
+    subjects: [{ id: 'multi' }], sets: ['multi-a', 'multi-b'].map(id => ({ id, subjectId: 'multi' })),
+    cards: ['multi-a', 'multi-a', 'multi-b'].map((setId, i) => ({ id: 'multi-' + i, setId, front: 'mot' }))
+  });
+  await scoped.save(library, currentUser);
+  const remote = i => remoteTables.get('cards').get(currentUser + ':multi-' + i).data;
+  remote(2).back = 'another tab';
+  const submit = card => {
+    card.correctCount++;
+    return scoped.save(library, currentUser, { studyChange: { card } });
+  };
+  await Promise.all([submit(library.cards[0]), submit(library.cards[1]), assert.rejects(submit(library.cards[2]), { code: 'WW409' })]);
+  assert.equal(remote(1).correctCount, 1);
+  assert.equal(remote(2).back, 'another tab');
 }
 const beforePartialSave = structuredClone(writeLibrary);
 writeLibrary.subjects[0].name = 'partially written subject';
@@ -844,6 +998,42 @@ const recentLibrary = { sets: [{ id: 'from-set', lastStudiedAt: '2026-11-04T10:0
 assert.deepEqual(deriveRecentStudySets(recentLibrary), [{ setId: 'from-set', at: '2026-11-04T10:00:00Z' }, { setId: 'from-session', at: '2026-11-03T10:00:00Z' }, { setId: 'from-history', at: '2026-11-02T10:00:00Z' }], 'recent learning survives reload using persisted set timestamps and legacy session/history fallbacks');
 
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+// A delayed reply may acknowledge only its own token. The next account
+// can use identical IDs without absorbing the old account's queued answers.
+{
+  let owner = 'former';
+  const sent = deferred(), reply = deferred(), calls = [];
+  const backups = createPendingRecovery({ storage });
+  const writer = createLibraryWriter({ client: {
+    auth: { async getUser() { return { data: { user: { id: owner } } }; } },
+    async rpc(_, { p_owner, p_changes }) {
+      calls.push([p_owner, p_changes[0].next.data.correctCount]);
+      sent.resolve();
+      return reply.promise;
+    }
+  } });
+  const original = { id: 'shared', setId: 'deck', correctCount: 0 };
+  for (const id of ['former', 'current']) writer.prime(id, { cards: [original] });
+  const grade = (id, correctCount) => {
+    const card = { ...original, correctCount };
+    let token;
+    return writer.save({ cards: [card] }, id, {
+      studyChange: { card }, isCurrentOwner: () => id === owner,
+      onRecoveryChanges: changes => { token = backups.stage(id, null, { changes }); }
+    }).then(() => backups.acknowledge(id, token));
+  };
+  const first = grade(owner, 1);
+  await sent.promise;
+  const stale = [2, 3].map(count => assert.rejects(grade(owner, count), /aktive Sitzung/));
+  owner = 'current';
+  const current = grade(owner, 7);
+  reply.resolve({ error: null });
+  await Promise.all([first, ...stale, current]);
+  assert.deepEqual(calls, [['former', 1], ['current', 7]]);
+  assert.equal(backups.get('former').changes.cards[0].after.correctCount, 3);
+  assert.equal(backups.get('current'), null);
+  backups.discard('former');
+}
 const loadGuard = createLibraryLoadGuard();
 const authA = deferred();
 const ticketA = loadGuard.begin();
