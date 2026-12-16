@@ -163,6 +163,24 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     resume();
   }
 
+  // A recent tap can clear the browser's pressed state before Space is released.
+  // Activate once on release, and cancel if focus left the tile in between.
+  let spaceTile = null;
+  board.addEventListener('keydown', event => {
+    if (event.key !== ' ' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!event.target.matches('button.pairs-tile:enabled')) return;
+    event.preventDefault();
+    if (!event.repeat) spaceTile = event.target;
+  });
+  board.addEventListener('focusout', () => { spaceTile = null; });
+  board.addEventListener('keyup', event => {
+    if (event.key !== ' ' || !spaceTile) return;
+    const tile = spaceTile;
+    spaceTile = null;
+    event.preventDefault();
+    if (event.target === tile) tile.click();
+  });
+
   board.addEventListener('click', event => {
     const button = event.target.closest('button.pairs-tile');
     if (!button || button.disabled || panel.hidden || game?.status !== 'playing') return;

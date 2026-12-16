@@ -765,7 +765,8 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     assert.ok((await feedback.innerText()).includes(first[0]), 'Die Rückmeldung nennt das ausgewählte Wort');
     await checkPairColours(board, themesByWord);
     assert.deepEqual(await tileGeometry(), initialGeometry, 'Die Auswahl verschiebt oder vergrössert die Karte nicht');
-    await firstTile.press('Space');
+    // Hold Space across the end of touch feedback, including on compact screens.
+    await firstTile.press('Space', { delay: 65 });
     assert.equal(await selected.count(), 0, 'Erneutes Aktivieren wählt die Karte ab');
     assert.equal(await marks.count(), 0);
     await checkPairColours(board, themesByWord);
