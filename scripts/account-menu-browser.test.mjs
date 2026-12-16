@@ -189,29 +189,32 @@ async function verifySignIn(browser, origin, engine, mobile) {
       ));
       assert.deepEqual(moving, Array(3).fill(!reduced), 'The three logo cards shuffle only when motion is allowed.');
       if (!reduced) {
-        const turns = await logo.locator('.boot-card').evaluateAll(cards => {
+        const { turns, logoInFront } = await logo.locator('.boot-card').evaluateAll(cards => {
           const animations = cards.map(card => card.getAnimations()[0]);
           const cycle = animations[0].effect.getTiming().duration;
-          const snapshots = [];
+          const samplesPerTurn = 12;
+          const turns = [];
+          let logoInFront = true;
           for (const animation of animations) animation.pause();
-          for (let step = 0; step <= cards.length; step++) {
-            for (const animation of animations) animation.currentTime = cycle * step / cards.length;
-            snapshots.push(cards.map(card => {
+          for (let step = 0; step <= 2 * samplesPerTurn; step++) {
+            for (const animation of animations) animation.currentTime = cycle * step / (2 * samplesPerTurn);
+            const stack = cards.map(card => ({ card, depth: Number(getComputedStyle(card).zIndex) }))
+              .sort((a, b) => a.depth - b.depth);
+            logoInFront &&= stack[2].card.classList.contains('boot-ink') && stack[2].depth > stack[1].depth;
+            if (step % samplesPerTurn) continue;
+            turns.push(stack.map(({ card, depth }) => {
               const { x, width } = card.getBoundingClientRect();
-              return {
-                name: ['paper', 'blue', 'ink'].find(name => card.classList.contains('boot-' + name)),
-                depth: Number(getComputedStyle(card).zIndex),
-                center: x + width / 2
-              };
-            }).sort((a, b) => a.depth - b.depth));
+              const name = ['paper', 'blue', 'ink'].find(name => card.classList.contains('boot-' + name));
+              return { name, depth, center: x + width / 2 };
+            }));
           }
           for (const animation of animations) animation.play();
-          return snapshots;
+          return { turns, logoInFront };
         });
+        assert.ok(logoInFront, 'The L stays above both moving cards throughout the shuffle.');
         assert.deepEqual(turns.map(stack => stack.map(card => card.name)), [
           ['paper', 'blue', 'ink'],
-          ['ink', 'paper', 'blue'],
-          ['blue', 'ink', 'paper'],
+          ['blue', 'paper', 'ink'],
           ['paper', 'blue', 'ink']
         ], 'Each rear card moves into the middle and the cycle returns to the logo.');
         for (const [back, middle, front] of turns) {
