@@ -1,0 +1,130 @@
+/* Radii are optical sizes. A superellipse needs a longer run along each
+   edge than a circular arc to cut the same distance into the diagonal.
+   Derive nested corners *before* scaling, including the 1px outer stroke. */
+:root {
+  --corner-scale: 1;
+  --corner-compact: 11px;
+  --corner-control: 14px;
+  --corner-card: clamp(20px, 2vw, 23px);
+  --corner-sheet: clamp(26px, 3vw, 32px);
+  --radius-compact: calc(var(--corner-compact) * var(--corner-scale));
+  --radius-control: calc(var(--corner-control) * var(--corner-scale));
+  --radius-card: calc(var(--corner-card) * var(--corner-scale));
+  --radius-dialog: calc(var(--corner-sheet) * var(--corner-scale));
+  --radius-dialog-inner: calc((var(--corner-sheet) - 1px) * var(--corner-scale));
+  --radius-flash: calc(clamp(21px, 2.5vw, 28px) * var(--corner-scale));
+  --radius-menu: calc((var(--corner-compact) + var(--space-1) + 1px) * var(--corner-scale));
+  --radius-segment: calc((var(--corner-control) + var(--space-1) + 1px) * var(--corner-scale));
+  --radius-mode: calc((var(--corner-control) - 4px) * var(--corner-scale));
+  --radius-theme: calc((var(--corner-compact) + var(--space-3) + 1px) * var(--corner-scale));
+  --radius-small: calc(7px * var(--corner-scale));
+}
+
+/* 65% of the way from round (1) to squircle (2) in CSS superellipse
+   space. Exponent 2^1.65 > 2 gives zero curvature at the straight edge.
+   Use the browser's contour for backgrounds, borders, shadows and focus. */
+@supports (corner-shape: superellipse(1.65)) {
+  :root { --corner-scale: 1.48; }
+  :where(
+    button, summary, dialog, .dialog-head h2[tabindex], select, textarea, input:not([type="checkbox"], [type="radio"]),
+    .quiet-button, .primary-button, .skip-link, .file-button, .copy-confirmation, .toast,
+    .auth-panel, .auth-preview, .auth-preview-face, .auth-error, .form-save-error,
+    .sidebar-subject-row, .sidebar-subject-toggle > svg, .sidebar-folder-list,
+    .account-avatar, .account-menu-panel, .management-menu-panel, .item-menu-panel,
+    .subject-card, .folder-card, .set-card, .set-cover, .set-cover span, .empty-state,
+    .empty-stack span, .study-banner, .card-search, .library-search, .library-card-preview dl,
+    .library-drag-slot, .library-drag-status, .library-drag-destinations, [data-drop-folder],
+    .exam-card, .exam-card-subject, .exam-symbol, .exam-material-panel, .exam-links a,
+    .exam-set-choice, .exam-date-control, .exam-date-calendar,
+    .study-mode-switch, .study-deck-base, .study-face, .study-feedback, .study-write-panel,
+    .study-write-feedback, .study-speech-menu, .study-speech-status, .study-speech-button,
+    .pairs-result, .french-verb-card, .french-verb-detailed, .verb-edit,
+    .card-theme-option, .set-theme-option, .card-theme-preview-face, .appearance-preset-chip,
+    .appearance-choice-grid, .appearance-option, .emoji-current, .folder-colour-preview,
+    .guide-tabs, .guide-card-pair, .guide-card-inner, .guide-card, .guide-example, .guide-prompt,
+    .import-app-update, .import-format-options label > span, .import-preview, .preview-index,
+    .donation-panel, .donation-custom-input, .donation-result, .donation-error, .donation-welcome,
+    .settings-reminder-label, .settings-link-list, .card-conflict-versions label,
+    .recovery-notice, .legal-notice, .consent-banner
+  ),
+  .flash-row::before, .appearance-choice-grid::before, .study-mode-switch::before,
+  .guide-tabs::before, .guide-card-pair::before, .auth-preview-stack::before, .auth-preview-stack::after {
+    corner-shape: superellipse(1.65);
+  }
+  /* Keep the scroll cue and the circular overflow control round. */
+  .study-scroll-more, .subject-card .item-menu summary { corner-shape: round; }
+}
+
+/* Resting surfaces keep a small contact shadow; menus, floating cards
+   and dialogs use the two higher elevations in the component styles. */
+:where(.subject-card, .set-card, .folder-card, .exam-card, .study-banner, .study-write-panel,
+       .donation-panel, .exam-material-panel, .donation-welcome, .primary-button:enabled,
+       .guide-tabs, .appearance-choice-grid, .study-mode-switch) {
+  box-shadow: var(--shadow-rest);
+}
+
+/* WebKit and other engines with shape() but no corner-shape. Two mirrored
+   cubics per corner. Their first three points are collinear at the edges
+   (zero curvature); the two halves meet with equal tangent and curvature.
+   Only shape the paint, never the actual controls, menus or focus rings. */
+@supports (clip-path: shape(from 0 0, hline to 1px, close)) and (not (corner-shape: superellipse(1.65))) {
+  @media (forced-colors: none) {
+    /* Only opaque, single-stroke surfaces with unused pseudo-elements.
+       The backing layer inherits the live border colour and the inset
+       layer paints the fill. The original element still casts the shadow. */
+    :where(.subject-card, .set-card, .folder-card, .exam-card, .study-banner, .auth-panel, .dialog,
+           .donation-panel, .exam-material-panel, .auth-preview-face, .guide-card, .pairs-result,
+           .study-write-panel, .study-face, .study-feedback, .study-deck-base, .library-search,
+           .card-search, .back-button, .account-menu summary, .management-menu summary,
+           .legal-notice, .donation-amount-option, .answer-button:enabled,
+           :is(.primary-button, .google-button):not([aria-busy="true"], form[aria-busy="true"] *)) {
+      --curve: var(--radius-card);
+      isolation: isolate;
+      &:where(.auth-panel, .dialog) { --curve: var(--radius-dialog); }
+      &:where(.guide-card, .study-write-panel, .study-face, .study-feedback, .study-deck-base) {
+        --curve: var(--radius-flash);
+      }
+      &:where(.library-search, .card-search, button, summary) { --curve: var(--radius-control); }
+      &:where(:not(dialog, .study-face, .study-feedback, .study-deck-base)) { position: relative; }
+
+      &::before, &::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+        pointer-events: none;
+        background: inherit;
+        /* One unit is a fifth of the 1.48x corner run. */
+        --u: calc((var(--curve) - 1px) * .296);
+        --v: calc(2 * var(--u));
+        --w: calc(3 * var(--u));
+        --q: calc(4 * var(--u));
+        --run: calc(5 * var(--u));
+        --end: calc(100% - var(--run));
+        clip-path: shape(from var(--run) 0,
+          hline to var(--end),
+          curve by var(--q) var(--u) with var(--v) 0 / var(--w) 0,
+          smooth by var(--u) var(--q) with var(--u) var(--v),
+          vline to var(--end),
+          curve by calc(-1 * var(--u)) var(--q) with 0 var(--v) / 0 var(--w),
+          smooth by calc(-1 * var(--q)) var(--u) with calc(-1 * var(--v)) var(--u),
+          hline to var(--run),
+          curve by calc(-1 * var(--q)) calc(-1 * var(--u)) with calc(-1 * var(--v)) 0 / calc(-1 * var(--w)) 0,
+          smooth by calc(-1 * var(--u)) calc(-1 * var(--q)) with calc(-1 * var(--u)) calc(-1 * var(--v)),
+          vline to var(--run),
+          curve by var(--u) calc(-1 * var(--q)) with 0 calc(-1 * var(--v)) / 0 calc(-1 * var(--w)),
+          smooth by var(--q) calc(-1 * var(--u)) with var(--v) calc(-1 * var(--u)), close);
+      }
+      &::before {
+        --u: calc(var(--curve) * .296);
+        inset: -1px;
+        border: calc(var(--curve) * .35 + 1px) solid;
+        border-color: inherit;
+      }
+    }
+    /* Allow the outline to reach the outer edge. Only the form contents
+       scroll. Keep the native dialog and its backdrop in the top layer. */
+    .subject-card[data-open-subject], .subject-card.subject-card-preview, dialog.dialog { overflow: visible; }
+    dialog.dialog > form { overflow: hidden; border-radius: var(--radius-dialog-inner); }
+  }
+}

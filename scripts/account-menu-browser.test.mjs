@@ -122,6 +122,18 @@ async function verifySignIn(browser, origin, engine, mobile) {
   try {
     const front = card.locator('.auth-preview-face:first-child'), back = card.locator('.auth-preview-answer');
     await front.waitFor();
+    const continuousCorners = await page.evaluate(() => {
+      const surfaces = document.querySelectorAll('.auth-login, .auth-preview-face, #google-sign-in');
+      if (CSS.supports('corner-shape: superellipse(1.65)')) {
+        return [...surfaces].every(el => getComputedStyle(el).cornerShape.startsWith('superellipse('));
+      }
+      if (!CSS.supports('clip-path: shape(from 0 0, hline to 1px, close)') || matchMedia('(forced-colors: active)').matches) return true;
+      return [...surfaces].every(el => ['::before', '::after'].every(pseudo => {
+        const style = getComputedStyle(el, pseudo);
+        return style.clipPath.startsWith('shape(') && style.pointerEvents === 'none';
+      }));
+    });
+    assert.ok(continuousCorners, 'Anmeldung, Karten und Anmeldebutton behalten ihre durchgehenden Kurven.');
     assert.equal(await back.isVisible(), false);
     if (mobile) await card.tap();
     else { await card.focus(); await page.keyboard.press('Space'); }

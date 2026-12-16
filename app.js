@@ -913,6 +913,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const top=viewport?.offsetTop??0;
     const bottom=top+(viewport?.height??window.innerHeight);
     const visibleTop=Math.max(top,$('.topbar').getBoundingClientRect().bottom);
+    // Keep the full menu on screen even when it is wider than the first tile.
+    // offsetWidth is unaffected by the opening scale animation.
+    const left=viewport?.offsetLeft??0;
+    const right=left+(viewport?.width??window.innerWidth);
+    const menuRight=Math.max(left+12+panel.offsetWidth,Math.min(trigger.right,right-12));
+    panel.style.right=(trigger.right-menuRight)+'px';
     // A context click can target the lower half of a partly scrolled tile.
     const shift=Math.max(visibleTop+2-trigger.bottom,Math.min(0,bottom-2-trigger.top));
     panel.style.marginBlockStart=shift>0?shift+'px':'';

@@ -165,10 +165,6 @@
 #reset-progress { width: 44px; height: 44px; }
 .learning-progress-copy .library-progress { max-width: none; }
 .library-heading ~ .library-section .section-head { align-items: center; }
-.dialog select:not([multiple]):not([size]) { display: block; height: var(--control-size); appearance: none; -webkit-appearance: none; padding-inline-end: 36px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
-@media (forced-colors: active) {
-  .dialog select:not([multiple]):not([size]) { appearance: auto; background-image: none; }
-}
 
 /* Keep medium windows with an open sidebar as readable as a phone. */
 @media (min-width: 681px) and (max-width: 1050px) {

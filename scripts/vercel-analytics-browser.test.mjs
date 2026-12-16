@@ -21,7 +21,7 @@ const sources = new Map();
 for (const module of ['vercel-analytics.mjs', 'legal-ui.mjs', 'legal-config.mjs', 'legal-public-notices.mjs']) {
   sources.set('/' + module, await readFile(new URL(module, root), 'utf8'));
 }
-for (const stylesheet of ['app.css', 'legal-ui.css']) {
+for (const stylesheet of ['app.css', 'surfaces.css', 'legal-ui.css']) {
   sources.set('/' + stylesheet, await readFile(new URL(stylesheet, root), 'utf8'));
 }
 sources.set('/vercel-loader.mjs', await readFile(new URL(import.meta.resolve('@vercel/analytics')), 'utf8'));

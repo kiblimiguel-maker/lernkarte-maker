@@ -618,6 +618,13 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   const screenshot=async name=>{if(process.env.QA_SCREENSHOT_DIR){await mkdir(process.env.QA_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:resolve(process.env.QA_SCREENSHOT_DIR,`exams-${engine}-${viewport.width}-${name}.png`),fullPage:true,animations:'disabled'});}};
   try{
     assert.equal(await page.locator('[data-view="recent"]').count(),0);
+    // In the two-column phone layout a menu is wider than its subject tile.
+    for(const menu of await page.locator('.subject-grid .item-menu').all()){
+      await menu.locator('summary').click();
+      const bounds=await menu.locator('.item-menu-panel').boundingBox();
+      assert.ok(bounds.x>=0&&bounds.x+bounds.width<=viewport.width,'Both edges of the subject menu must be visible.');
+      await menu.locator('summary').click();
+    }
     await navigate('guide');
     await verifyGuide(page,viewport,noOverflow);
     await testsNav();await page.locator('[data-exam-create]').first().click();

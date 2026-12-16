@@ -180,6 +180,8 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     await close();
 
     await open('contact');
+    assert.ok(await page.locator('#legal-contact-category').evaluate(el => el.offsetHeight >= 44),
+      'The signed-out topic selector must keep its full touch target, including in WebKit.');
     await page.locator('#legal-contact-category').selectOption('Auskunft über meine Daten');
     const access = await mail();
     assert.equal(access.pathname, privacyEmail);

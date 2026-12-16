@@ -102,7 +102,7 @@ body[data-consent-banner] .main-area { padding-bottom: calc(var(--consent-banner
   padding-inline: clamp(24px, 4vw, 42px);
   border: 0;
   border-top: 1px solid var(--line);
-  border-radius: 0 0 var(--radius-dialog) var(--radius-dialog);
+  border-radius: 0 0 var(--radius-dialog-inner) var(--radius-dialog-inner);
   box-shadow: none;
   animation: none;
 }

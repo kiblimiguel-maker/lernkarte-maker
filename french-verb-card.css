@@ -6,7 +6,7 @@
   min-width: 0;
   width: 100%;
   border: 1px solid var(--verb-divider);
-  border-radius: 8px;
+  border-radius: var(--radius-compact);
   font-size: 13px;
   font-weight: 450;
   line-height: 1.35;
@@ -101,7 +101,7 @@
   --verb-spacing: clamp(6px, 1.35vh, 14px);
   --verb-inset: clamp(8px, 2.7cqi, 22px);
   font-size: clamp(14px, min(2vw, 3.2vh), 25px);
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 .study-back .french-verb-heading { font-size: 1.08em; }
 .study-back .french-verb-meta > * { padding-inline-end: 6px; }

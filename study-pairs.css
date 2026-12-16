@@ -72,7 +72,7 @@
   min-height: clamp(72px, 13vh, 106px);
   padding: 18px 5px var(--space-3);
   border: 1px solid var(--tile-edge);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-menu);
   background: var(--tile-surface);
   color: var(--tile-ink);
   box-shadow: inset 0 -2px 0 var(--tile-edge);
