@@ -20,6 +20,23 @@
 
   const themes = [
     {
+      id: 'ion-blue-drift-silver',
+      name: 'Ion Blue · Drift Silver',
+      description: 'Klares Blau und kühles Silber',
+      front: {
+        surface: '#4FC3F7', text: '#0B0D10', muted: '#0B0D10', border: '#31A9E1',
+        'gender-masculine': '#004580', 'gender-feminine': '#8B142D'
+      },
+      back: { surface: '#DDE3EA', border: '#C6D0D6', ...onLight }
+    },
+    {
+      id: 'wortwerk-original',
+      name: 'Original',
+      description: 'Das ursprüngliche helle Kartendesign',
+      front: { surface: '#DDE3EA', border: '#C6D0D6', ...onLight },
+      back: { surface: '#EAF2F8', border: '#C6D0D6', ...onLight }
+    },
+    {
       id: 'graphite',
       name: 'Graphite',
       description: 'Graphit und gedämpftes Schieferblau',
@@ -33,21 +50,32 @@
       }
     },
     {
-      id: 'wortwerk-original',
-      name: 'Original',
-      description: 'Das ursprüngliche helle Kartendesign',
-      front: { surface: '#DDE3EA', border: '#C6D0D6', ...onLight },
-      back: { surface: '#EAF2F8', border: '#C6D0D6', ...onLight }
+      id: 'lilac-lagoon',
+      name: 'Lilac · Lagoon',
+      description: 'Flieder und helles Lagunentürkis',
+      front: { surface: '#C6B4FF', border: '#A995DF', ...onMidtone },
+      back: { surface: '#A3EFEE', border: '#7CD0CE', ...onLight }
     },
     {
-      id: 'ultra-violet-soft-apricot',
-      name: 'Ultra Violet · Soft Apricot',
-      description: 'Violett und warmes Apricot',
-      front: {
-        surface: '#6A00F4', text: '#FFFFFF', muted: '#FFFFFF', border: '#8A3BEA',
-        'gender-masculine': '#B7DAFF', 'gender-feminine': '#FFC2C9'
-      },
-      back: { surface: '#FFD6A5', border: '#E7BD86', ...onLight }
+      id: 'butter-cornflower',
+      name: 'Butter · Cornflower',
+      description: 'Buttergelb und Kornblumenblau',
+      front: { surface: '#FFF0A8', border: '#E4D185', ...onLight },
+      back: { surface: '#9FBCFF', border: '#7C9FE4', ...onMidtone }
+    },
+    {
+      id: 'platinum-photo-blue',
+      name: 'Platinum · Photo Blue',
+      description: 'Helles Platin und frisches Türkis',
+      front: { surface: '#E2F3F4', border: '#BBDADC', ...onLight },
+      back: { surface: '#6DC7D1', border: '#51AAB5', ...onMidtone }
+    },
+    {
+      id: 'traum',
+      name: 'Traum',
+      description: 'Zartes Rosa und Himmelblau',
+      front: { surface: '#FFDEFD', border: '#E6BDDF', ...onLight },
+      back: { surface: '#B5D3FF', border: '#91B4E7', ...onMidtone }
     },
     {
       id: 'sky-mint-graphite',
@@ -60,47 +88,21 @@
       }
     },
     {
-      id: 'ion-blue-drift-silver',
-      name: 'Ion Blue · Drift Silver',
-      description: 'Klares Blau und kühles Silber',
+      id: 'ultra-violet-soft-apricot',
+      name: 'Ultra Violet · Soft Apricot',
+      description: 'Violett und warmes Apricot',
       front: {
-        surface: '#4FC3F7', text: '#0B0D10', muted: '#0B0D10', border: '#31A9E1',
-        'gender-masculine': '#004580', 'gender-feminine': '#8B142D'
+        surface: '#6A00F4', text: '#FFFFFF', muted: '#FFFFFF', border: '#8A3BEA',
+        'gender-masculine': '#B7DAFF', 'gender-feminine': '#FFC2C9'
       },
-      back: { surface: '#DDE3EA', border: '#C6D0D6', ...onLight }
+      back: { surface: '#FFD6A5', border: '#E7BD86', ...onLight }
     },
     {
-      id: 'plasma-magenta-core-black',
-      name: 'Plasma Magenta · Core Black',
-      description: 'Leuchtendes Magenta und tiefes Schwarz',
-      front: {
-        surface: '#E445FF', text: '#0B0D10', muted: '#0B0D10', border: '#C82FE1',
-        'gender-masculine': '#001A69', 'gender-feminine': '#500016'
-      },
-      back: {
-        surface: '#141418', text: '#FFFFFF', muted: '#FFFFFF', border: '#34343B',
-        'gender-masculine': '#66B7FF', 'gender-feminine': '#FF7086'
-      }
-    },
-    {
-      id: 'lunar-navy-pearl-silver',
-      name: 'Lunar Navy · Pearl Silver',
-      description: 'Nächtliches Marineblau und sanftes Silber',
-      front: {
-        surface: '#111827', text: '#FFFFFF', muted: '#FFFFFF', border: '#30394A',
-        'gender-masculine': '#66B7FF', 'gender-feminine': '#FF7086'
-      },
-      back: { surface: '#E7E5E0', border: '#D0CDC7', ...onLight }
-    },
-    {
-      id: 'tide-teal-mist-gray',
-      name: 'Tide Teal · Mist Gray',
-      description: 'Ruhiges Teal und kühles Nebelgrau',
-      front: {
-        surface: '#5FA6A6', text: '#0B0D10', muted: '#0B0D10', border: '#4B9292',
-        'gender-masculine': '#001F80', 'gender-feminine': '#63001A'
-      },
-      back: { surface: '#E6EBEA', border: '#CFD6D5', ...onLight }
+      id: 'vanilla-moonstone',
+      name: 'Vanilla · Moonstone',
+      description: 'Warme Vanille und kühles Blaugrau',
+      front: { surface: '#F3E7D3', border: '#D9CBB4', ...onLight },
+      back: { surface: '#A7B8C7', border: '#899FB3', ...onMidtone }
     },
     {
       id: 'muted-blush-clay-beige',
@@ -123,6 +125,16 @@
       back: { surface: '#E3E0DB', border: '#CECBC6', ...onLight }
     },
     {
+      id: 'tide-teal-mist-gray',
+      name: 'Tide Teal · Mist Gray',
+      description: 'Ruhiges Teal und kühles Nebelgrau',
+      front: {
+        surface: '#5FA6A6', text: '#0B0D10', muted: '#0B0D10', border: '#4B9292',
+        'gender-masculine': '#001F80', 'gender-feminine': '#63001A'
+      },
+      back: { surface: '#E6EBEA', border: '#CFD6D5', ...onLight }
+    },
+    {
       id: 'burnt-umber-sand-light',
       name: 'Burnt Umber · Sand Light',
       description: 'Warmes Umbra und heller Sand',
@@ -133,32 +145,14 @@
       back: { surface: '#E6D3B1', border: '#D3BE98', ...onLight }
     },
     {
-      id: 'traum',
-      name: 'Traum',
-      description: 'Zartes Rosa und Himmelblau',
-      front: { surface: '#FFDEFD', border: '#E6BDDF', ...onLight },
-      back: { surface: '#B5D3FF', border: '#91B4E7', ...onMidtone }
-    },
-    {
-      id: 'arctic-blue-signal-black',
-      name: 'Arctic Blue · Signal Black',
-      description: 'Eisblau und tiefes Schwarz',
-      front: { surface: '#B8E7FF', border: '#95C9E6', ...onLight },
-      back: { surface: '#111111', border: '#383838', ...onDark }
-    },
-    {
-      id: 'platinum-photo-blue',
-      name: 'Platinum · Photo Blue',
-      description: 'Helles Platin und frisches Türkis',
-      front: { surface: '#E2F3F4', border: '#BBDADC', ...onLight },
-      back: { surface: '#6DC7D1', border: '#51AAB5', ...onMidtone }
-    },
-    {
-      id: 'vanilla-moonstone',
-      name: 'Vanilla · Moonstone',
-      description: 'Warme Vanille und kühles Blaugrau',
-      front: { surface: '#F3E7D3', border: '#D9CBB4', ...onLight },
-      back: { surface: '#A7B8C7', border: '#899FB3', ...onMidtone }
+      id: 'lunar-navy-pearl-silver',
+      name: 'Lunar Navy · Pearl Silver',
+      description: 'Nächtliches Marineblau und sanftes Silber',
+      front: {
+        surface: '#111827', text: '#FFFFFF', muted: '#FFFFFF', border: '#30394A',
+        'gender-masculine': '#66B7FF', 'gender-feminine': '#FF7086'
+      },
+      back: { surface: '#E7E5E0', border: '#D0CDC7', ...onLight }
     },
     {
       id: 'nobel-peacock-blue',
@@ -178,6 +172,13 @@
       back: { surface: '#02306E', border: '#2B548E', ...onDark }
     },
     {
+      id: 'arctic-blue-signal-black',
+      name: 'Arctic Blue · Signal Black',
+      description: 'Eisblau und tiefes Schwarz',
+      front: { surface: '#B8E7FF', border: '#95C9E6', ...onLight },
+      back: { surface: '#111111', border: '#383838', ...onDark }
+    },
+    {
       id: 'titanium-jet-black',
       name: 'Titanium · Jet Black',
       description: 'Titangrau und kühles Schwarz',
@@ -185,11 +186,17 @@
       back: { surface: '#151619', border: '#3A3C42', ...onDark }
     },
     {
-      id: 'lilac-lagoon',
-      name: 'Lilac · Lagoon',
-      description: 'Flieder und helles Lagunentürkis',
-      front: { surface: '#C6B4FF', border: '#A995DF', ...onMidtone },
-      back: { surface: '#A3EFEE', border: '#7CD0CE', ...onLight }
+      id: 'plasma-magenta-core-black',
+      name: 'Plasma Magenta · Core Black',
+      description: 'Leuchtendes Magenta und tiefes Schwarz',
+      front: {
+        surface: '#E445FF', text: '#0B0D10', muted: '#0B0D10', border: '#C82FE1',
+        'gender-masculine': '#001A69', 'gender-feminine': '#500016'
+      },
+      back: {
+        surface: '#141418', text: '#FFFFFF', muted: '#FFFFFF', border: '#34343B',
+        'gender-masculine': '#66B7FF', 'gender-feminine': '#FF7086'
+      }
     },
     {
       id: 'obsidian-midnight-plum',
@@ -197,13 +204,6 @@
       description: 'Obsidian und dunkles Pflaumenviolett',
       front: { surface: '#19191F', border: '#3C3C45', ...onDark },
       back: { surface: '#492750', border: '#704775', ...onDark }
-    },
-    {
-      id: 'butter-cornflower',
-      name: 'Butter · Cornflower',
-      description: 'Buttergelb und Kornblumenblau',
-      front: { surface: '#FFF0A8', border: '#E4D185', ...onLight },
-      back: { surface: '#9FBCFF', border: '#7C9FE4', ...onMidtone }
     }
   ];
 

@@ -36,28 +36,29 @@ const mint = themes.find(theme => theme.id === 'sky-mint-graphite');
 const ion = themes.find(theme => theme.id === 'ion-blue-drift-silver');
 assert.equal(DEFAULT_THEME_ID, ion.id, 'Ion Blue · Drift Silver is the default');
 assert.equal(new Set(themes.map(theme => theme.id)).size, themes.length, 'each design has a unique selection value');
-assert.deepEqual(themes.filter(theme => theme !== graphite).map(theme => [theme.front.surface, theme.back.surface]), [
-  ['#DDE3EA', '#EAF2F8'],
-  ['#6A00F4', '#FFD6A5'],
-  ['#B8F7E4', '#25272C'],
-  ['#4FC3F7', '#DDE3EA'],
-  ['#E445FF', '#141418'],
-  ['#111827', '#E7E5E0'],
-  ['#5FA6A6', '#E6EBEA'],
-  ['#D8A7A9', '#E6D7C8'],
-  ['#B5A8B8', '#E3E0DB'],
-  ['#7A3E2D', '#E6D3B1'],
-  ['#FFDEFD', '#B5D3FF'],
-  ['#B8E7FF', '#111111'],
-  ['#E2F3F4', '#6DC7D1'],
-  ['#F3E7D3', '#A7B8C7'],
-  ['#B8AEB8', '#005E99'],
-  ['#FACFCE', '#02306E'],
-  ['#BBC3CE', '#151619'],
-  ['#C6B4FF', '#A3EFEE'],
-  ['#19191F', '#492750'],
-  ['#FFF0A8', '#9FBCFF']
-]);
+assert.deepEqual(themes.map(({ id, front, back }) => [id, front.surface, back.surface]), [
+  ['ion-blue-drift-silver', '#4FC3F7', '#DDE3EA'],
+  ['wortwerk-original', '#DDE3EA', '#EAF2F8'],
+  ['graphite', '#242A33', '#26344A'],
+  ['lilac-lagoon', '#C6B4FF', '#A3EFEE'],
+  ['butter-cornflower', '#FFF0A8', '#9FBCFF'],
+  ['platinum-photo-blue', '#E2F3F4', '#6DC7D1'],
+  ['traum', '#FFDEFD', '#B5D3FF'],
+  ['sky-mint-graphite', '#B8F7E4', '#25272C'],
+  ['ultra-violet-soft-apricot', '#6A00F4', '#FFD6A5'],
+  ['vanilla-moonstone', '#F3E7D3', '#A7B8C7'],
+  ['muted-blush-clay-beige', '#D8A7A9', '#E6D7C8'],
+  ['soft-lavender-stone-gray', '#B5A8B8', '#E3E0DB'],
+  ['tide-teal-mist-gray', '#5FA6A6', '#E6EBEA'],
+  ['burnt-umber-sand-light', '#7A3E2D', '#E6D3B1'],
+  ['lunar-navy-pearl-silver', '#111827', '#E7E5E0'],
+  ['nobel-peacock-blue', '#B8AEB8', '#005E99'],
+  ['pastel-pink-dark-midnight-blue', '#FACFCE', '#02306E'],
+  ['arctic-blue-signal-black', '#B8E7FF', '#111111'],
+  ['titanium-jet-black', '#BBC3CE', '#151619'],
+  ['plasma-magenta-core-black', '#E445FF', '#141418'],
+  ['obsidian-midnight-plum', '#19191F', '#492750']
+], 'Both pickers share the design order and the original front and back colours');
 
 for (const theme of themes) {
   for (const side of ['front', 'back']) {

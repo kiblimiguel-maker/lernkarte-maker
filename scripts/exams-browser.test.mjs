@@ -313,6 +313,7 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     await click('#set-design-picker summary');
     const themeIds=await page.evaluate(()=>window.WortwerkCardThemes.themes.map(theme=>theme.id));
     assert.deepEqual(await page.locator('.set-theme-radio').evaluateAll(inputs=>inputs.map(input=>input.value)),['',...themeIds]);
+    assert.equal(await page.locator('.set-theme-radio:checked').inputValue(), '', 'A new deck inherits the current design');
     await page.locator('.set-theme-option').last().click();
     await checkThemePreviews(page,'#set-design-picker',481);
     const selected=await page.locator('.set-theme-radio:checked').inputValue();
@@ -327,6 +328,8 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     await click('#card-theme-open');
     if (!DONATIONS_ENABLED) assert.equal(await page.locator('#donation-reminder-enabled').count(), 0);
     await click('#theme-picker summary');
+    assert.equal(await page.locator('.card-theme-radio:checked').inputValue(), 'ion-blue-drift-silver');
+    assert.equal(await page.locator('.card-theme-radio').first().isChecked(), true, 'The initial design is first');
     await page.locator('.card-theme-option').last().click();
     assert.deepEqual(await page.locator('.card-theme-radio').evaluateAll(inputs=>inputs.map(input=>input.value)),themeIds);
     assert.equal(await page.locator('.card-theme-radio:checked').inputValue(), selected);
