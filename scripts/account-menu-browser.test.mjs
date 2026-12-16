@@ -189,22 +189,35 @@ async function verifySignIn(browser, origin, engine, mobile) {
       ));
       assert.deepEqual(moving, Array(3).fill(!reduced), 'The three logo cards shuffle only when motion is allowed.');
       if (!reduced) {
-        const order = await logo.locator('.boot-card').evaluateAll(cards => {
+        const turns = await logo.locator('.boot-card').evaluateAll(cards => {
           const animations = cards.map(card => card.getAnimations()[0]);
           const cycle = animations[0].effect.getTiming().duration;
-          const turns = [];
+          const snapshots = [];
           for (const animation of animations) animation.pause();
-          for (let step = 0; step <= 36; step++) {
-            for (const animation of animations) animation.currentTime = cycle * step / 36;
-            const depths = cards.map(card => Number(getComputedStyle(card).zIndex) || 0);
-            const front = cards[depths.lastIndexOf(Math.max(...depths))];
-            const face = ['ink', 'paper', 'blue'].find(name => front.classList.contains('boot-' + name));
-            if (turns.at(-1) !== face) turns.push(face);
+          for (let step = 0; step <= cards.length; step++) {
+            for (const animation of animations) animation.currentTime = cycle * step / cards.length;
+            snapshots.push(cards.map(card => {
+              const { x, width } = card.getBoundingClientRect();
+              return {
+                name: ['paper', 'blue', 'ink'].find(name => card.classList.contains('boot-' + name)),
+                depth: Number(getComputedStyle(card).zIndex),
+                center: x + width / 2
+              };
+            }).sort((a, b) => a.depth - b.depth));
           }
           for (const animation of animations) animation.play();
-          return turns;
+          return snapshots;
         });
-        assert.deepEqual(order, ['ink', 'paper', 'blue', 'ink'], 'Every card comes to the front before the logo settles.');
+        assert.deepEqual(turns.map(stack => stack.map(card => card.name)), [
+          ['paper', 'blue', 'ink'],
+          ['ink', 'paper', 'blue'],
+          ['blue', 'ink', 'paper'],
+          ['paper', 'blue', 'ink']
+        ], 'Each rear card moves into the middle and the cycle returns to the logo.');
+        for (const [back, middle, front] of turns) {
+          assert.ok(back.depth < middle.depth && middle.depth < front.depth);
+          assert.ok(back.center < middle.center && middle.center < front.center, 'The middle card sits between its neighbours.');
+        }
       }
     } finally { resume(); }
     await page.locator('#app-shell.auth-arrival').waitFor();

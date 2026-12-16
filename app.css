@@ -2150,11 +2150,11 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
 }
 @media (prefers-reduced-motion: no-preference) {
   .boot-panel { animation: boot-arrive 150ms ease-out 60ms backwards; }
-  /* Each card follows the same path, one position apart. */
+  /* Start one turn apart, in the same order as the static logo. */
   .boot-logo { --shuffle-duration: 4.8s; }
   .boot-card { animation: boot-shuffle var(--shuffle-duration) cubic-bezier(.42, 0, .32, 1) infinite; }
-  .boot-blue { animation-delay: calc(var(--shuffle-duration) * -2 / 3); }
-  .boot-ink { animation-delay: calc(var(--shuffle-duration) / -3); }
+  .boot-blue { animation-delay: calc(var(--shuffle-duration) / -3); }
+  .boot-ink { animation-delay: calc(var(--shuffle-duration) * -2 / 3); }
   #boot-screen.boot-exit[hidden] {
     display: grid !important;
     position: fixed;
@@ -2165,21 +2165,21 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
   }
 }
 @keyframes boot-shuffle {
-  0%, 95.667%, 100% { transform: var(--back); }
-  14% { transform: translate(-76%, -13%) rotate(-25deg); }
-  29%, 33.333% { transform: var(--front); }
-  47.333% { transform: translate(79%, 5%) rotate(-5deg); }
-  62.333%, 66.667% { transform: var(--middle); }
-  80.667% { transform: translate(61%, -4%) rotate(-11deg); }
+  /* Back → middle → front → back. The rear card slides in last. */
+  0%, 93.667%, 100% { transform: var(--back); }
+  15% { transform: translate(-109%, -13%) rotate(-25deg); }
+  29%, 33.333% { transform: var(--middle); }
+  47.333% { transform: translate(-10%, -4%) rotate(-13deg); }
+  60.333%, 66.667% { transform: var(--front); }
+  80.667% { transform: translate(116%, 5%) rotate(-5deg); }
 
-  /* Lift the returning card just above the packet. */
-  14%, 29% { translate: 0 0; }
-  21% { translate: 0 -14%; }
+  15%, 29% { translate: 0 0; }
+  22% { translate: 0 -14%; }
 
-  /* Slip the back card in front only when it has cleared the other two. */
-  0%, 14% { z-index: 0; }
-  15%, 47% { z-index: 2; }
-  48%, 80% { z-index: 1; }
+  /* The front card clears the pair on the right before passing behind it. */
+  0%, 15% { z-index: 0; }
+  16%, 46% { z-index: 1; }
+  47%, 80% { z-index: 2; }
   81%, 100% { z-index: 0; }
 }
 @keyframes boot-arrive { from { opacity: 0; } }
