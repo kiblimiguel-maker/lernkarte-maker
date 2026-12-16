@@ -1,3 +1,5 @@
+// Pause new donations in both the app and the API. Existing Stripe events still settle.
+export const DONATIONS_ENABLED = false;
 export const DONATION_MIN_CENTS = 50;
 export const DONATION_MAX_CENTS = 99_999_999;
 export const DONATION_PRESETS_CENTS = Object.freeze([500, 1000, 2000]);

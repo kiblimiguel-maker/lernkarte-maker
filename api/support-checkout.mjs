@@ -1,5 +1,5 @@
 import { readSmallJson } from '../server/http.mjs';
-import { createDonationCheckoutIdempotencyKey, isValidDonationAmountCents } from '../donation-values.mjs';
+import { DONATIONS_ENABLED, createDonationCheckoutIdempotencyKey, isValidDonationAmountCents } from '../donation-values.mjs';
 import {
   getAuthenticatedUser,
   getDonationAppOrigin,
@@ -83,7 +83,9 @@ export function createDonationCheckoutHandler({
   }
 }
 
-export const POST = createDonationCheckoutHandler();
+export const POST = DONATIONS_ENABLED
+  ? createDonationCheckoutHandler()
+  : () => json({ error: 'Spenden sind zurzeit pausiert.' }, 503);
 
 export function GET() {
   return json({ error: 'Diese Adresse unterstützt nur sichere POST-Anfragen.' }, 405);

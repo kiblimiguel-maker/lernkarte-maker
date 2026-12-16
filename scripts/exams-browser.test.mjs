@@ -5,6 +5,7 @@
  * Optional: PLAYWRIGHT_CHROMIUM_EXECUTABLE, QA_ENGINES=chromium.
  */
 import assert from 'node:assert/strict';
+import { DONATIONS_ENABLED } from '../donation-values.mjs';
 import { applyFixtureCardChanges } from './card-write-fixture.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -79,7 +80,6 @@ async function setup(browser, origin, viewport, reduced, colorScheme) {
   let pendingOrganisationWrite;
   await context.addInitScript(({session,storageKey}) => {
     localStorage.setItem(storageKey, JSON.stringify(session));
-    localStorage.setItem('wortwerk-donation-reminder-enabled-v1', 'false');
     localStorage.setItem('lernkarten-appearance-v1', 'system');
   }, {session,storageKey});
   await context.route('**/*', async route => {
@@ -312,6 +312,7 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     const tile=page.locator('[data-open-set="extra"]');
     const startColour=await tile.evaluate(node=>node.style.getPropertyValue('--set-front'));
     await click('#card-theme-open');
+    if (!DONATIONS_ENABLED) assert.equal(await page.locator('#donation-reminder-enabled').count(), 0);
     await click('#theme-picker summary');
     await click('.card-theme-option:not(.is-selected)');
     await page.keyboard.press('Escape');
@@ -373,18 +374,28 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     const imported=[...db.cards.values()].find(row=>row.data.front==='füllen');
     assert.ok(imported?.data.back.startsWith('@fr-verb:2 remplir | rempliss- | remplir |'));
 
-    await page.route('**/api/support-readiness',route=>route.fulfill({json:{configured:true}}));
-    await click('[data-view="donations"]');
-    await page.fill('#donation-custom-amount','12.34');
-    await page.locator('#donation-submit:enabled').waitFor();
-    await page.fill('#donation-custom-amount','');
-    assert.ok(await page.locator('#donation-submit').isDisabled());
-    await page.locator('[data-donation-amount]').first().press('Enter');
-    assert.ok(await page.locator('#donation-submit').isEnabled());
-    assert.ok(await page.locator('[data-donation-amount]').first().evaluate(el=>document.activeElement===el));
+    if (DONATIONS_ENABLED) {
+      await page.route('**/api/support-readiness',route=>route.fulfill({json:{configured:true}}));
+      await click('[data-view="donations"]');
+      await page.fill('#donation-custom-amount','12.34');
+      await page.locator('#donation-submit:enabled').waitFor();
+      await page.fill('#donation-custom-amount','');
+      assert.ok(await page.locator('#donation-submit').isDisabled());
+      await page.locator('[data-donation-amount]').first().press('Enter');
+      assert.ok(await page.locator('#donation-submit').isEnabled());
+      assert.ok(await page.locator('[data-donation-amount]').first().evaluate(el=>document.activeElement===el));
+    } else {
+      assert.deepEqual(await page.locator('.sidebar-footer button').allTextContents(), ['Anleitung', 'Einstellungen']);
+      await page.route('**/api/support-*', route => { unexpected.push('support request'); return route.abort(); });
+      await page.goto(origin + '/?donation=success&session_id=old_checkout');
+      await page.getByRole('heading', {name:'Bibliothek', exact:true}).waitFor();
+      assert.equal(new URL(page.url()).search, '');
+      assert.equal(await page.locator('.donation-welcome, #donation-submit').count(), 0);
+      assert.equal(await page.evaluate(() => localStorage.getItem('wortwerk-donation-reminder-last-shown-v1')), null);
+    }
     assert.deepEqual(errors,[]);
     assert.deepEqual(unexpected,[]);
-    console.log('PASS deck workspace '+engine+': design, naming, whitespace, keyboard reordering, pagination, import correction and donation amount');
+    console.log('PASS deck workspace '+engine+': design, naming, whitespace, keyboard reordering, pagination, import correction and donation availability');
   } finally { await context.close(); }
 }
 

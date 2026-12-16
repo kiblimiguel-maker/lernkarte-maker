@@ -22,7 +22,7 @@ import { renderImportGuide, bindImportGuide } from './import-guide-view.mjs';
 import { detectLearningGoalImport, formatLearningGoalBullets, parseLearningGoalBullets, parseLearningGoalImport } from './learning-goals.mjs';
 import { detectImportFormat, formatFrenchVerbSide, frenchVerbExample, frenchVerbFormLabels, parseFrenchVerbImport, parseFrenchVerbSide, validateFrenchVerbSide } from './french-verbs.mjs';
 import { frenchVerbCardMarkup } from './french-verb-card.mjs';
-import { DONATION_PRESETS_CENTS, formatDonationAmount, markDonationWelcomeShown, parseDonationAmountCents, shouldShowDonationWelcome, setDonationReminderEnabled, isDonationReminderEnabled } from './donation-values.mjs';
+import { DONATIONS_ENABLED, DONATION_PRESETS_CENTS, formatDonationAmount, markDonationWelcomeShown, parseDonationAmountCents, shouldShowDonationWelcome, setDonationReminderEnabled, isDonationReminderEnabled } from './donation-values.mjs';
 import { isExam, sortedExams, examSets, createExamSetLookup, reorderedExamSetIds, validateExamInput, planExamSubjectChange } from './exams.mjs';
 import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
@@ -68,6 +68,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const id = () => crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const initial = () => ({subjects:[],folders:[],sets:[],cards:[],recent:[],studySessions:{},studyHistory:[]});
+  if (!DONATIONS_ENABLED) {
+    $('.sidebar-footer [data-view="donations"]').remove();
+    $('.settings-reminder').remove();
+  }
   let donationReturn = (() => {
     const url = new URL(window.location.href);
     const type = url.searchParams.get('donation') || url.searchParams.get('support');
@@ -77,7 +81,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     url.searchParams.delete('support');
     url.searchParams.delete('session_id');
     window.history.replaceState(window.history.state, document.title, `${url.pathname}${url.search}${url.hash}`);
-    return { type, sessionId };
+    // Clean old checkout links even while donations are paused.
+    return DONATIONS_ENABLED ? { type, sessionId } : null;
   })();
   let donationPayment = donationReturn?.type === 'success' ? { status: 'checking' } : null;
   let donationStatusChecking = null;
@@ -269,7 +274,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if((view!=='library'&&!(view==='tests'&&isExam(folder(activeExamId))))||activeSet)librarySorting=false;
     renderNav();
     $('#content').classList.toggle('is-sorting',librarySorting);syncLibraryInteractivity();
-    if(view==='donations'){
+    if(DONATIONS_ENABLED&&view==='donations'){
       activeSubject=null;activeFolder=null;activeSet=null;renderDonations();
     }else if(view==='guide'){
       renderGuide();
@@ -285,7 +290,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       renderSubject();renderLibrarySearch();
     }else{
       renderLibrary();
-      if(view==='library')renderDonationWelcome();
+      if(DONATIONS_ENABLED&&view==='library')renderDonationWelcome();
       renderLibrarySearch();
     }
     if(changedLocation){
@@ -2519,7 +2524,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     $('#study-progress-bar').style.setProperty('--reviewed-progress',String(total?reviewed/total:0));
     const track=$('#study-progress-track');
-    $('#study-known-bar').style.setProperty('--reviewed-progress',String(total?known/total:0));
     track.setAttribute('aria-valuemax',String(total));
     track.setAttribute('aria-valuenow',String(reviewed));
     track.setAttribute('aria-valuetext',`${reviewed} von ${total} bewertet, ${known} gewusst, ${missed} noch üben`);
@@ -2830,8 +2834,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const result=appAppearance.setPreference(input.value);
     if(!result.persisted)toast('Die Darstellung gilt für diesen Besuch. Der Browser konnte sie nicht speichern.');
   });
-  $('#card-theme-open').onclick=()=>{closeNavigation();analytics.track('feature_used',{feature:'settings'});syncAppearanceOptions();$('#theme-picker').open=false;updateThemeSummary();$('#donation-reminder-enabled').checked=isDonationReminderEnabled();openFormDialog(settingsDialog)};
-  $('#donation-reminder-enabled').addEventListener('change',event=>{
+  $('#card-theme-open').onclick=()=>{
+    closeNavigation();
+    analytics.track('feature_used',{feature:'settings'});
+    syncAppearanceOptions();
+    $('#theme-picker').open=false;
+    updateThemeSummary();
+    if(DONATIONS_ENABLED)$('#donation-reminder-enabled').checked=isDonationReminderEnabled();
+    openFormDialog(settingsDialog);
+  };
+  if(DONATIONS_ENABLED)$('#donation-reminder-enabled').addEventListener('change',event=>{
     const saved=setDonationReminderEnabled(event.currentTarget.checked);
     if(!saved)toast('Diese Einstellung konnte in diesem Browser nicht gespeichert werden.');
     if(event.currentTarget.checked)donationGreetingDismissed=false;
@@ -2955,7 +2967,6 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     track.setAttribute('aria-valuenow','0');
     track.removeAttribute('aria-valuetext');
     $('#study-progress-bar').style.removeProperty('--reviewed-progress');
-    $('#study-known-bar').style.removeProperty('--reviewed-progress');
     $('#answer-yes').setAttribute('aria-label','Gewusst');
     $('#answer-no').setAttribute('aria-label','Nicht gewusst');
     for(const selector of ['#create-missed-set','#create-missed-set-complete']){

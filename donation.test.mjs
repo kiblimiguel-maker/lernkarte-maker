@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import Stripe from 'stripe';
 import {
+  DONATIONS_ENABLED,
   DONATION_MAX_CENTS,
   DONATION_MIN_CENTS,
   DONATION_PRESETS_CENTS,
@@ -37,7 +38,9 @@ assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_
 assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_URL: 'http://localhost:5173' }), true);
 assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_URL: 'ftp://localhost:5173' }), false);
 assert.equal(isDonationCheckoutConfigured({ ...completeDonationConfig, APP_BASE_URL: 'https://user@wortwerk.example' }), false);
-assert.equal((await checkDonationReadiness()).status, 200);
+const readiness = await checkDonationReadiness();
+assert.equal(readiness.status, 200);
+if (!DONATIONS_ENABLED) assert.deepEqual(await readiness.json(), { configured: false });
 const invalidAddresses = ['http://remote.invalid', 'https://user@project.invalid', 'https://project.invalid/?query=1', 'https://project.invalid/#fragment'];
 for (const SUPABASE_URL of invalidAddresses) {
   const env = { ...completeDonationConfig, SUPABASE_URL };
@@ -169,10 +172,16 @@ assert.equal(genuineEventRecord.payment_status, 'paid', 'a real SDK signature is
 process.env.APP_BASE_URL = 'https://lernkarte-maker.vercel.app';
 assert.equal(isAllowedAppOrigin(new Request('https://wortwerk.test', { headers: { origin: process.env.APP_BASE_URL } })), true);
 assert.equal(isAllowedAppOrigin(new Request('https://wortwerk.test', { headers: { origin: `${process.env.APP_BASE_URL}/another` } })), false);
-const anonymousCheckout = await createCheckout(new Request('https://lernkarte-maker.vercel.app/api/support-checkout', {
+const anonymousRequest = new Request('https://lernkarte-maker.vercel.app/api/support-checkout', {
   method: 'POST', headers: { origin: 'https://lernkarte-maker.vercel.app', 'content-type': 'application/json' },
   body: JSON.stringify({ amountCents: 500, requestId: requestA })
-}));
+});
+if (!DONATIONS_ENABLED) {
+  const paused = await createCheckout(anonymousRequest.clone());
+  assert.equal(paused.status, 503);
+  assert.match((await paused.json()).error, /pausiert/);
+}
+const anonymousCheckout = await createDonationCheckoutHandler()(anonymousRequest);
 assert.equal(anonymousCheckout.status, 401, 'checkout without a signed-in user is clearly rejected');
 
 const checkoutCalls = [];

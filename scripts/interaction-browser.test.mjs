@@ -505,6 +505,20 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.match(await solution.innerText(), /vêtir/);
     assert.equal(await prompt.innerText(), 'kleiden', 'Gehaltenes Enter lässt die Lösung sichtbar');
     assert.equal(await page.locator('#known-count').textContent(), '1');
+    const track = page.locator('#study-progress-track');
+    const checkProgress = async fraction => {
+      await page.waitForFunction(fraction => {
+        const width = id => document.getElementById(id).getBoundingClientRect().width;
+        const total = width('study-progress-track');
+        return total > 0 && Math.abs(width('study-progress-bar') - total * fraction) < 1;
+      }, fraction);
+      assert.equal(await track.locator(':scope > *').count(), 1, 'Ein gemeinsamer Fortschrittsbalken');
+      assert.ok(await track.locator('#study-progress-bar').evaluate(bar => {
+        const [r,g,b] = getComputedStyle(bar).backgroundColor.match(/\d+/g).map(Number);
+        return b > g && b > r;
+      }), 'Bewertete Karten erscheinen unabhängig vom Ergebnis blau');
+    };
+    await checkProgress(.5);
 
     await page.keyboard.press('Enter');
     assert.equal(await prompt.innerText(), 'das Haus');
@@ -520,14 +534,8 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.match(await solution.innerText(), /la maison/);
     assert.equal(await page.locator('#missed-count').textContent(), '1');
     assert.equal(await page.locator('#study-complete').isVisible(), false, 'Auch die letzte Lösung ist vor dem Abschluss lesbar');
-    const track = page.locator('#study-progress-track');
     assert.equal(await track.getAttribute('aria-valuetext'), '2 von 2 bewertet, 1 gewusst, 1 noch üben');
-    await page.waitForFunction(() => {
-      const width = id => document.getElementById(id).getBoundingClientRect().width;
-      const total = width('study-progress-track');
-      return total > 0 && Math.abs(width('study-progress-bar') - total) < 1 &&
-        Math.abs(width('study-known-bar') - total / 2) < 1;
-    });
+    await checkProgress(1);
     assert.equal(await page.evaluate(() => document.querySelector('#study-dialog').scrollWidth > document.querySelector('#study-dialog').clientWidth), false);
     await page.locator('#study-mode-play').click();
     await page.locator('#study-pairs-board').waitFor();
@@ -879,6 +887,15 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
       return [style.backgroundColor, style.color];
     });
     assert.deepEqual(await colours(row), await colours(tile), 'The subject bar uses the exact library tile colours.');
+    const subjectButton = row.locator('[data-sidebar-subject="fr"]');
+    await subjectButton.press('Enter');
+    await page.getByRole('heading', {level:1, name:'Französisch', exact:true}).waitFor();
+    if (mobile) await openDrawer();
+    assert.equal(await subjectButton.getAttribute('aria-current'), 'page');
+    assert.equal(await row.evaluate(el => getComputedStyle(el).outlineStyle), 'none', 'No permanent frame around the current subject.');
+    await subjectButton.focus();
+    assert.ok(await subjectButton.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'), 'Keyboard focus is still visible.');
+    await sidebar.locator('[data-sidebar-toggle="fr"]').press('Enter');
     await sidebar.locator('[data-view="tests"]').press('Enter');
     const title = page.getByRole('heading', {level:1, name:'Tests', exact:true});
     await title.waitFor();
