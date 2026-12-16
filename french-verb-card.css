@@ -57,7 +57,7 @@
   font-size: clamp(11px, 1.65cqi, 13px);
   line-height: 1.25;
   font-weight: 500;
-  opacity: .7;
+  opacity: .8;
   text-wrap: balance;
 }
 .french-verb-tense > * { padding-bottom: 0; }

@@ -281,6 +281,16 @@ async function verifyExamOrder(browser,origin,engine,touch){
   }finally{await context.close();}
 }
 
+async function checkThemePreviews(page, picker, width) {
+  const initial=page.viewportSize();
+  await page.setViewportSize({...initial,width});
+  const examples=page.locator(picker+' .card-theme-preview-example');
+  assert.ok(await examples.evaluateAll(nodes=>nodes.length>0 && nodes.every(node=>
+    node.clientWidth>0 && node.scrollWidth<=node.clientWidth+1 && node.scrollHeight<=node.clientHeight+1
+  )), 'Preview examples fit the design picker at '+width+'px');
+  await page.setViewportSize(initial);
+}
+
 async function verifyDeckWorkspace(browser, origin, engine) {
   const {page,context,db,errors,unexpected}=await setup(browser,origin,{width:1080,height:750},false,'dark');
   try {
@@ -301,10 +311,13 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     assert.equal(await name.inputValue(),'Eigener Name');
     assert.equal(await name.getAttribute('placeholder'),'Lernstapel 1');
     await click('#set-design-picker summary');
-    await page.locator('.set-theme-option').nth(1).click();
+    const themeIds=await page.evaluate(()=>window.WortwerkCardThemes.themes.map(theme=>theme.id));
+    assert.deepEqual(await page.locator('.set-theme-radio').evaluateAll(inputs=>inputs.map(input=>input.value)),['',...themeIds]);
+    await page.locator('.set-theme-option').last().click();
+    await checkThemePreviews(page,'#set-design-picker',481);
     const selected=await page.locator('.set-theme-radio:checked').inputValue();
     await click('#set-design-picker summary');
-    assert.ok(selected);
+    assert.equal(selected,themeIds.at(-1));
     assert.equal(await page.locator('#entity-form').evaluate(form=>new FormData(form).get('cardThemeId')),selected);
     await page.keyboard.press('Escape');
 
@@ -314,7 +327,10 @@ async function verifyDeckWorkspace(browser, origin, engine) {
     await click('#card-theme-open');
     if (!DONATIONS_ENABLED) assert.equal(await page.locator('#donation-reminder-enabled').count(), 0);
     await click('#theme-picker summary');
-    await click('.card-theme-option:not(.is-selected)');
+    await page.locator('.card-theme-option').last().click();
+    assert.deepEqual(await page.locator('.card-theme-radio').evaluateAll(inputs=>inputs.map(input=>input.value)),themeIds);
+    assert.equal(await page.locator('.card-theme-radio:checked').inputValue(), selected);
+    await checkThemePreviews(page,'#theme-picker',768);
     await page.keyboard.press('Escape');
     assert.notEqual(await tile.evaluate(node=>node.style.getPropertyValue('--set-front')),startColour);
 

@@ -35,6 +35,7 @@ const violet = themes.find(theme => theme.id === 'ultra-violet-soft-apricot');
 const mint = themes.find(theme => theme.id === 'sky-mint-graphite');
 const ion = themes.find(theme => theme.id === 'ion-blue-drift-silver');
 assert.equal(DEFAULT_THEME_ID, ion.id, 'Ion Blue · Drift Silver is the default');
+assert.equal(new Set(themes.map(theme => theme.id)).size, themes.length, 'each design has a unique selection value');
 assert.deepEqual(themes.filter(theme => theme !== graphite).map(theme => [theme.front.surface, theme.back.surface]), [
   ['#DDE3EA', '#EAF2F8'],
   ['#6A00F4', '#FFD6A5'],
@@ -45,7 +46,17 @@ assert.deepEqual(themes.filter(theme => theme !== graphite).map(theme => [theme.
   ['#5FA6A6', '#E6EBEA'],
   ['#D8A7A9', '#E6D7C8'],
   ['#B5A8B8', '#E3E0DB'],
-  ['#7A3E2D', '#E6D3B1']
+  ['#7A3E2D', '#E6D3B1'],
+  ['#FFDEFD', '#B5D3FF'],
+  ['#B8E7FF', '#111111'],
+  ['#E2F3F4', '#6DC7D1'],
+  ['#F3E7D3', '#A7B8C7'],
+  ['#B8AEB8', '#005E99'],
+  ['#FACFCE', '#02306E'],
+  ['#BBC3CE', '#151619'],
+  ['#C6B4FF', '#A3EFEE'],
+  ['#19191F', '#492750'],
+  ['#FFF0A8', '#9FBCFF']
 ]);
 
 for (const theme of themes) {
@@ -77,6 +88,12 @@ const saved = saveTheme(original.id, storage);
 assert.equal(saved.persisted, true);
 assert.equal(readThemeId(storage), original.id, 'the saved original design survives reloading after the default changes');
 assert.equal(readThemeId({ getItem: () => 'unknown-theme' }), DEFAULT_THEME_ID, 'invalid saved value safely falls back');
+for (const { id } of themes) {
+  assert.equal(saveTheme(id, storage).persisted, true);
+  assert.equal(readThemeId(storage), id);
+  assert.equal(resolveSetThemeId({}, id), id);
+  assert.equal(resolveSetThemeId({ cardThemeId: id }, DEFAULT_THEME_ID), id);
+}
 
 const applied = new Map();
 const root = { dataset: {}, style: { setProperty(key, value) { applied.set(key, value); } } };
