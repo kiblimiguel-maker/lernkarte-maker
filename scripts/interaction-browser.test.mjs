@@ -247,27 +247,54 @@ async function checkModeIndicator(page, reduced) {
   }, reduced);
 }
 
-async function checkVerbFieldPositions(page) {
-  const { present, auxiliary, participle, stem, future, prompt, fits } = await page.locator('#study-write-panel').evaluate(panel => {
-    const bounds = id => panel.querySelector('#study-write-' + id).getBoundingClientRect().toJSON();
+async function checkVerbFieldPositions(page, action) {
+  const { width, height } = page.viewportSize();
+  const layout = await page.locator('#study-write-panel').evaluate(async panel => {
+    // Measure the resting layout, not the title reveal or the incorrect input's shake.
+    await Promise.allSettled(panel.getAnimations({ subtree: true })
+      .filter(animation => Number.isFinite(animation.effect.getComputedTiming().endTime))
+      .map(animation => animation.finished));
+    const bounds = id => {
+      const el = panel.querySelector('#study-write-' + id);
+      // Grading splits the same box between the typed answer and its correction.
+      return (el.closest('.study-verb-answer') || el).getBoundingClientRect().toJSON();
+    };
     const present = Array.from({ length: 6 }, (_, index) => bounds('present-' + index));
     const [auxiliary, participle, stem, future] = ['auxiliary', 'participle', 'stem', 'future-stem'].map(bounds);
     const dialog = panel.closest('dialog');
     const frame = dialog.getBoundingClientRect();
+    const prompt = bounds('prompt');
+    const items = [prompt, ...present, stem, future, auxiliary, participle, bounds('submit'),
+      bounds(panel.dataset.result ? 'verdict' : 'progress')];
+    for (const correction of panel.querySelectorAll('.study-verb-field[data-result="incorrect"] .study-verb-feedback')) {
+      items.push(correction.getBoundingClientRect());
+    }
     return {
-      present, auxiliary, participle, stem, future, prompt: bounds('prompt'),
+      present, auxiliary, participle, stem, future, prompt,
+      button: panel.querySelector('#study-write-submit').innerText,
       fits: dialog.scrollWidth <= dialog.clientWidth + 1 &&
-        [...present, auxiliary, participle, stem, future].every(field => field.width > 0 && field.left >= frame.left - 1 && field.right <= frame.right + 1)
+        items.every(item => item.width > 0 && item.left >= frame.left - 1 && item.right <= frame.right + 1),
+      inView: dialog.scrollTop <= 1 && items.every(item => item.height > 0 && item.top >= frame.top - 1 && item.bottom <= frame.bottom + 1)
     };
   });
-  assert.ok(fits, 'Alle Verbformen passen ohne horizontales Scrollen in das Lernfenster');
-  assert.ok(prompt.bottom <= present[0].top && Math.max(auxiliary.bottom, participle.bottom) <= present[0].top,
-    'Infinitiv, Hilfsverb und Participe passé stehen über dem Präsens');
+  const { present, auxiliary, participle, stem, future, prompt } = layout;
+  assert.equal(layout.button, action);
+  assert.ok(layout.fits, 'Alle Verbformen passen ohne horizontales Scrollen in das Lernfenster');
+  assert.ok(layout.inView, `Das Formular einschliesslich «${action}» bleibt bei ${width} × ${height} ohne Scrollen sichtbar`);
+  assert.ok(prompt.bottom <= present[0].top, 'Der Infinitiv steht über dem Präsens');
   assert.ok(auxiliary.right <= participle.left && Math.abs(auxiliary.top - participle.top) <= 1,
     'Das Hilfsverb steht direkt links vom Participe passé');
-  assert.ok(stem.top >= Math.max(present[2].bottom, present[5].bottom) &&
-    stem.right <= future.left && Math.abs(stem.top - future.top) <= 1,
-    'Beide Stämme stehen nebeneinander unter dem Präsens');
+  assert.ok(stem.right <= future.left && Math.abs(stem.top - future.top) <= 1, 'Beide Stämme stehen nebeneinander');
+  if (height <= 520) {
+    assert.ok(stem.left >= present[3].right && auxiliary.top >= stem.bottom, 'Im Querformat stehen die Zusatzformen rechts vom Präsens');
+  } else if (width >= 960) {
+    assert.ok(stem.top >= Math.max(present[2].bottom, present[5].bottom), 'Die Zusatzformen stehen unter dem Präsens');
+    assert.ok(future.right <= auxiliary.left && Math.abs(future.top - auxiliary.top) <= 1,
+      'Auf dem Desktop stehen alle vier Zusatzformen in Eingabereihenfolge nebeneinander');
+  } else if (width <= 480) {
+    assert.ok(stem.top >= Math.max(present[2].bottom, present[5].bottom) && auxiliary.top >= Math.max(stem.bottom, future.bottom),
+      'Auf dem Handy stehen Hilfsverb und Partizip unter den beiden Stämmen');
+  }
   for (let person = 0; person < 3; person++) {
     const singular = present[person];
     const plural = present[person + 3];
@@ -626,7 +653,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await play.isVisible(), false, 'Bei konjugierten Verben steht nur der Schreibmodus zur Wahl');
     assert.equal(await input.isVisible(), false);
     assert.equal(await verbFields.locator('input:visible').count(), 10, 'Sechs Präsensformen, beide Stämme, Hilfsverb und Partizip sind gefragt');
-    await checkVerbFieldPositions(page);
+    await checkVerbFieldPositions(page, 'Prüfen');
     const firstPerson = page.locator('#study-write-present-0');
     assert.ok(await firstPerson.evaluate(el => el === document.activeElement), 'Die Eingabe beginnt bei je');
     for (const [suffix] of [...answers.slice(1), ['participle']]) {
@@ -660,6 +687,13 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await participle.fill('prendu');
     await participle.press('Enter');
     assert.equal(await verdict.innerText(), '9 von 10 Formen richtig');
+    await checkVerbFieldPositions(page, 'Weiter');
+    if (viewport.width === 390) {
+      for (const size of [{ width: 852, height: 393 }, { width: 375, height: 667 }, viewport]) {
+        await page.setViewportSize(size);
+        await checkVerbFieldPositions(page, 'Weiter');
+      }
+    }
     assert.deepEqual(await bursts.evaluate(state => state.seen), [], 'Kein Konfetti bei einem Fehler');
     assert.ok(await verdict.evaluate(node => {
       const dialog = node.closest('dialog').getBoundingClientRect(), box = node.getBoundingClientRect();

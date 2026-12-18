@@ -154,8 +154,8 @@
 /* Horizontal exits must not expand the scrollable area of the dialog. */
 .study-stage:has(.is-leaving) { overflow-x: clip; overflow-clip-margin: 6px; }
 .study-dialog[data-study-mode="write"] {
-  --study-card-width: min(100%, 820px);
-  grid-template-rows: auto 1fr minmax(min-content, 648px) 1fr auto;
+  --study-card-width: min(100%, 768px);
+  grid-template-rows: auto 1fr minmax(min-content, 460px) 1fr auto;
 }
 .study-dialog[data-study-mode="write"] .study-foot { grid-row: 5; }
 .study-dialog[data-study-mode="write"] > :is(.study-stage, .study-controls) { display: none; }
@@ -175,7 +175,7 @@
   border-radius: var(--study-card-radius);
   background: var(--surface);
 }
-.study-write-content { width: min(100%, 32rem); min-width: 0; }
+.study-write-content { width: min(100%, 39rem); min-width: 0; }
 #study-write-prompt { margin: 0; font-size: clamp(23px, 4vw, 36px); line-height: 1.18; letter-spacing: -.025em; overflow-wrap: anywhere; white-space: pre-line; }
 #study-write-example { margin: var(--space-2) 0 0; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 #study-write-form {
@@ -201,16 +201,25 @@
   color: var(--text);
   font-size: 16px;
 }
-#study-write-submit { grid-column: 2; min-width: 84px; }
+#study-write-submit { grid-column: 2; min-width: clamp(90px, 18vw, 152px); }
 #study-write-verb { grid-column: 1 / -1; min-width: 0; padding: 0; border: 0; margin: 0; }
 #study-write-form:has(#study-write-verb:not([hidden])) { margin-top: 0; align-items: center; }
+/* In a verb exercise, budget vertical space for the fields before adding
+   breathing room. Long translations and corrections may still grow the grid. */
+.study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) {
+  --study-card-width: min(100%, 896px);
+  --verb-gap: clamp(8px, 3dvh - 9px, 16px);
+  --verb-inset: clamp(12px, 6dvh - 20px, 32px);
+  grid-template-rows: auto 1fr minmax(min-content, 588px) 1fr auto;
+}
 .study-write-panel:has(#study-write-verb:not([hidden])) {
   grid-template-columns: minmax(0, 1fr);
-  padding: clamp(12px, 3vh, 32px) clamp(12px, 3vw, 40px);
+  align-content: center;
+  padding: var(--verb-inset) clamp(12px, 4vw - 4px, 44px);
 }
 .study-write-content:has(#study-write-verb:not([hidden])) {
   container: verb-form / inline-size;
-  width: min(100%, 43rem);
+  width: 100%;
 }
 #study-write-progress {
   grid-area: 2 / 1;
@@ -219,105 +228,167 @@
   font-variant-numeric: tabular-nums;
 }
 #study-write-verb-fields {
+  --answer-inset: 12px;
+  --section-gap: calc(var(--verb-gap) * 1.5);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-areas:
-    "verb verb auxiliary participle"
-    "tense tense tense tense"
-    "je je nous nous"
-    "tu tu vous vous"
-    "il il ils ils"
-    "stem stem future future";
-  align-items: start;
-  column-gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
-#study-write-verb-fields > #study-write-heading { grid-area: verb; padding-right: 4px; }
-#study-write-verb-fields #study-write-prompt { font-size: clamp(24px, 5cqi, 32px); }
-#study-write-verb-fields #study-write-example { margin-top: 4px; }
+#study-write-verb-fields > #study-write-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 2px 16px;
+  flex-wrap: wrap;
+}
+#study-write-verb-fields #study-write-prompt { font-size: clamp(24px, 4.5cqi, 36px); }
+#study-write-verb-fields #study-write-example { font-size: clamp(14px, 2.2cqi, 17px); margin: 0; }
 .study-verb-tense {
-  grid-area: tense;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin: var(--section-gap) 0 var(--verb-gap);
   color: var(--muted);
   font-weight: 600;
   font-size: 13px;
 }
 .study-verb-tense::after { content: ""; height: 1px; flex: 1; background: var(--line); }
-.study-verb-field { position: relative; min-width: 0; }
+.study-verb-present, .study-verb-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--verb-gap) var(--space-4);
+}
+.study-verb-present { grid-template-areas: "je nous" "tu vous" "il ils"; }
 .study-verb-field[data-form="present-0"] { grid-area: je; }
 .study-verb-field[data-form="present-1"] { grid-area: tu; }
 .study-verb-field[data-form="present-2"] { grid-area: il; }
 .study-verb-field[data-form="present-3"] { grid-area: nous; }
 .study-verb-field[data-form="present-4"] { grid-area: vous; }
 .study-verb-field[data-form="present-5"] { grid-area: ils; }
-.study-verb-field[data-form="stem"] { grid-area: stem; }
-.study-verb-field[data-form="future-stem"] { grid-area: future; }
-.study-verb-field[data-form="auxiliary"] { grid-area: auxiliary; }
-.study-verb-field[data-form="participle"] { grid-area: participle; }
-#study-write-verb-fields:not(:has([data-form="participle"], [data-form="auxiliary"])) > #study-write-heading { grid-column: 1 / -1; }
-#study-write-verb-fields:not(:has([data-form="participle"])) [data-form="auxiliary"],
-#study-write-verb-fields:not(:has([data-form="auxiliary"])) [data-form="participle"] { grid-column: 3 / -1; }
-.study-verb-field[data-form^="present-"] { margin-top: 10px; }
-.study-verb-field[data-form$="stem"] { margin-top: var(--space-4); }
+.study-verb-present:has(> :only-child) { grid-template-areas: none; }
+.study-verb-present .study-verb-field:only-child { grid-area: 1 / 1 / 2 / -1; }
+.study-verb-details {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  margin-top: var(--section-gap);
+  padding-top: var(--section-gap);
+  border-top: 1px solid var(--line);
+  align-items: start;
+}
+.study-verb-field { min-width: 0; }
 .study-verb-field[data-result="correct"] { --field-result: var(--success); }
 .study-verb-field[data-result="incorrect"] { --field-result: var(--danger); }
-#study-write-verb input { scroll-margin-block: 28px; }
-#study-write-verb input[readonly] { border-color: var(--field-result, var(--control-border)); text-overflow: ellipsis; }
-.study-verb-feedback { display: flex; gap: 5px; margin-top: 4px; color: var(--field-result, var(--muted)); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.study-verb-answer { position: relative; min-width: 0; }
+#study-write-verb input { padding: 6px var(--answer-inset); scroll-margin-block: 28px; }
+#study-write-form input:focus:not([readonly]) {
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+#study-write-verb input[readonly] { border-color: var(--field-result); text-overflow: ellipsis; }
+.study-verb-field:focus-within:not([data-result]) label { color: var(--accent-text); }
+.study-verb-feedback {
+  display: flex;
+  gap: 4px;
+  color: var(--field-result);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 .study-verb-feedback > [aria-hidden] { font-weight: 700; }
-.study-verb-feedback:empty { display: none; }
-#study-write-verb .study-verb-field[data-result="correct"] input { padding-inline-end: 30px; }
-.study-verb-field[data-result="correct"] .study-verb-feedback {
+#study-write-verb [data-result="correct"] input { padding-inline-end: 28px; }
+[data-result="correct"] > .study-verb-answer .study-verb-feedback {
   position: absolute;
-  inset: auto 10px 0 auto;
-  height: var(--control-size);
+  inset: 0 10px 0 auto;
   align-items: center;
   pointer-events: none;
   font-size: 15px;
 }
-@container verb-form (min-width: 560px) {
-  .study-verb-field[data-form^="present-"] {
+
+/* Fit a short correction beneath the answer inside the same control.
+   The wrapper grows for multi-line solutions instead of clipping them. */
+[data-result="incorrect"] > .study-verb-answer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--control-size);
+  padding: 2px var(--answer-inset);
+  border: 1px solid var(--field-result);
+  border-radius: var(--radius-control);
+  background: var(--surface-input);
+}
+#study-write-verb [data-result="incorrect"] input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  line-height: 1.25;
+}
+@container verb-form (min-width: 500px) {
+  .study-verb-present .study-verb-field {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 86px minmax(0, 1fr);
     align-items: center;
   }
-  #study-write-form [data-form^="present-"] label { margin: 0 12px 0 0; text-align: end; }
-  [data-form^="present-"] .study-verb-feedback { grid-column: 2; }
+  #study-write-form .study-verb-present label { margin: 0 12px 0 0; text-align: end; }
 }
-@container verb-form (max-width: 559px) {
-  #study-write-verb-fields {
-    column-gap: 12px;
-    grid-template-areas:
-      "verb verb verb verb"
-      "auxiliary auxiliary participle participle"
-      "tense tense tense tense"
-      "je je nous nous"
-      "tu tu vous vous"
-      "il il ils ils"
-      "stem stem future future";
-  }
-  #study-write-verb-fields > #study-write-heading { display: flex; align-items: baseline; gap: 0 12px; flex-wrap: wrap; }
-  .study-verb-field:is([data-form="auxiliary"], [data-form="participle"]) { margin-top: 12px; }
-  #study-write-form .study-verb-field label { font-size: 12px; margin-bottom: 4px; }
-  #study-write-verb-fields:not(:has([data-form="participle"])) [data-form="auxiliary"],
-  #study-write-verb-fields:not(:has([data-form="auxiliary"])) [data-form="participle"] { grid-column: 1 / -1; }
+@container verb-form (max-width: 620px) {
+  .study-verb-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .study-verb-details .study-verb-field:only-child { grid-column: 1 / -1; }
+  .study-verb-details, .study-verb-present { column-gap: 12px; }
+  #study-write-verb-fields { --answer-inset: 8px; --section-gap: var(--verb-gap); }
+  #study-write-form .study-verb-field label { font-size: 12px; line-height: 1.25; }
+  #study-write-form .study-verb-details label { margin-bottom: 4px; }
 }
-#study-write-verb-fields:not(:has([data-form^="present-"] ~ [data-form^="present-"])) [data-form^="present-"] { grid-column: 1 / -1; }
+@container verb-form (max-width: 499px) {
+  #study-write-form .study-verb-present label { margin-bottom: 4px; }
+}
 @container verb-form (max-width: 350px) {
-  /* Long reflexive forms need the full width of a phone input. */
-  #study-write-verb .study-verb-field[data-form^="present-"][data-result="correct"] input { padding-inline: 7px; }
-  .study-verb-field[data-form^="present-"][data-result="correct"] .study-verb-feedback {
-    inset: 0 2px auto auto;
-    height: 1.15rem;
-    margin: 0;
-  }
+  #study-write-verb-fields { --answer-inset: 7px; }
+  .study-verb-details, .study-verb-present { column-gap: 8px; }
+  .study-verb-feedback { font-size: 12px; }
+  #study-write-form .study-verb-field input[readonly]:not(:focus) { font-size: 14px; }
+  /* Leave the full input width for longer reflexive forms. */
+  #study-write-verb .study-verb-present [data-result="correct"] input { padding-inline-end: var(--answer-inset); }
+  .study-verb-present [data-result="correct"] .study-verb-feedback { inset: -18px 2px auto auto; }
 }
 @container verb-form (max-width: 300px) {
   #study-write-form .study-verb-field label { font-size: 11px; }
-  #study-write-form .study-verb-field input[readonly]:not(:focus) { font-size: 14px; }
-  #study-write-verb-fields { column-gap: 8px; }
+}
+
+/* In landscape, use the width beside the conjugation for both pairs. */
+@media (max-height: 520px) {
+  .study-write-panel:has(#study-write-verb:not([hidden])) { padding: 6px 14px; }
+  @container verb-form (min-width: 500px) {
+    #study-write-verb-fields {
+      --rail-gap: clamp(8px, 2cqi, 16px);
+      grid-template-columns: minmax(0, 1fr) 43%;
+      gap: 6px var(--rail-gap);
+      --answer-inset: 8px;
+    }
+    #study-write-verb-fields #study-write-prompt { font-size: 24px; }
+    #study-write-verb-fields #study-write-example { font-size: 14px; }
+    .study-verb-tense { grid-area: 1 / 2; justify-content: end; color: var(--accent-text); margin: 0; }
+    .study-verb-tense::after { display: none; }
+    .study-verb-present { grid-area: 2 / 1; column-gap: 8px; align-content: center; }
+    .study-verb-present .study-verb-field { grid-template-columns: clamp(44px, 10cqi, 80px) minmax(0, 1fr); }
+    #study-write-form .study-verb-field label { font-size: 12px; line-height: 1.2; }
+    #study-write-form .study-verb-present label { margin-right: 6px; text-wrap: balance; }
+    .study-verb-details {
+      grid-area: 2 / 2;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 0;
+      padding: 0 0 0 var(--rail-gap);
+      border-top: 0;
+      border-left: 1px solid var(--line);
+      align-content: space-between;
+      column-gap: var(--space-2);
+    }
+  }
+  @container verb-form (min-width: 500px) and (max-width: 660px) {
+    #study-write-form .study-verb-field label { font-size: 11px; }
+    #study-write-verb-fields { --answer-inset: 6px; }
+    .study-verb-details { align-items: end; }
+    .study-verb-feedback { font-size: 12px; }
+  }
 }
 .study-write-feedback {
   grid-column: 1 / -1;
@@ -895,7 +966,6 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   .answer-button { font-size: 12px; }
   .study-controls { grid-template-columns: 44px minmax(0, 1.25fr) minmax(0, 1fr) 44px; }
   .study-mode-switch button { padding-inline: 3px; font-size: 12px; }
-  #study-write-form .study-verb-field input { padding-inline: 7px; }
   #study-write-verb:not([hidden]) ~ .study-write-feedback strong { font-size: 12px; }
 }
 @media (max-width: 319px) {
@@ -903,12 +973,42 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   #study-write-form .study-verb-field[data-form$="stem"] label { min-height: 2lh; }
 }
 
-/* On phones keep the last two fields and progress close to the verb.
-   A long answer still scrolls naturally, with full-sized touch targets. */
-@media (max-width: 640px) and (max-height: 900px) {
-  .study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) .study-progress { margin-top: var(--space-2); row-gap: var(--space-1); }
-  .study-write-panel:has(#study-write-verb:not([hidden])) { padding-block: var(--space-3); margin-block: var(--space-2); }
-  .study-verb-tense, .study-verb-field[data-form] { margin-top: var(--space-2); }
+@media (max-width: 720px) and (max-height: 875px), (max-height: 675px) {
+  .study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) {
+    --verb-gap: clamp(6px, 3dvh - 14px, 11px);
+    --verb-inset: clamp(8px, 4dvh - 19px, 16px);
+    --study-gap: var(--space-2);
+    --study-top-inset: var(--space-2);
+  }
+  .study-dialog[data-study-mode="write"] .study-progress { margin-top: var(--space-2); row-gap: var(--space-1); }
+  #study-write-form:has(#study-write-verb:not([hidden])) { row-gap: var(--space-2); }
+}
+@media (max-width: 540px) and (max-height: 770px) {
+  .study-dialog[data-study-mode="write"] .study-progress {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .study-dialog[data-study-mode="write"] .progress-track { grid-area: 1 / 2; }
+  .study-dialog[data-study-mode="write"] .study-tally { grid-area: 1 / 3; }
+}
+@media (max-width: 480px) and (max-height: 715px) {
+  .study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) {
+    --study-top-inset: var(--space-1);
+    --study-bottom-inset: var(--space-1);
+    --study-gap: 6px;
+    .study-top { grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; }
+    .study-top-context { display: contents; }
+    .study-heading { grid-area: 1 / 1 / 2 / -1; text-align: center; }
+    .study-set-name { font-size: 13px; -webkit-line-clamp: 1; }
+    .study-mode-switch { grid-column: 2; }
+    .study-top-actions { grid-area: 2 / 3; }
+    #shuffle-toggle > span { display: none; }
+    .study-progress { margin-top: var(--space-1); }
+  }
+}
+@media (max-width: 480px) and (max-height: 650px) {
+  #study-write-verb-fields { --section-gap: 4px; }
+  #study-write-form .study-verb-field label { margin-bottom: 3px; }
+  .study-verb-details { border-top: 0; }
 }
 @media (max-height: 620px), (max-width: 480px) and (max-height: 710px) {
   .study-dialog { --study-stage-min: 144px; --study-gap: 10px; --study-top-inset: 8px; }
@@ -945,6 +1045,10 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 /* On short screens the pronunciation controls sit beside the text. Keeping
    the full-height reading area also leaves room for the scroll cue. */
 @media (min-width: 481px) and (max-height: 460px) {
+  .study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) {
+    --study-top-inset: var(--space-1);
+    --study-gap: var(--space-1);
+  }
   .study-dialog {
     --study-gutter: var(--space-4);
     --study-card-width: min(100%, 840px);

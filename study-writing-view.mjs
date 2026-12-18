@@ -19,6 +19,8 @@ function makeVerbField(field, last) {
   row.className = 'study-verb-field';
   row.dataset.form = field.key;
   const label = document.createElement('label');
+  const answer = document.createElement('div');
+  answer.className = 'study-verb-answer';
   const input = document.createElement('input');
   const result = document.createElement('small');
   input.id = 'study-write-' + field.key;
@@ -36,8 +38,30 @@ function makeVerbField(field, last) {
   result.id = input.id + '-feedback';
   result.className = 'study-verb-feedback';
   result.hidden = true;
-  row.append(label, input, result);
+  answer.append(input, result);
+  row.append(label, answer);
   return { row, input, result, field };
+}
+
+function renderVerbGroups(container, heading, rows) {
+  // Keep the visual groups in the same order as Tab and Enter.
+  const present = document.createElement('div');
+  const details = document.createElement('div');
+  present.className = 'study-verb-present';
+  details.className = 'study-verb-details';
+  for (const { row, field } of rows) {
+    const group = field.key.startsWith('present-') ? present : details;
+    group.append(row);
+  }
+  container.replaceChildren(heading);
+  if (present.childElementCount) {
+    const tense = document.createElement('span');
+    tense.className = 'study-verb-tense';
+    tense.lang = 'fr';
+    tense.textContent = 'Présent';
+    container.append(tense, present);
+  }
+  if (details.childElementCount) container.append(details);
 }
 
 export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onContinue }) {
@@ -119,15 +143,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     verbGroup.hidden = !isVerb;
     if (isVerb && !rows.length) {
       rows = exercise.fields.map((field, i) => makeVerbField(field, i === exercise.fields.length - 1));
-      verbFields.replaceChildren(heading);
-      if (rows.some(item => item.field.key.startsWith('present-'))) {
-        const tense = document.createElement('span');
-        tense.className = 'study-verb-tense';
-        tense.lang = 'fr';
-        tense.textContent = 'Présent';
-        verbFields.append(tense);
-      }
-      verbFields.append(...rows.map(item => item.row));
+      renderVerbGroups(verbFields, heading, rows);
       updateProgress();
     }
     // Start the next question at the prompt, even after a tall table of corrections.
