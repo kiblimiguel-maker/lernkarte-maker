@@ -2,7 +2,7 @@ import './presentation.js';
 import { itemActions } from './item-menu.mjs';
 import { examDateStatus, createExamSetLookup } from './exams.mjs';
 
-import { escapeText } from './view-helpers.mjs';
+import { actionIcon, escapeText } from './view-helpers.mjs';
 
 const { subjectCardStyle } = globalThis.WortwerkPresentation;
 
@@ -55,6 +55,50 @@ function materialLink({ url, title, host }) {
       <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15 15 5M5 5h10v10"/></svg>
     </a>
   </li>`;
+}
+
+// Only group unambiguous lists for display. Editing and sharing use the original text.
+function renderExamNotes(notes) {
+  const bullet = /^[•◦▪‣–*-][ \t]+(?=\S)/u;
+  const blocks = notes.split(/\r?\n(?:[ \t]*\r?\n)+/).map(text => {
+    const lines = text.split(/\r?\n/).map(line => line.trim());
+    const title = bullet.test(lines[0]) ? '' : lines.shift();
+    if (!lines.length || !lines.every(line => bullet.test(line))) return { text };
+    return { title, items: lines.map(line => line.replace(bullet, '')) };
+  });
+  if (!blocks.some(block => block.items)) return `<p class="exam-notes">${escapeText(notes)}</p>`;
+
+  const sections = blocks.map(({ text, title, items }, index) => {
+    if (!items) {
+      const intro = index === 0 && !text.includes('\n') && text.length <= 90;
+      return `<p class="${intro ? 'exam-note-intro' : 'exam-note-text'}">${escapeText(text)}</p>`;
+    }
+    const heading = title ? `<h3>${escapeText(title)}</h3>` : '';
+    return `<div class="exam-note-topic">${heading}<ul>${items.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul></div>`;
+  });
+  return `<div class="exam-notes exam-note-groups">${sections.join('')}</div>`;
+}
+
+function examMaterials(exam) {
+  const notes = String(exam.examNotes || '').trim();
+  const links = safeLinks(exam);
+  if (!notes && !links.length) return '';
+  const heading = (key, icon, label, count = '') => `<div class="exam-material-title">
+    <h2 id="exam-${key}-title">${icon} ${label}${count}</h2>
+    <button type="button" class="text-button" data-edit-material="${key}" aria-label="${label} bearbeiten">
+      ${actionIcon('m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1Z')}<span>Bearbeiten</span>
+    </button>
+  </div>`;
+  return `<div class="exam-material-grid exam-material-panel">
+    ${notes ? `<section aria-labelledby="exam-notes-title">
+      ${heading('notes', notesIcon, 'Notizen & Lernziele')}
+      ${renderExamNotes(notes)}
+    </section>` : ''}
+    ${links.length ? `<section aria-labelledby="exam-links-title">
+      ${heading('links', linkIcon, 'Links', `<span class="count-label">${links.length}</span>`)}
+      <ul class="exam-links">${links.map(materialLink).join('')}</ul>
+    </section>` : ''}
+  </div>`;
 }
 
 function examCard(sets, exam, subjects, status) {
@@ -119,8 +163,6 @@ export function renderExamsPage({ library, exams = [], subjects = library.subjec
 }
 
 export function renderExamDetail({ exam, subject, missedCount = 0, orderingMarkup = '', setsMarkup = '', sets = [], today = new Date(), materialsMarkup = '' }) {
-  const links = safeLinks(exam);
-  const notes = String(exam.examNotes || '').trim();
   const status = examDateStatus(exam.examDate, today);
   return `<section class="exam-detail" aria-labelledby="exam-title">
     <header class="subpage-heading exam-detail-heading">
@@ -141,16 +183,7 @@ export function renderExamDetail({ exam, subject, missedCount = 0, orderingMarku
     <section class="library-section" aria-labelledby="exam-study-title"><div class="section-head exam-material-heading"><h2 id="exam-study-title">Lernstapel<span class="count-label">${sets.length}</span></h2><div class="section-actions">${orderingMarkup}<button type="button" class="quiet-button" data-exam-materials>Unterlagen verwalten</button><button type="button" class="primary-button" data-exam-new-set><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>
       ${setsMarkup ? `<div class="set-grid">${setsMarkup}</div>` : '<div class="empty-state exam-sets-empty"><h2>Noch keine Lernstapel</h2><p>Wähle unter «Unterlagen verwalten» vorhandene Stapel aus oder erstelle einen neuen.</p></div>'}
     </section>
-    <div class="exam-material-grid">
-      <section class="exam-material-panel" aria-labelledby="exam-notes-title">
-        <h2 id="exam-notes-title">${notesIcon} Notizen & Lernziele</h2>
-        ${notes ? `<p class="exam-notes">${escapeText(notes)}</p>` : '<p class="exam-material-empty">Unter «Unterlagen verwalten» kannst du Themen und Lernziele notieren.</p>'}
-      </section>
-      <section class="exam-material-panel" aria-labelledby="exam-links-title">
-        <h2 id="exam-links-title">${linkIcon} Links<span class="count-label">${links.length}</span></h2>
-        ${links.length ? `<ul class="exam-links">${links.map(materialLink).join('')}</ul>` : '<p class="exam-material-empty">Noch keine Links hinterlegt.</p>'}
-      </section>
-    </div>
+    ${examMaterials(exam)}
     ${materialsMarkup}
   </section>`;
 }

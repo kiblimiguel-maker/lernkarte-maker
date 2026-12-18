@@ -948,6 +948,47 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
   }finally{await context.close();}
 }
 
+async function verifyExamMaterials(browser, origin, engine) {
+  const examNotes = 'Französisch\n\nGrammaire\n• Futur simple\n• Si und Quand\n\nVocabulaire\n• Leçon 3';
+  const library = structuredClone(fixture);
+  library.folders.push({ id: 'outline', kind: 'exam', subjectId: 'fr', name: 'Leçon 3',
+    examDate: '2027-01-08', examNotes, examLinks: [], examSetIds: ['vocab'] });
+  const { page, context, errors, unexpected, db } = await setup(browser, origin, {width: 1470, height: 741}, true, 'dark', library);
+  try {
+    await page.locator('[data-view="tests"]').click();
+    await page.locator('[data-exam-open="outline"]').click();
+    const panel = page.locator('.exam-material-panel');
+    assert.equal(await panel.locator('#exam-links-title').count(), 0);
+    assert.ok(await panel.evaluate(el => el.offsetWidth === el.closest('.exam-detail').clientWidth));
+    const topics = panel.locator('.exam-note-topic');
+    assert.deepEqual(await topics.locator('h3').allTextContents(), ['Grammaire', 'Vocabulaire']);
+    assert.equal(await topics.locator('li').count(), 3);
+    assert.ok(await topics.evaluateAll(([a,b]) => a.offsetTop === b.offsetTop));
+    await page.setViewportSize({width: 320, height: 568});
+    assert.ok(await topics.evaluateAll(([a,b]) => a.offsetTop < b.offsetTop));
+    await panel.getByRole('button', {name: 'Notizen & Lernziele bearbeiten'}).click();
+    await page.locator('#exam-notes:focus').waitFor();
+    assert.equal(await page.locator('#exam-notes').inputValue(), examNotes);
+    await page.locator('#exam-add-link').click();
+    await page.locator('[data-exam-link-url]').fill('https://example.org/lektion');
+    await page.locator('#exam-save').click();
+    await panel.locator('.exam-links a').waitFor();
+    assert.equal(db.folders.get('outline').data.examNotes, examNotes);
+    await panel.getByRole('button', {name: 'Links bearbeiten'}).press('Enter');
+    await page.locator('[data-exam-link-title]:focus').waitFor();
+    await page.locator('[data-exam-link-remove]').click();
+    await page.locator('#exam-save').click();
+    await panel.locator('#exam-links-title').waitFor({ state: 'detached' });
+    assert.equal(await topics.count(), 2);
+    assert.deepEqual(db.folders.get('outline').data.examLinks, []);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS', engine, 'exam notes layout, quick editing and last link removal');
+  } finally {
+    await context.close();
+  }
+}
+
 async function verifyResponsiveWorkspace(browser, origin, engine) {
   const library = structuredClone(fixture);
   for (const record of [library.subjects[0], library.folders[0], library.sets[0]]) {
@@ -1008,6 +1049,7 @@ try{
     const browser=await playwright[engine].launch(engine==='chromium'&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}:{});
     const profiles=[[{width:1366,height:768},false,'dark'],[{width:390,height:740},false,'light'],[{width:320,height:568},true,'dark']];
     try{
+      await verifyExamMaterials(browser,server.origin,engine);
       await verifyDeckWorkspace(browser,server.origin,engine);
       await verifyResponsiveWorkspace(browser,server.origin,engine);
       await verifySubjectActions(browser,server.origin,engine);

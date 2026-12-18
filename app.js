@@ -445,7 +445,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       crumbs([{label:'Tests',level:'tests'},{label:item.name,level:'exam',id:item.id}]);
       $('[data-exam-back]').onclick=()=>{activeExamId=null;activeSubject=null;activeFolder=null;activeSet=null;render()};
       $('[data-exam-practice]')?.addEventListener('click',()=>beginStudy(null,{exam:item,cards:missedCards}));
-      $('[data-exam-materials]').onclick=()=>openExamForm(item.id,true);
+      $('[data-exam-materials]').onclick=()=>openExamForm(item.id,'sets');
+      detail.querySelectorAll('[data-edit-material]').forEach(button=>{
+        button.onclick=()=>openExamForm(item.id,button.dataset.editMaterial);
+      });
       $('[data-exam-new-set]').onclick=()=>{activeSubject=item.subjectId;activeFolder=item.id;examReturnId=item.id;formContext={type:'set',defaultSubjectId:item.subjectId,defaultFolderId:item.id};fillForm('set');openFormDialog($('#form-dialog'))};
     }else{
       activeSubject=null;activeFolder=null;activeSet=null;
@@ -470,7 +473,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       openExamForm(button.dataset.examChangeSubject);
       if(examDialog.open)$('#exam-subject').focus();
     });
-    root.querySelectorAll('[data-exam-manage]').forEach(button=>button.onclick=()=>openExamForm(button.dataset.examManage,true));
+    root.querySelectorAll('[data-exam-manage]').forEach(button=>button.onclick=()=>openExamForm(button.dataset.examManage,'sets'));
     root.querySelectorAll('[data-unlink-set]').forEach(button=>button.onclick=()=>unlinkExamSet(button.dataset.unlinkSet));
     root.querySelectorAll('[data-exam-delete]').forEach(button=>button.onclick=()=>deleteExam(button.dataset.examDelete));
   }
@@ -494,7 +497,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const count=choices.querySelectorAll('input:checked').length;
     $('#exam-choice-count').textContent=total?`${count} von ${total} ausgewählt`:'';
   }
-  function openExamForm(key=null,materials=false){
+  function openExamForm(key=null,section='name'){
     if(examSaving||libraryLoading||recoveryAwaitingChoice)return;
     if(!data.subjects.length){view='library';activeExamId=null;examReturnId=null;activeSubject=null;activeFolder=null;activeSet=null;render();openEntity('subject');return}
     const item=key?folder(key):null;if(key&&!isExam(item))return;
@@ -533,7 +536,15 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       next.scrollIntoView({block:'nearest'});
     };
     openFormDialog(examDialog);
-    if(materials){const body=$('.dialog-body',examDialog);body.scrollTop=$('#exam-material-fields').getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;($('#exam-set-choices input:enabled')||$('#exam-notes')).focus({preventScroll:true})}else $('#exam-name').focus();
+    if(section==='sets'){
+      const body=$('.dialog-body',examDialog);
+      body.scrollTop=$('#exam-material-fields').getBoundingClientRect().top-body.getBoundingClientRect().top+body.scrollTop;
+      ($('#exam-set-choices input:enabled')||$('#exam-notes')).focus({preventScroll:true});
+    }else if(section==='notes'||section==='links'){
+      const field=section==='notes'?$('#exam-notes'):$('#exam-link-fields input')||$('#exam-add-link');
+      field.focus({preventScroll:true});
+      field.scrollIntoView({block:'center'});
+    }else $('#exam-name').focus();
   }
   // The editor is temporarily inert. Keep the live announcement outside it
   // and restore keyboard focus only if this same dialog is still open.
