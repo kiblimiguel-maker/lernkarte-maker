@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const { nextCardPosition, moveCardInOrder } = require('./model.js');
-const { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, navigateStudySession, shuffleStudyCards, setStudyAnswer, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex } = require('./model.js');
+const { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, navigateStudySession, shuffleStudyCards, setStudyAnswer, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, withoutSetCards, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex } = require('./model.js');
 
 {
   const root = { id: 'folder', subjectId: 's', parentId: 'parent', position: 2 };
@@ -143,6 +143,15 @@ const resetLibrary = normalizeLibrary({
 const untouchedCard = structuredClone(resetLibrary.cards[2]);
 const untouchedSet = structuredClone(resetLibrary.sets[0]);
 const historyBeforeReset = structuredClone(resetLibrary.studyHistory);
+{
+  const before = structuredClone(resetLibrary);
+  const empty = { ...resetLibrary, ...withoutSetCards(resetLibrary, 'set-1') };
+  assert.deepEqual(resetLibrary, before, 'clearing prepares a separate snapshot until the save succeeds');
+  assert.deepEqual(empty.cards, [untouchedCard]);
+  assert.deepEqual(empty.sets, [{ ...untouchedSet, lastFullRound: null }, before.sets[1]]);
+  assert.deepEqual(empty.studySessions, { 'set-2': before.studySessions['set-2'] });
+  assert.deepEqual(empty.studyHistory, historyBeforeReset);
+}
 assert.equal(resetSetProgress(resetLibrary, 'set-1'), 2);
 assert.deepEqual(getSetProgress(resetLibrary.cards.filter(card => card.setId === 'set-1')), { total: 2, secure: 0, practice: 0, new: 2, percentage: 0 });
 assert.deepEqual(resetLibrary.cards.slice(0, 2).map(card => [card.correctCount, card.incorrectCount, card.attemptCount, card.lastReviewedAt, card.nextReviewAt]), [[0, 0, 0, null, null], [0, 0, 0, null, null]]);

@@ -635,6 +635,18 @@
     return progress;
   }
 
+  // Only replace collections affected by clearing a deck. Completed rounds
+  // stay in the history, but must not become the score of a refilled deck.
+  function withoutSetCards(library, setId) {
+    const studySessions = { ...library.studySessions };
+    delete studySessions[setId];
+    return {
+      cards: library.cards.filter(card => card.setId !== setId),
+      sets: library.sets.map(set => set.id === setId ? { ...set, lastFullRound: null } : set),
+      studySessions
+    };
+  }
+
   function resetSetProgress(library, setId) {
     if (!isRecord(library) || typeof setId !== 'string') return 0;
     let resetCount = 0;
@@ -734,7 +746,7 @@
     return -1;
   }
 
-  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
+  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, withoutSetCards, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.WortwerkModel = api;
 })();

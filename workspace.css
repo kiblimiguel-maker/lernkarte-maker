@@ -8,6 +8,29 @@
   background: var(--surface-input);
 }
 .card-list-count:empty { display: none; }
+#clear-cards {
+  margin-inline-start: auto;
+  color: var(--danger);
+  border-color: var(--danger-border);
+  flex: none;
+}
+#clear-cards:is(:hover,:focus-visible) { background: var(--danger-surface); border-color: var(--danger); }
+#clear-cards:active { background: var(--danger-hover); }
+#clear-cards-copy { margin: 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+#clear-cards-hint { margin: 8px 0 0; font-size: 13px; }
+#clear-cards-form .form-save-error { margin: 0; flex-basis: 100%; }
+#clear-cards-confirm { display: inline-grid; place-items: center; }
+@media (max-width: 480px) {
+  #clear-cards-form .dialog-actions > button { flex: 1 1 auto; }
+}
+@container workspace (width < 620px) {
+  .card-list-count { order: 1; flex-basis: 100%; }
+}
+@container workspace (width < 450px) {
+  .card-search { flex-basis: 100%; }
+  .card-list-count { order: 0; flex: 1; }
+  #clear-cards { min-height: 44px; padding-inline: 11px; }
+}
 
 /* One visual reading order for the latest result, cumulative state and next action. */
 .study-banner {
@@ -233,15 +256,16 @@
 #share-status:empty { margin: 0; }
 #share-url { text-overflow: ellipsis; }
 /* Keep the exact submit width while the network request is pending. */
-form[aria-busy="true"] :is(#exam-save, #form-submit) {
+form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm) {
   position: relative;
   color: transparent;
 }
-form[aria-busy="true"] :is(#exam-save, #form-submit)::before {
+form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm)::before {
   position: absolute;
   color: var(--ink-on-accent);
 }
-form[aria-busy="true"] :is(#exam-save, #form-submit)::before,
+form[aria-busy="true"] #clear-cards-confirm::before { color: var(--danger); }
+form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm)::before,
 #share-create[aria-busy="true"]::before,
 .save-status[data-state="pending"]::before {
   display: inline-block;
@@ -276,7 +300,7 @@ form[aria-busy="true"] :is(#exam-save, #form-submit)::before,
 #import-text { scroll-margin-block: 16px; }
 #import-preview .preview-head { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: no-preference) {
-  form[aria-busy="true"] :is(#exam-save, #form-submit)::before,
+  form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm)::before,
   #share-create[aria-busy="true"]::before, .save-status[data-state="pending"]::before { animation: auth-spin .85s linear infinite; }
   #share-link-field:not([hidden]), .library-card-match[open] .library-card-preview,
   .preview-head + .preview-line.bad, .preview-head, .shared-library-counts:not([hidden]) {

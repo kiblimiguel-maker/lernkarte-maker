@@ -3,9 +3,10 @@ import { escapeText as esc, searchIcon, bindSearchEscape, actionIcon } from './v
 import { allowsMotion, play, stopMotion, dissolveSearch } from './motion.mjs';
 
 const pageSize=100;
+const trashIcon=actionIcon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7');
 
 // Persist the filter across edits, never across decks or accounts.
-export function createCardList({cardSideMarkup,save,editCard,deleteCard}){
+export function createCardList({cardSideMarkup,save,editCard,deleteCard,openClearCards}){
   let deckId,query,limit;
   function reset(id){
     deckId=id;
@@ -23,6 +24,7 @@ export function createCardList({cardSideMarkup,save,editCard,deleteCard}){
     return `<div class="card-list-toolbar">
       <label class="card-search">${searchIcon}<span class="sr-only">Lernkarten durchsuchen</span><input type="search" id="card-search" placeholder="Karten durchsuchen" value="${esc(query)}"></label>
       <span class="card-list-count" role="status">${pageCount(page)}</span>
+      <button type="button" class="quiet-button" id="clear-cards" aria-haspopup="dialog" aria-controls="clear-cards-dialog">${trashIcon}Alle Karten löschen</button>
     </div><div id="card-list-results">${cardRows(page,cards)}</div><span id="card-move-status" class="sr-only" role="status"></span>`;
   }
   function cardRow(card,cards){
@@ -36,7 +38,7 @@ export function createCardList({cardSideMarkup,save,editCard,deleteCard}){
         <button data-move-card="${id}" data-direction="-1" aria-label="Karte nach oben verschieben" title="Karte nach oben verschieben" ${card===cards[0]?'disabled':''}>${actionIcon('M5 11l7-7 7 7M12 4v16')}</button>
         <button data-move-card="${id}" data-direction="1" aria-label="Karte nach unten verschieben" title="Karte nach unten verschieben" ${card===cards.at(-1)?'disabled':''}>${actionIcon('M5 13l7 7 7-7M12 20V4')}</button>
         <button data-edit-card="${id}" aria-label="Karte bearbeiten" title="Karte bearbeiten">${actionIcon('m15 5 4 4M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1Z')}</button>
-        <button data-delete-card="${id}" aria-label="Karte löschen" title="Karte löschen">${actionIcon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7')}</button>
+        <button data-delete-card="${id}" aria-label="Karte löschen" title="Karte löschen">${trashIcon}</button>
       </div>
     </div>`;
   }
@@ -99,6 +101,7 @@ export function createCardList({cardSideMarkup,save,editCard,deleteCard}){
       $('#card-move-status').textContent=`Karte auf Position ${to+1} von ${cards.length} verschoben.`;
     }
     bindSearchEscape(search);
+    $('#clear-cards').onclick=()=>openClearCards(deckId,cards,Boolean(query.trim()));
     search.oninput=()=>{
       dissolveSearch(search,query);
       query=search.value;limit=pageSize;refresh();

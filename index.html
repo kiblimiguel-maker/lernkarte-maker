@@ -276,6 +276,24 @@
       </div>
     </form>
   </dialog>
+  <dialog id="clear-cards-dialog" class="dialog" aria-labelledby="clear-cards-title" aria-describedby="clear-cards-copy clear-cards-hint">
+    <span class="sr-only save-announcement" role="status"></span>
+    <form method="dialog" id="clear-cards-form">
+      <div class="dialog-head">
+        <h2 id="clear-cards-title">Alle Karten löschen?</h2>
+        <button class="icon-button" value="cancel" aria-label="Schliessen">×</button>
+      </div>
+      <div class="dialog-body" tabindex="0">
+        <p id="clear-cards-copy"></p>
+        <p id="clear-cards-hint" class="muted"></p>
+      </div>
+      <div class="dialog-actions">
+        <p class="form-save-error" role="alert" hidden></p>
+        <button class="quiet-button" value="cancel" id="clear-cards-cancel" autofocus>Abbrechen</button>
+        <button type="button" class="reset-confirm-button" id="clear-cards-confirm"></button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="reset-progress-dialog" class="dialog" aria-labelledby="reset-progress-title">
     <form method="dialog" id="reset-progress-form">
       <div class="dialog-head">

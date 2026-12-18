@@ -989,6 +989,81 @@ async function verifyExamMaterials(browser, origin, engine) {
   }
 }
 
+async function verifyClearCards(browser, origin, engine) {
+  const library = structuredClone(fixture);
+  for (let i = 1; i <= 500; i++) {
+    library.cards.push({ id: 'more-' + String(i).padStart(3, '0'), setId: 'vocab', front: 'Karte ' + i, back: 'Mot ' + i, position: i });
+  }
+  library.sets[0].lastFullRound = { known: 93, cardCount: 501 };
+  library.study_sessions.push({ id: 'open', setId: 'vocab', cardIds: ['card-home', 'more-001'], results: [true, null], index: 1 });
+  const { page, context, db, errors, unexpected } = await setup(browser, origin, { width: 1207, height: 741 }, true, 'dark', library);
+  const openDeck = async () => {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    await page.locator('[data-open-set="vocab"]').click();
+  };
+  try {
+    await openDeck();
+    const search = page.locator('#card-search'), clear = page.locator('#clear-cards');
+    const dialog = page.locator('#clear-cards-dialog');
+    assert.equal(await page.locator('.flash-row').count(), 100);
+    await search.fill('das Haus');
+    assert.equal(await page.locator('.flash-row').count(), 1);
+    await clear.press('Enter');
+    await dialog.waitFor();
+    assert.match(await dialog.innerText(), /Vokabeln/);
+    assert.match(await dialog.innerText(), /501/);
+    assert.match(await dialog.innerText(), /ausserhalb deiner Suche/);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'clear-cards-cancel');
+    await page.keyboard.press('Enter');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await search.inputValue(), 'das Haus');
+    assert.equal(db.cards.size, library.cards.length);
+
+    // Another tab edits a card in the second batch. The first batch and
+    // resume point must be restored without overwriting the remote change.
+    await clear.click();
+    db.cards.get('more-500').data.front = 'Geändert';
+    await page.locator('#clear-cards-confirm').click();
+    await dialog.locator('[role="alert"]').waitFor();
+    assert.equal(await page.locator('#clear-cards-confirm').isDisabled(), true);
+    assert.equal(db.cards.get('more-500').data.front, 'Geändert');
+    assert.equal(db.cards.size, library.cards.length);
+    assert.equal(db.study_sessions.has('open'), true);
+    assert.deepEqual(db.sets.get('vocab').data.lastFullRound, library.sets[0].lastFullRound);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await openDeck();
+    await search.fill('das Haus');
+    await clear.click();
+    await page.locator('#clear-cards-confirm').click();
+    await page.getByText('Noch keine Lernkarten', { exact: true }).waitFor();
+    await page.evaluate(() => window.WortwerkRepository.flushLibraryWrites());
+    assert.equal(await clear.isVisible(), false);
+    assert.deepEqual([...db.cards.keys()].sort(), ['card-cell', 'card-word']);
+    assert.equal(db.sets.get('vocab').folder_id, 'unit');
+    assert.equal(db.sets.get('vocab').data.lastFullRound, null);
+    assert.equal(db.study_sessions.has('open'), false);
+
+    await page.locator('#add-card').click();
+    await page.fill('#f-front', 'der Baum');
+    await page.fill('#f-back', 'l’arbre');
+    await page.click('#form-submit');
+    await page.locator('.flash-row').waitFor();
+    assert.equal(await search.inputValue(), '', 'A new card must not be hidden by the old filter');
+    await page.evaluate(() => window.WortwerkRepository.flushLibraryWrites());
+    await page.reload();
+    await openDeck();
+    assert.equal(await page.locator('.flash-row').count(), 1);
+    assert.match(await page.locator('.flash-row').innerText(), /der Baum/);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS', engine, 'clear filtered deck, cancel, preserve other decks, refill and reload');
+  } finally {
+    await context.close();
+  }
+}
+
 async function verifyResponsiveWorkspace(browser, origin, engine) {
   const library = structuredClone(fixture);
   for (const record of [library.subjects[0], library.folders[0], library.sets[0]]) {
@@ -1051,6 +1126,7 @@ try{
     try{
       await verifyExamMaterials(browser,server.origin,engine);
       await verifyDeckWorkspace(browser,server.origin,engine);
+      await verifyClearCards(browser,server.origin,engine);
       await verifyResponsiveWorkspace(browser,server.origin,engine);
       await verifySubjectActions(browser,server.origin,engine);
       await verifyExamPractice(browser,server.origin,engine);

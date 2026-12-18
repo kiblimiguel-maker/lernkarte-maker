@@ -105,7 +105,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   let librarySorting = false, librarySortSaving = false, entitySaving = false, libraryLoading = false;
   let libraryLoadFailed = false;
   let cardsBySet=new Map(),recoveryAwaitingChoice=false;
-  const cardList=createCardList({cardSideMarkup,save,editCard,deleteCard});
+  const cardList=createCardList({cardSideMarkup,save,editCard,deleteCard,openClearCards});
   let librarySearchScope='',librarySearchQuery='',librarySearchLimit=100;
   // Sidebar disclosure is independent from the current library location.
   const expandedSidebarSubjects = new Set();
@@ -2014,6 +2014,77 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   $('#form-dialog').addEventListener('cancel',event=>{if(entitySaving)event.preventDefault()});
   function editCard(key){const c=data.cards.find(x=>x.id===key);if(!c)return;formContext={type:'card',key};fillForm('card',c);openFormDialog($('#form-dialog'))}
   function deleteCard(key){const card=data.cards.find(c=>c.id===key);if(!card||!confirm('Diese Lernkarte dauerhaft löschen?'))return;data.cards=data.cards.filter(c=>c.id!==key);save();render()}
+  const clearDialog=$('#clear-cards-dialog'),clearConfirm=$('#clear-cards-confirm');
+  clearDialog.addEventListener('cancel',event=>{if(entitySaving)event.preventDefault()});
+  clearDialog.addEventListener('close',()=>{
+    if(clearDialog.open)return;
+    clearConfirm.onclick=null;
+    $('#clear-cards-copy').textContent='';
+  });
+  function openClearCards(key,cards,filtered){
+    const owner=data,item=setById(key),accountVersion=workspaceAccountVersion;
+    if(!item||!cards.length||entitySaving||activeSet!==key||clearDialog.open)return;
+    const selected=new Set(cards);
+    const count=cards.length===1?'1 Karte':`${cards.length} Karten`;
+    const error=$('[role="alert"]',clearDialog);
+    error.hidden=true;
+    $('#clear-cards-copy').textContent=`Du löschst ${cards.length===1?'die einzige Karte':'alle '+count} aus «${item.name}» endgültig.`;
+    $('#clear-cards-hint').textContent=(filtered?'Das gilt auch für Karten ausserhalb deiner Suche. ':'')+'Der Lernstapel bleibt erhalten.';
+    clearConfirm.textContent=`${count} löschen`;
+    clearConfirm.disabled=false;
+    clearConfirm.onclick=async()=>{
+      if(entitySaving||!clearDialog.open)return;
+      entitySaving=true;
+      const endSave=beginDialogSave(clearConfirm);
+      let changes;
+      try{
+        await window.WortwerkRepository.flushLibraryWrites();
+        if(!clearDialog.open||accountVersion!==workspaceAccountVersion)return;
+        const current=cardsByDeck(data.cards).get(key);
+        if(data!==owner||libraryLoading||session||activeSet!==key||setById(key)!==item||
+            current?.length!==selected.size||!current.every(card=>selected.has(card))){
+          clearDialog.close();
+          toast('Der Stapel hat sich geändert. Prüfe die Karten erneut.');
+          return;
+        }
+        // Keep the current library intact until the version-checked writes succeed.
+        changes=libraryModel.withoutSetCards(owner,key);
+        await window.WortwerkRepository.saveLibrary({...owner,...changes});
+      }catch(reason){
+        if(data!==owner)return;
+        let message='Speichere zuerst deine offenen Änderungen und versuche es erneut.';
+        if(changes){
+          const conflict=reason?.code==='WW409'||reason?.code==='40001';
+          clearConfirm.disabled=conflict;
+          message=conflict?'Der Stapel wurde inzwischen geändert. Lade die Seite neu und prüfe die Karten.':'Löschen fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.';
+          // A large deck can span several batches. Restore any already written
+          // batches through the same writer, which also reconciles lost replies.
+          try{await save()}catch{
+            if(data!==owner)return;
+            message='Die Wiederherstellung ist noch offen. Schliesse den Dialog und prüfe den Speicherstatus.';
+            clearConfirm.disabled=true;
+          }
+        }
+        if(data===owner){error.textContent=message;error.hidden=false}
+        return;
+      }finally{
+        if(accountVersion===workspaceAccountVersion){
+          entitySaving=false;
+          endSave();
+          if(clearDialog.open&&!error.hidden)$('#clear-cards-cancel').focus();
+        }
+      }
+      if(data!==owner)return;
+      Object.assign(owner,changes);
+      cardList.reset(key);
+      clearDialog.close();
+      render();
+      $('#add-card')?.focus({preventScroll:true});
+      toast(`${count} gelöscht.`,'success');
+    };
+    openFormDialog(clearDialog);
+    $('#clear-cards-cancel').focus();
+  }
   function deleteSubject(key){const s=subject(key);if(!s||!confirm(`«${s.name}» mit allen Ordnern, Tests, Lernstapeln und Karten dauerhaft löschen?`))return;const setIds=new Set(subjectSets(key).map(x=>x.id));data.subjects=data.subjects.filter(x=>x.id!==key);data.folders=data.folders.filter(x=>x.subjectId!==key);data.sets=data.sets.filter(x=>x.subjectId!==key);data.cards=data.cards.filter(x=>!setIds.has(x.setId));data.recent=data.recent.filter(r=>!setIds.has(r.setId));for(const setId of setIds)delete data.studySessions[setId];data.studyHistory=data.studyHistory.filter(entry=>!setIds.has(entry.setId));activeSubject=null;activeFolder=null;activeSet=null;save();render();toast('Fach gelöscht')}
   function deleteFolder(key){
     const item=folder(key);
@@ -2949,7 +3020,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     donationReturn=null;donationPayment=null;donationStatusChecking=null;donationSubmitting=false;donationCheckoutRequestId=null;
     librarySorting=false;librarySortSaving=false;libraryLoading=false;libraryLoadFailed=false;
     examSaving=false;entitySaving=false;recoveryAwaitingChoice=false;
-    for(const form of [$('#entity-form'),$('#exam-form')]){
+    for(const form of [$('#entity-form'),$('#exam-form'),$('#clear-cards-form')]){
       form.inert=false;form.removeAttribute('aria-busy');
       form.closest('dialog').querySelector('.save-announcement').textContent='';
     }
