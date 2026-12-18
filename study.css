@@ -140,8 +140,8 @@
 }
 .study-tally { display: inline-flex; grid-area: 1 / 2; align-items: center; gap: 12px; }
 .study-tally > span { font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
-.study-tally-known { color: var(--success); }
-.study-tally-missed { color: var(--danger); }
+.study-tally-known { color: var(--known-text); }
+.study-tally-missed { color: var(--missed-text); }
 .study-tally-label { font-weight: 500; }
 @media (max-width: 540px) {
   .study-tally-label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
@@ -777,9 +777,6 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   opacity: 0;
   pointer-events: none;
 }
-.study-feedback.is-visible {
-  opacity: 1;
-}
 .study-feedback-text {
   max-width: 90%;
   overflow-wrap: anywhere;
@@ -789,15 +786,19 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   text-align: center;
 }
 
-.study-card-slot.is-correct .study-feedback {
-  background: var(--known-surface);
-  color: var(--known-text);
-  border-color: color-mix(in srgb, currentColor 27%, transparent);
+.study-card-slot.is-correct .study-feedback, .answer-button.known {
+  --rating-ink: var(--known-text);
+  --rating-fill: var(--known-surface);
 }
-.study-card-slot.is-incorrect .study-feedback {
-  background: var(--danger-surface);
-  color: var(--danger);
-  border-color: var(--danger-border);
+.study-card-slot.is-incorrect .study-feedback, .answer-button.missed {
+  --rating-ink: var(--missed-text);
+  --rating-fill: var(--missed-surface);
+}
+.study-feedback.is-visible {
+  opacity: 1;
+  color: var(--rating-ink);
+  background: var(--rating-fill);
+  border-color: color-mix(in srgb, currentColor 26%, var(--rating-fill));
 }
 .study-controls {
   display: grid;
@@ -823,19 +824,21 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   font-weight: 560;
   line-height: 1.3;
 }
-.answer-button { border-color: color-mix(in srgb, currentColor 27%, var(--line)); }
-.answer-button.missed { color: var(--danger); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
-.answer-button.known { color: var(--success); background: color-mix(in srgb, var(--success) 7%, var(--surface)); }
+.answer-button {
+  color: var(--rating-ink);
+  background: color-mix(in srgb, var(--rating-fill) 58%, var(--surface));
+  border-color: color-mix(in srgb, currentColor 32%, var(--line));
+}
 @media (hover: hover) {
   .study-step:hover:not(:disabled) { background: var(--surface-hover); }
-  .answer-button:hover:not(:disabled) { border-color: currentColor; }
+  .answer-button:hover:not(:disabled) { background: var(--rating-fill); border-color: currentColor; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.study-step, .answer-button) { transition: var(--motion-colors), scale var(--motion-settle) var(--motion-spring); }
   :is(.study-step, .answer-button):active:not(:disabled) { scale: .975; transition-duration: var(--motion-press); transition-timing-function: ease-out; }
   .study-speech-forms[open] > .study-speech-menu { --menu-motion-shift: 3px; animation: library-menu-in var(--motion-menu) var(--motion-ease-out); }
 }
-.answer-button:active:not(:disabled) { background: color-mix(in srgb, currentColor 14%, var(--surface)); }
+.answer-button:active:not(:disabled) { background: color-mix(in srgb, currentColor 9%, var(--rating-fill)); }
 .answer-button > span { white-space: nowrap; }
 .study-step:active:not(:disabled) { border-color: var(--control-border); background: var(--surface-raised); }
 .study-step:disabled, .answer-button:disabled {
@@ -903,8 +906,8 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 .result-chart circle { fill: none; stroke-width: 8; }
 .result-track { stroke: var(--line); }
 .result-ring { stroke-linecap: butt; }
-.known-ring { stroke: var(--success); }
-.missed-ring { stroke: var(--danger); }
+.known-ring { stroke: var(--known-text); }
+.missed-ring { stroke: var(--missed-text); }
 .result-chart strong, .result-chart > span { position: relative; }
 .result-chart strong { font-size: 27px; letter-spacing: -1px; }
 .result-chart > span { margin-top: 1px; color: var(--muted); font-size: 10px; }
@@ -918,8 +921,8 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   .result-details > div:nth-child(3) { animation-delay: 70ms; }
 }
 .result-key { width: 8px; height: 8px; border-radius: 50%; }
-.known-key { background: var(--success); }
-.missed-key { background: var(--danger); }
+.known-key { background: var(--known-text); }
+.missed-key { background: var(--missed-text); }
 .unrated-key { background: var(--muted); }
 .complete-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 

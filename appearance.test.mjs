@@ -203,6 +203,10 @@ for (const [appearance, tokens] of Object.entries(palettes)) {
   check('--ink-on-accent', '--accent-hover');
   check('--danger', '--danger-surface');
   check('--danger', '--danger-hover');
+  for (const rating of ['known', 'missed']) {
+    check(`--${rating}-text`, `--${rating}-surface`);
+    check(`--${rating}-text`, '--surface-dialog');
+  }
   check('--warning', '--warning-surface');
 }
 assert.deepEqual(contrastFailures, [], `App palette contrast regressions:\n${contrastFailures.join('\n')}`);

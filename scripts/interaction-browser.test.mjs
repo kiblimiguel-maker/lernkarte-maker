@@ -94,7 +94,7 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards, 
     if (url.origin === origin && url.pathname === '/' && request.isNavigationRequest()) {
       const response = await route.fetch();
       // Production CSS minification expresses this custom property in seconds.
-      const body = (await response.text()).replace('<head>', '<head><style>:root{--study-flip-duration:.23s!important;--study-step-duration:.16s!important;--study-swipe-duration:.42s!important}</style>');
+      const body = (await response.text()).replace('<head>', '<head><style>:root{--study-flip-duration:.23s!important;--study-step-duration:.16s!important}</style>');
       return route.fulfill({ response, body });
     }
     if (url.origin === origin) return route.continue();
@@ -1192,7 +1192,20 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     const quick = await page.evaluate(() => {
       const active = () => document.querySelector('.study-card-slot.is-active .study-card');
       const read = () => ({ count: document.querySelectorAll('.study-card-slot.is-active').length, front: document.querySelector('.study-card-slot.is-active .study-copy-main').textContent, pressed: active().getAttribute('aria-pressed') });
-      const exitDuration = () => document.querySelector('.is-leaving .study-card-swipe-layer')?.getAnimations()[0]?.effect.getTiming().duration ?? 0;
+      const exitLayer = () => document.querySelector('.is-leaving .study-card-swipe-layer');
+      const exitDuration = () => exitLayer()?.getAnimations()[0]?.effect.getTiming().duration ?? 0;
+      const ratingTilt = () => {
+        const layer = exitLayer();
+        if (!layer) return null;
+        const [exit] = layer.getAnimations();
+        exit.pause();
+        exit.currentTime = exit.effect.getTiming().duration * .3;
+        const style = getComputedStyle(layer);
+        const matrix = new DOMMatrix(style.transform);
+        const opacity = Number(style.opacity);
+        exit.play();
+        return { roll: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, depth: matrix.m13, slide: matrix.e / layer.offsetWidth, opacity };
+      };
       active().focus();
       for (let index = 0; index < 15; index++) active().click();
       const flips = read();
@@ -1206,16 +1219,24 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
       document.querySelector('#answer-yes').click();
       const ratingDuration = exitDuration();
       const scoreMs = performance.now() - time;
+      const rightTilt = ratingTilt();
       document.querySelector('#answer-yes').click();
       document.querySelector('#answer-no').click();
-      return { flips, next, back, forwardDuration, backDuration, ratingDuration, scoreMs, current: read(), known: document.querySelector('#known-count').textContent, missed: document.querySelector('#missed-count').textContent, reviewed: document.querySelector('#study-progress-track').getAttribute('aria-valuenow') };
+      return { flips, next, back, forwardDuration, backDuration, ratingDuration, rightTilt, leftTilt: ratingTilt(), scoreMs, current: read(), known: document.querySelector('#known-count').textContent, missed: document.querySelector('#missed-count').textContent, reviewed: document.querySelector('#study-progress-track').getAttribute('aria-valuenow') };
     });
     assert.equal(quick.flips.pressed, 'true');
     assert.equal(quick.flips.count, 1);
     assert.equal(quick.next.front, 'Deutsch 1');
     assert.equal(quick.next.pressed, 'false');
     assert.equal(quick.back.front, 'Deutsch 0');
-    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 420]);
+    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 725]);
+    for (const [tilt, direction] of [[quick.rightTilt, 1], [quick.leftTilt, -1]]) {
+      if (reduced) { assert.equal(tilt, null); continue; }
+      assert.ok(tilt.roll * direction > 1 && tilt.roll * direction < 2, 'Die Bewertung kippt sanft in Wischrichtung');
+      assert.ok(tilt.depth * direction > .02 && tilt.slide * direction > 0 && tilt.slide * direction < .2,
+        'Die Karte neigt sich räumlich, solange sie noch fast vollständig sichtbar ist');
+      assert.equal(tilt.opacity, 1);
+    }
     assert.equal(quick.current.front, 'Deutsch 3');
     assert.equal(quick.known, '2');
     assert.equal(quick.missed, '1');
