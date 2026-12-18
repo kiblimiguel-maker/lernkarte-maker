@@ -361,17 +361,18 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .dialog.wide { width: min(720px, var(--dialog-available-width)); }
 :is(.dialog, .study-dialog):not([open]), :is(.dialog, .study-dialog):not([open])::backdrop { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.dialog, .study-dialog)[open] { animation: dialog-in var(--motion-sheet) var(--motion-spring); }
+  .dialog[open] { animation: dialog-in var(--motion-sheet) var(--motion-spring); }
+  .study-dialog[open] { animation: dialog-backdrop-in var(--motion-menu) var(--motion-ease-out); }
   :is(.dialog, .study-dialog)[open]::backdrop { animation: dialog-backdrop-in var(--motion-dialog) var(--motion-ease-out); }
   @supports (transition-behavior: allow-discrete) and (overlay: auto) {
-    :is(.dialog, .study-dialog) {
+    .dialog {
       opacity: 0;
       translate: 0 5px;
       scale: .985;
       transition: opacity var(--motion-dismiss) ease-out, translate var(--motion-dismiss) ease-out, scale var(--motion-dismiss) ease-out,
         display var(--motion-dismiss) allow-discrete, overlay var(--motion-dismiss) allow-discrete;
     }
-    :is(.dialog, .study-dialog)::backdrop {
+    .study-dialog, :is(.dialog, .study-dialog)::backdrop {
       opacity: 0;
       transition: opacity var(--motion-dismiss) ease-out, display var(--motion-dismiss) allow-discrete, overlay var(--motion-dismiss) allow-discrete;
     }
@@ -382,12 +383,13 @@ button:disabled { opacity: .45; cursor: not-allowed; }
       transition-duration: var(--motion-dialog);
       transition-timing-function: var(--motion-ease-out);
     }
-    :is(.dialog, .study-dialog)[open] {
+    .dialog[open] {
       transition-duration: var(--motion-menu), var(--motion-sheet), var(--motion-sheet), var(--motion-sheet), var(--motion-sheet);
       transition-timing-function: ease-out, var(--motion-spring), var(--motion-spring), linear, linear;
     }
     @starting-style {
-      :is(.dialog, .study-dialog)[open] { opacity: .55; translate: 0 9px; scale: .975; }
+      .dialog[open] { opacity: .55; translate: 0 9px; scale: .975; }
+      .study-dialog[open] { opacity: .55; }
       :is(.dialog, .study-dialog)[open]::backdrop { opacity: 0; }
     }
   }
@@ -2196,8 +2198,6 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   .library-search input, .card-search input, .donation-custom-input input, .search-ink { font-size: 16px; }
 }
 :is(.library-search, .card-search):has(.search-ink) input::placeholder { opacity: 0; }
-#study-expand[aria-pressed="false"] .shrink-icon,
-#study-expand[aria-pressed="true"] .expand-icon { display: none; }
 #study-pairs-progress { display: inline-block; }
 .complete-icon, #study-pairs-result-title { position: relative; }
 .complete-icon svg { display: block; }
@@ -2234,7 +2234,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
     animation: page-title-in var(--motion-dialog) var(--motion-ease-out);
   }
   .library-search-clear:not([hidden]) svg,
-  #study-expand path, .toast-icon, .card-theme-selected-label:not(:empty) {
+  .toast-icon, .card-theme-selected-label:not(:empty) {
     transform-origin: center;
     animation: icon-arrive var(--motion-settle) var(--motion-spring);
   }

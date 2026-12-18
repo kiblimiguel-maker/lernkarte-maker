@@ -2516,7 +2516,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       $('#study-title').textContent=`${session.isRetry?'Wiederholung · ':''}${setById(key)?.name||'Lernsession'}`;
       const pending=saveSessionProgress();if(!sessionState.id)trackSaved(pending,owner,activityTicket,'study_started');
     }
-    $('#study-complete').hidden=true;$('#study-dialog').classList.remove('is-fullscreen');$('#study-dialog').showModal();renderStudyCard();
+    $('#study-complete').hidden=true;studyDialog.showModal();studyDialog.scrollTop=0;renderStudyCard();
   }
   function updateStudyScoreCounts(animate=false){
     const {knownCount:known,missedCount:missed}=session;
@@ -2872,22 +2872,17 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
   });
   studyDialog.addEventListener('close',()=>{if(!studyDialog.open)studySpeech.stop()});
-  function syncFullscreenButton(){const active=document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen'),button=$('#study-expand');button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Vollbild verlassen':'Lernmodus im Vollbild öffnen');button.title=active?'Vollbild verlassen':'Vollbild';swapText($('#study-expand-label'),active?'Fenster':'Vollbild')}
-  async function toggleStudyFullscreen(){if(document.fullscreenElement===studyDialog||studyDialog.classList.contains('is-fullscreen')){studyDialog.classList.remove('is-fullscreen');if(document.fullscreenElement===studyDialog){try{await document.exitFullscreen()}catch(error){console.warn('Vollbildmodus konnte nicht beendet werden.',error)}}syncFullscreenButton();return}try{if(studyDialog.requestFullscreen)await studyDialog.requestFullscreen();else studyDialog.classList.add('is-fullscreen')}catch(error){studyDialog.classList.add('is-fullscreen')}syncFullscreenButton()}
   function endStudy(){
     showScrollSide();
     const setId=session?.setId;
     const examId=session?.examId;
     syncStudySpeech();
     settleStudyMotion();
-    if(document.fullscreenElement===studyDialog)document.exitFullscreen().catch(()=>{});
-    studyDialog.classList.remove('is-fullscreen');
     studyDialog.close();
     studyPairs.stop();
     studyWriting.reset();
     session=null;
     cardThemes.applyTheme(activeCardThemeId);
-    syncFullscreenButton();
     if(setId||examId){
       renderProgressChange(examId?null:setId);
       trackCurrentPage();
@@ -2935,9 +2930,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     $('#create-missed-set-complete').hidden=true;
     $('#retry-missed').hidden=true;
   }
-  studyDialog.addEventListener('fullscreenchange',syncFullscreenButton);
   studyDialog.addEventListener('cancel',event=>{event.preventDefault();endStudy()});
-  $('#study-expand').onclick=toggleStudyFullscreen;
   $('#study-card-0').onclick=flip;$('#study-card-1').onclick=flip;$('#answer-no').onclick=()=>scoreCard(false);$('#answer-yes').onclick=()=>scoreCard(true);$('#study-prev').onclick=()=>moveStudy(-1);$('#study-next').onclick=nextStudyCard;$('#study-close').onclick=endStudy;$('#finish-study').onclick=endStudy;$('#retry-missed').onclick=retryMissed;$('#create-missed-set').onclick=openMissedSetCreation;$('#create-missed-set-complete').onclick=openMissedSetCreation;$('#study-manage').onclick=endStudy;
   $('#shuffle-toggle').onclick=()=>{
     if(!session||!$('#study-complete').hidden)return;

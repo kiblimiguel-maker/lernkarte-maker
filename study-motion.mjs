@@ -59,7 +59,7 @@ export function bindStudyMotion(prepareStack) {
       return face.animate(angles.map(angle => {
         const rotation = back ? Math.max(-90, angle - 180) : Math.min(90, angle);
         // Recede with the turn so the near edge clears the score and buttons
-        // even at the 820 px fullscreen width, without measuring layout on tap.
+        // even at the maximum card width, without measuring layout on tap.
         const depth = -Math.abs(rotation) / 90;
         return {
           offset: (angle - from) / (to - from),

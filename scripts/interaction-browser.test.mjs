@@ -199,12 +199,24 @@ async function verifyImportAndLogout(page, db) {
 
 const focused = locator => locator.evaluate(element => element === document.activeElement);
 
+async function checkStudyViewport(page) {
+  const layout = await page.locator('#study-dialog').evaluate(dialog => ({
+    modal: dialog.matches(':modal'),
+    // Layout metrics are independent of the opening animation.
+    edges: [dialog.offsetLeft, dialog.offsetTop, dialog.offsetWidth - innerWidth, dialog.offsetHeight - innerHeight],
+    toggle: Boolean(dialog.querySelector('#study-expand'))
+  }));
+  assert.ok(layout.modal, 'Die Lernrunde behält den Fokus im Dialog');
+  assert.ok(layout.edges.every(delta => Math.abs(delta) <= 1), 'Die Lernrunde füllt den Browser aus: ' + layout.edges);
+  assert.equal(layout.toggle, false, 'Kein Umschalter zwischen Fenster und Vollbild');
+}
+
 async function checkModeSwitchPosition(page) {
   const layout = await page.locator('#study-mode-switch').evaluate(control => {
     const dialog = control.closest('dialog');
     const bounds = dialog.getBoundingClientRect();
     const mode = control.getBoundingClientRect();
-    const neighbours = ['#study-close', '.study-heading', '#study-expand', '#shuffle-toggle'];
+    const neighbours = ['#study-close', '.study-heading', '#shuffle-toggle'];
     const overlaps = neighbours.filter(selector => {
       const other = dialog.querySelector(selector).getBoundingClientRect();
       return mode.left < other.right && mode.right > other.left && mode.top < other.bottom && mode.bottom > other.top;
@@ -270,7 +282,8 @@ async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
     {id:'long', front:'Erkläre die beiden Grafikarten.', back:points},
     {id:'short', front:'Bildpunkt', back:'Pixel'},
     {id:'long-front', front:points, back:'Bildpunkte'},
-    {id:'resizable', front:'Beschreibe einen Pixel.', back:Array.from({length:4}, (_, i) => `• Merkmal ${i + 1}: Jeder Bildpunkt hat eine Position und einen Farbwert.`).join('\n')}
+    // Four two-line points now fit at 360 × 560. The fifth still requires scrolling.
+    {id:'resizable', front:'Beschreibe einen Pixel.', back:Array.from({length:5}, (_, i) => `• Merkmal ${i + 1}: Jeder Bildpunkt hat eine Position und einen Farbwert.`).join('\n')}
   ].map((card, position) => ({...card, position, setId:'vocab'}));
   const library = engine === 'webkit' ? fixture : {...fixture, subjects: [{...fixture.subjects[0], name:'Informatik', emoji:'💻'}]};
   const {page, context, errors, unexpected} = await setup(browser, origin, viewport, reduced, cards, library);
@@ -308,8 +321,6 @@ async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
     await copy.evaluate(el => { el.scrollTop = 0; });
     await hint.waitFor({state:'visible'});
 
-    await page.locator('#study-expand').click();
-    await hint.waitFor({state:'visible'});
     await page.locator('#study-next').click();
     await front.getByText('Bildpunkt', {exact:true}).waitFor();
     assert.equal(await hint.isVisible(), false);
@@ -328,6 +339,7 @@ async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
       assert.ok(await copy.evaluate(el => el.scrollHeight <= el.clientHeight + 1));
       await page.setViewportSize({width:360, height:560});
       await hint.waitFor({state:'visible'});
+      await checkStudyViewport(page);
       assert.ok(await copy.evaluate(el => el.scrollHeight > el.clientHeight));
       await page.setViewportSize(viewport);
     }
@@ -402,6 +414,26 @@ async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
     for (const sample of samples) {
       assert.ok(sample.matches && sample.fits && sample.contrast >= 4.5, JSON.stringify(sample));
     }
+    if (viewport.width > 800) {
+      for (const [width, height] of [[1470, 741], [1920, 1080], [852, 393]]) {
+        await page.setViewportSize({ width, height });
+        await checkStudyViewport(page);
+        const layout = await slot.evaluate(el => {
+          const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+          const card = el.getBoundingClientRect();
+          const progress = bounds('.study-progress');
+          const track = bounds('#study-progress-track');
+          const tally = bounds('.study-tally');
+          return {
+            offset: Math.max(Math.abs(progress.left - card.left), Math.abs(progress.right - card.right)),
+            gap: bounds('.study-controls').top - card.bottom,
+            separated: track.top >= tally.bottom || track.right <= tally.left
+          };
+        });
+        assert.ok(layout.offset <= 1 && layout.gap > 0 && layout.gap <= 24 && layout.separated, JSON.stringify(layout));
+        assert.ok(await copy.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Verbtabelle passt bei ' + width);
+      }
+    }
     await card.press('Space');
     await slot.locator('.study-front').waitFor({ state:'visible' });
     assert.equal(await card.getAttribute('aria-pressed'), 'false');
@@ -455,12 +487,8 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await page.locator('[data-quick-edit="vocab"]').click();
     await page.locator('#start-study').click();
 
+    await checkStudyViewport(page);
     await checkModeSwitchPosition(page);
-    await page.locator('#study-expand').click();
-    await page.locator('#study-expand[aria-pressed="true"]').waitFor();
-    await checkModeSwitchPosition(page);
-    await page.locator('#study-expand').click();
-    await page.locator('#study-expand[aria-pressed="false"]').waitFor();
 
     const writing = page.locator('#study-mode-write');
     const modes = page.locator('#study-mode-switch');
@@ -483,6 +511,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     if (viewport.width < 800) await writing.tap();
     else await writing.press('Space');
     await checkModeIndicator(page, reduced);
+    await checkStudyViewport(page);
     assert.equal(await prompt.innerText(), 'kleiden');
     assert.equal(await feedback.isVisible(), false);
     assert.equal(await page.locator('#answer-yes').isVisible(), false);
@@ -741,6 +770,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     if (viewport.width < 800) await play.tap();
     else await play.press('Space');
     await board.waitFor();
+    await checkStudyViewport(page);
     const first = await choices();
     await checkPairColours(board, themesByWord);
     assert.equal(first.length, 9);
@@ -754,6 +784,7 @@ async function verifyPairs(browser, origin, engine, viewport, reduced) {
     }), 'Auch ein volles Spielbrett passt in die Breite des Dialogs');
     if (viewport.width === 320) {
       await page.setViewportSize({ width: viewport.height, height: viewport.width });
+      await checkStudyViewport(page);
       const fitsLandscape = await board.evaluate(el => {
         const dialog = el.closest('dialog').getBoundingClientRect();
         return [...el.querySelectorAll('button')].every(tile => {
@@ -1187,22 +1218,14 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
       requestAnimationFrame(tick);
     }));
     assert.equal(await page.locator('.study-card-slot.is-active .study-copy-main').first().textContent(), 'Deutsch 3');
-    const expand = page.locator('#study-expand');
     const shuffle = page.locator('#shuffle-toggle');
     await page.mouse.move(0, 0);
-    const restingBackground = await expand.evaluate(element => getComputedStyle(element).backgroundColor);
-    if (viewport.width < 800) await expand.tap();
-    else await expand.press('Enter');
-    await page.waitForFunction(() => document.querySelector('#study-expand').getAttribute('aria-pressed') === 'true');
-    await page.waitForFunction(color => getComputedStyle(document.querySelector('#study-expand')).backgroundColor === color, restingBackground);
-    if (viewport.width >= 800) {
-      assert.equal(await expand.evaluate(element => element.matches(':focus-visible')), true);
-    }
-    if (viewport.width < 800) await expand.tap();
-    else await expand.press('Enter');
-    await page.waitForFunction(() => document.querySelector('#study-expand').getAttribute('aria-pressed') === 'false');
+    const restingBackground = await shuffle.evaluate(element => getComputedStyle(element).backgroundColor);
     if (viewport.width < 800) await shuffle.tap();
-    else await shuffle.click();
+    else {
+      await shuffle.press('Enter');
+      assert.equal(await shuffle.evaluate(element => element.matches(':focus-visible')), true);
+    }
     await page.mouse.move(0, 0);
     assert.equal(await shuffle.getAttribute('aria-pressed'), null);
     await page.waitForFunction(color => getComputedStyle(document.querySelector('#shuffle-toggle')).backgroundColor === color, restingBackground);
@@ -1212,6 +1235,7 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await page.locator('#study-complete').getAttribute('hidden'), null);
     assert.equal(await page.locator('#result-unrated').textContent(), '0');
     assert.equal(await page.locator('#result-known').textContent(), '20');
+    await checkStudyViewport(page);
     await page.locator('#finish-study').click();
     assert.equal(await page.locator('#study-dialog').evaluate(dialog => dialog.open), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'start-study');

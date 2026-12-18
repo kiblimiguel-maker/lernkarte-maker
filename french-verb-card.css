@@ -95,15 +95,18 @@
   font-size: clamp(14px, 2vw, 22px);
 }
 
-.study-back > .study-copy:has(> .is-verb-card) { width: min(100%, 760px); }
+/* The available reading area excludes the label and pronunciation controls.
+   Size the table to that space, even on a tall tablet or a short laptop. */
+.study-back:has(.is-verb-card) { container-type: size; }
+.study-back > .study-copy:has(> .is-verb-card) { width: min(100%, 824px); }
 .study-back .study-copy-main.is-verb-card { max-width: 100%; }
 .study-back .is-verb-card .french-verb-detailed {
-  --verb-spacing: clamp(6px, 1.35vh, 12px);
+  --verb-spacing: clamp(5px, 5cqh - 8px, 15px);
   --verb-inset: clamp(8px, 2.7cqi, 22px);
-  font-size: clamp(14px, min(2vw, 3.2vh), 25px);
+  font-size: clamp(14px, min(max(16px, 3.05cqi), 6.15cqh), 26px);
   border-radius: var(--radius-control);
 }
-.study-back .french-verb-heading { font-size: 1.08em; }
+.study-back .french-verb-heading { font-size: 1.08em; text-wrap: balance; }
 .study-back .french-verb-meta > * { padding-inline-end: 6px; }
 .study-back .french-verb-auxiliary strong { font-size: .95em; }
 
@@ -133,8 +136,10 @@
   .study-copy-main.is-verb-card .french-verb-card { --verb-spacing: 6px; }
 }
 
-@media (max-width: 480px) and (max-height: 640px) {
+@media (max-width: 480px) and (max-height: 710px) {
   .study-face:has(.is-verb-card) { padding-block: 31px 26px; }
+  .study-back .is-verb-card .french-verb-row { --verb-spacing: 4px; }
+  .study-back .is-verb-card .french-verb-detailed { font-size: 14px; }
 }
 
 @media (max-width: 360px) {
@@ -153,5 +158,9 @@
   .study-copy-main.is-verb-card .french-verb-card {
     --verb-spacing: 4px;
     font-size: 13px;
+  }
+  @container verb (min-width: 600px) {
+    .study-back .french-verb-row { --verb-spacing: 2px; }
+    .study-back :is(.french-verb-heading, .french-verb-meta) > * { gap: 2px; }
   }
 }
