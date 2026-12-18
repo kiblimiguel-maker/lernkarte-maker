@@ -31,10 +31,15 @@
   --focus-ring: var(--accent);
   --ink-on-accent: #FFFFFF;
   --success: var(--accent-text);
-  --known-text: #056749;
-  --known-surface: #CDF6E3;
-  --missed-text: #AA233E;
-  --missed-surface: #FFE0E4;
+  /* Rating cards stay light in both modes. Controls follow the app theme. */
+  --known-card-text: #056749;
+  --known-card-surface: #CDF6E3;
+  --missed-card-text: #AA233E;
+  --missed-card-surface: #FFE0E4;
+  --known-text: var(--known-card-text);
+  --known-surface: var(--known-card-surface);
+  --missed-text: var(--missed-card-text);
+  --missed-surface: var(--missed-card-surface);
   --danger: #C62A2F;
   --danger-surface: #FFF0F0;
   --danger-hover: #FFE5E5;
@@ -81,7 +86,7 @@
   --space-6: 24px;
   --space-8: 32px;
   --study-step-duration: 160ms;
-  --study-swipe-duration: 725ms;
+  --study-swipe-duration: 700ms;
   --study-flip-duration: 230ms;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;

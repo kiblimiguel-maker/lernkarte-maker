@@ -1203,8 +1203,10 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
         const style = getComputedStyle(layer);
         const matrix = new DOMMatrix(style.transform);
         const opacity = Number(style.opacity);
+        const feedback = getComputedStyle(layer.querySelector('.study-feedback.is-visible'));
+        const colors = [feedback.backgroundColor, feedback.color];
         exit.play();
-        return { roll: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, depth: matrix.m13, slide: matrix.e / layer.offsetWidth, opacity };
+        return { roll: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI, depth: matrix.m13, slide: matrix.e / layer.offsetWidth, opacity, colors };
       };
       active().focus();
       for (let index = 0; index < 15; index++) active().click();
@@ -1229,9 +1231,13 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(quick.next.front, 'Deutsch 1');
     assert.equal(quick.next.pressed, 'false');
     assert.equal(quick.back.front, 'Deutsch 0');
-    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 725]);
+    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 700]);
     for (const [tilt, direction] of [[quick.rightTilt, 1], [quick.leftTilt, -1]]) {
       if (reduced) { assert.equal(tilt, null); continue; }
+      const palette = direction === 1
+        ? ['rgb(205, 246, 227)', 'rgb(5, 103, 73)']
+        : ['rgb(255, 224, 228)', 'rgb(170, 35, 62)'];
+      assert.deepEqual(tilt.colors, palette, 'Bewertungskarten behalten in beiden Modi die hellen Farben');
       assert.ok(tilt.roll * direction > 1 && tilt.roll * direction < 2, 'Die Bewertung kippt sanft in Wischrichtung');
       assert.ok(tilt.depth * direction > .02 && tilt.slide * direction > 0 && tilt.slide * direction < .2,
         'Die Karte neigt sich räumlich, solange sie noch fast vollständig sichtbar ist');

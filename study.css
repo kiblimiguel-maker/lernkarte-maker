@@ -786,11 +786,19 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   text-align: center;
 }
 
-.study-card-slot.is-correct .study-feedback, .answer-button.known {
+.study-card-slot.is-correct .study-feedback {
+  --rating-ink: var(--known-card-text);
+  --rating-fill: var(--known-card-surface);
+}
+.study-card-slot.is-incorrect .study-feedback {
+  --rating-ink: var(--missed-card-text);
+  --rating-fill: var(--missed-card-surface);
+}
+.answer-button.known {
   --rating-ink: var(--known-text);
   --rating-fill: var(--known-surface);
 }
-.study-card-slot.is-incorrect .study-feedback, .answer-button.missed {
+.answer-button.missed {
   --rating-ink: var(--missed-text);
   --rating-fill: var(--missed-surface);
 }

@@ -12,7 +12,7 @@ function studyTiming() {
   }
   return {
     step: duration('step', 160),
-    swipe: duration('swipe', 725),
+    swipe: duration('swipe', 700),
     flip: duration('flip', 230),
     easing: styles.getPropertyValue('--motion-ease-out').trim() || 'ease-out'
   };
