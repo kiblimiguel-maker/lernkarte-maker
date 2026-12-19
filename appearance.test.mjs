@@ -205,7 +205,7 @@ for (const [appearance, tokens] of Object.entries(palettes)) {
   check('--danger', '--danger-hover');
   for (const rating of ['known', 'missed']) {
     check(`--${rating}-card-text`, `--${rating}-card-surface`);
-    check(`--${rating}-text`, `--${rating}-surface`);
+    check(`--${rating}-button-text`, `--${rating}-button-surface`);
     check(`--${rating}-text`, '--surface-dialog');
   }
   check('--warning', '--warning-surface');

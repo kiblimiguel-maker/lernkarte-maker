@@ -60,8 +60,14 @@ async function startServer() {
   throw new Error(`Lokale Testvorschau ist nicht erreichbar: ${startup}`);
 }
 
-async function setup(browser, origin, viewport, reduced, colorScheme, sharedDatabase, signedIn = true) {
-  const context = await browser.newContext({ viewport, isMobile: viewport.width < 800, hasTouch: viewport.width < 800, colorScheme, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+async function setup(browser, origin, viewport, reduced, colorScheme, sharedDatabase, signedIn = true, initialHash = '') {
+  const context = await browser.newContext({
+    viewport,
+    isMobile: viewport.width < 800 && browser.browserType().name() !== 'firefox',
+    hasTouch: viewport.width < 800,
+    colorScheme,
+    reducedMotion: reduced ? 'reduce' : 'no-preference'
+  });
   const db = sharedDatabase ?? Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
   await context.addInitScript(session => {
@@ -107,10 +113,78 @@ async function setup(browser, origin, viewport, reduced, colorScheme, sharedData
   });
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(origin, { waitUntil: 'commit' });
+  await page.goto(origin + '/' + initialHash, { waitUntil: 'commit' });
   if (signedIn) await page.getByRole('heading', { name: 'Bibliothek', exact: true }).waitFor();
   else await page.locator('#auth-screen').waitFor();
   return { page, context, errors, unexpected, db };
+}
+
+async function verifyShareSignIn(browser, origin, engine, mobile) {
+  const token = 'ab12'.repeat(16);
+  const hash = '#share=' + token;
+  const viewport = mobile ? {width: 375, height: 667} : {width: 1366, height: 768};
+  const empty = Object.fromEntries(Object.keys(fixture).map(key => [key, new Map()]));
+  const {page, context, errors, unexpected, db} = await setup(browser, origin, viewport, mobile, mobile ? 'light' : 'dark', empty, false, hash);
+  const login = page.locator('#google-sign-in');
+  const dialog = page.locator('#shared-library-dialog');
+  const action = dialog.locator('#shared-library-action');
+  const previews = [], imports = [];
+  const startLogin = async () => {
+    await login.click();
+    await page.waitForURL(backend + '/auth/v1/authorize?*');
+    assert.ok(!page.url().includes(token), 'Freigabelink bleibt aus der Google-Anmeldung heraus');
+    assert.equal(new URL(page.url()).searchParams.get('redirect_to'), origin + '/');
+  };
+  try {
+    await page.route(backend + '/rest/v1/rpc/preview_library_share', route => {
+      previews.push(route.request().postDataJSON().p_token);
+      return route.fulfill(json({ kind: 'set', title: 'Geteilte Verben', cardCount: 1 }));
+    });
+    await page.route(backend + '/rest/v1/rpc/import_library_share', route => {
+      imports.push(route.request().postDataJSON());
+      db.subjects.set('shared', toRow({ id: 'shared', name: 'Geteilt mit dir', position: 0 }));
+      db.sets.set('copy', toRow({ id: 'copy', name: 'Geteilte Verben', subjectId: 'shared', position: 0 }));
+      db.cards.set('word', toRow({ id: 'word', setId: 'copy', front: 'sprechen', back: 'parler', position: 0 }));
+      return route.fulfill(json({ kind: 'set', id: 'copy', status: 'imported' }));
+    });
+    await page.route(backend + '/auth/v1/token?grant_type=pkce', route => route.fulfill(json(session)));
+    await page.getByRole('heading', {name:'Geteilten Inhalt öffnen'}).waitFor();
+    assert.equal(await dialog.isVisible(), false);
+    const example = page.locator('#auth-preview-toggle');
+    if (mobile) await example.tap();
+    else await example.press('Space');
+    await example.locator('.auth-preview-answer').waitFor();
+    assert.match(await page.locator('#auth-preview-status').textContent(), /le souvenir/);
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.ok(await login.isEnabled());
+    await startLogin();
+    await page.goto(origin + '/?error=access_denied');
+    await page.locator('#auth-error').getByText(/abgebrochen/).waitFor();
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.deepEqual(previews, [], 'Keine Vorschau vor erfolgreicher Anmeldung');
+    await startLogin();
+    await page.goto(origin + '/?code=fixture-code');
+    await dialog.getByRole('heading', {name:'Geteilte Verben'}).waitFor();
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('lernkarten-share-oauth-v1')), null);
+    assert.deepEqual(previews, [token]);
+    assert.deepEqual(imports, [], 'Die Anmeldung allein legt keine Kopie an');
+    assert.equal(await dialog.locator('select').inputValue(), '');
+    await action.click();
+    await dialog.getByRole('button', {name:'Lernstapel öffnen'}).click();
+    await dialog.waitFor({state:'hidden'});
+    await page.locator('#card-list-results').getByText('parler', {exact:true}).waitFor();
+    assert.deepEqual(imports, [{p_token:token, p_subject_id:null, p_expected_user:user.id}]);
+    assert.equal(new URL(page.url()).hash, '');
+    await page.goto(origin + '/' + hash);
+    await dialog.getByRole('heading', {name:'Geteilte Verben'}).waitFor();
+    assert.equal(await login.isVisible(), false);
+    assert.deepEqual(previews, [token, token]);
+    assert.equal(imports.length, 1);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS existing share link, first login, cancel, retry, empty library and signed-in return', engine, viewport.width);
+  } finally { await context.close(); }
 }
 
 async function verifySignIn(browser, origin, engine, mobile) {
@@ -614,6 +688,11 @@ try {
     const launch = engine === 'chromium' && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE } : {};
     const browser = await playwright[engine].launch(launch);
     try {
+      if (!process.env.QA_ACCOUNT_SCENARIOS || process.env.QA_ACCOUNT_SCENARIOS === 'share') {
+        await verifyShareSignIn(browser, server.origin, engine, false);
+        await verifyShareSignIn(browser, server.origin, engine, true);
+        if (process.env.QA_ACCOUNT_SCENARIOS === 'share') continue;
+      }
       if (!process.env.QA_ACCOUNT_SCENARIOS || process.env.QA_ACCOUNT_SCENARIOS === 'signin') {
         await verifySignIn(browser, server.origin, engine, false);
         await verifySignIn(browser, server.origin, engine, true);

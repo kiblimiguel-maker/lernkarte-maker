@@ -31,15 +31,17 @@
   --focus-ring: var(--accent);
   --ink-on-accent: #FFFFFF;
   --success: var(--accent-text);
-  /* Rating cards stay light in both modes. Controls follow the app theme. */
+  /* Rating cards and buttons keep their colours. Tallies follow the app theme. */
   --known-card-text: #056749;
   --known-card-surface: #CDF6E3;
   --missed-card-text: #AA233E;
   --missed-card-surface: #FFE0E4;
+  --known-button-text: #0B4332;
+  --known-button-surface: #8CE3C0;
+  --missed-button-text: #691C31;
+  --missed-button-surface: #FFADB3;
   --known-text: var(--known-card-text);
-  --known-surface: var(--known-card-surface);
   --missed-text: var(--missed-card-text);
-  --missed-surface: var(--missed-card-surface);
   --danger: #C62A2F;
   --danger-surface: #FFF0F0;
   --danger-hover: #FFE5E5;
@@ -122,9 +124,7 @@
   --ink-on-accent: #121923;
   --success: #91C6AA;
   --known-text: #80EDBB;
-  --known-surface: #103F34;
   --missed-text: #FFA5A9;
-  --missed-surface: #50232F;
   --danger: #F0A2A3;
   --danger-surface: #322126;
   --danger-hover: #422A30;
@@ -782,6 +782,14 @@ dialog > .toast:not([popover]) { position: absolute; max-width: calc(100% - var(
   box-shadow: var(--shadow);
 }
 .auth-sign-in { align-self: center; min-width: 0; padding: clamp(24px, 4vw, 42px); }
+.auth-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  margin-bottom: calc(-1 * var(--space-3));
+}
+.auth-share-actions .text-button { color: var(--muted); font-size: 13px; padding-inline: 0; }
 .auth-copy { margin: clamp(26px, 5vh, 40px) 0 24px; }
 .auth-copy h1 { max-width: 15ch; margin: 0; font-size: clamp(29px, 4.4vw, 40px); font-weight: 640; letter-spacing: -.045em; line-height: 1.1; text-wrap: balance; }
 .auth-description { margin: 12px 0 0; color: var(--muted); font-size: 15px; line-height: 1.55; text-wrap: pretty; }

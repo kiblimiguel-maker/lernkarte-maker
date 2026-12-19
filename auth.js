@@ -31,6 +31,7 @@ const switchAccountButton = document.querySelector('#account-switch');
 const accountMenu = document.querySelector('.account-menu');
 const accountError = document.querySelector('#account-error');
 const offlineSignIn = 'Für die Anmeldung brauchst du eine Internetverbindung. Verbinde dich und versuche es erneut.';
+const shareStorageError = 'Dein Browser kann den Link nicht zwischenspeichern. Wähle «Link schliessen», melde dich an und öffne den Link aus dem Chat erneut.';
 const offlineSwitch = 'Für den Kontowechsel brauchst du eine Internetverbindung. Dein aktuelles Konto bleibt geöffnet.';
 
 const showAccountDeletion = import.meta.env.DEV || __ACCOUNT_DELETION_RELEASED__;
@@ -143,7 +144,30 @@ function resumePrivacyAction() {
   try { pending = sessionStorage.getItem('lernkarten-delete-reauth-v1'); } catch { /* Storage is optional. */ }
   if (pending || action === 'delete') void loadPrivacyActions().then(ui => ui.resume()).catch(showPrivacyFailure);
 }
-const sharedLibrary = createLibraryShareReceiver({ signIn: startGoogleSignIn });
+const loginTitle = authScreen.querySelector('#auth-title');
+const loginDescription = authScreen.querySelector('.auth-description');
+const shareActions = authScreen.querySelector('.auth-share-actions');
+const defaultTitle = loginTitle.textContent;
+const defaultDescription = loginDescription.textContent;
+const sharedLibrary = createLibraryShareReceiver({
+  onRouteChange({ hasShare, valid }) {
+    if (authError.textContent === shareStorageError) setError('');
+    shareActions.hidden = !hasShare;
+    if (hasShare && !valid) {
+      loginTitle.textContent = 'Link unvollständig';
+      loginDescription.textContent = 'Öffne den vollständigen Link aus dem Chat oder bitte um eine neue Freigabe.';
+      return;
+    }
+    loginTitle.textContent = hasShare ? 'Geteilten Inhalt öffnen' : defaultTitle;
+    loginDescription.textContent = hasShare
+      ? 'Auch beim ersten Besuch genügt dein Google-Konto. Nach der Anmeldung öffnet sich die Freigabe automatisch.'
+      : defaultDescription;
+  }
+});
+document.querySelector('#auth-share-dismiss').addEventListener('click', () => {
+  sharedLibrary.dismiss();
+  googleButton.focus({ preventScroll: true });
+});
 
 // An open tab can still request chunks from the build preceding a deployment.
 // Reload at most once per build, and leave a manual action if that fails.
@@ -171,6 +195,7 @@ function setError(message = '') {
 
 function updateGoogleButton() {
   googleButton.disabled = !isSupabaseConfigured || Boolean(signingIn);
+  shareActions.inert = Boolean(signingIn);
   googleButton.setAttribute('aria-busy', String(Boolean(signingIn)));
   swapText(googleButton.querySelector('span'), signingIn ? 'Weiter zu Google …' : 'Mit Google anmelden');
   signInStatus.textContent = signingIn ? 'Die Google-Anmeldung wird geöffnet.' : '';
@@ -194,10 +219,7 @@ function setAccountError(message = '') {
 }
 
 window.addEventListener('online', () => {
-  if (authError.textContent === offlineSignIn) {
-    setError('');
-    if (!authScreen.hidden) sharedLibrary.setAuth('signed-out');
-  }
+  if (authError.textContent === offlineSignIn) setError('');
   if (accountError.textContent === offlineSwitch) setAccountError('');
 });
 
@@ -239,6 +261,7 @@ async function applyRestoredSession(session) {
 }
 
 function showSignedOut(message = '') {
+  sharedLibrary.setUser(null);
   if (accountUserId) privacyActions?.accountChanged();
   accountUserId = null;
   welcomeUserId = null;
@@ -255,7 +278,6 @@ function showSignedOut(message = '') {
     ? 'Die Anmeldung ist noch nicht eingerichtet. Bei Fragen erreichst du uns über «Kontakt».'
     : '');
   setError(notice);
-  sharedLibrary.setAuth('signed-out', { message: notice });
 }
 
 // Import the workspace once. Starting an account-specific library load is
@@ -275,7 +297,7 @@ const lifecycle = createAuthLifecycle({
     updateAccountActions();
   },
   showLoading() {
-    sharedLibrary.setAuth('loading', { id: accountUserId });
+    sharedLibrary.setUser(null);
     const welcome = Boolean(welcomeUserId) && welcomeUserId === accountUserId;
     bootScreen.classList.toggle('auth-confirmed', welcome);
     bootScreen.querySelector('.auth-loading .sr-only').textContent = welcome ? 'Angemeldet. ' : '';
@@ -291,7 +313,7 @@ const lifecycle = createAuthLifecycle({
     authScreen.hidden = true;
     finishBoot(bootScreen, appShell);
     revealPage(appShell.querySelector('#content'));
-    sharedLibrary.setAuth('ready', { id: accountUserId });
+    sharedLibrary.setUser(accountUserId);
     if (showAccountDeletion) resumePrivacyAction();
     if (arriving && document.activeElement === document.body && !document.querySelector('dialog[open]')) {
       const heading = appShell.querySelector('#content h1, #content .empty-state h2');
@@ -308,7 +330,6 @@ const lifecycle = createAuthLifecycle({
     if (reloadingApp) return;
     const message = 'Die App konnte nicht geladen werden. Lade die Seite neu.';
     showSignedOut(message);
-    sharedLibrary.setAuth('app-error', { message });
     authRetry.hidden = false;
   }
 });
@@ -325,20 +346,16 @@ async function startGoogleSignIn() {
   if (!supabase || signingIn) return;
   if (!navigator.onLine) {
     setError(offlineSignIn);
-    sharedLibrary.setAuth('signed-out', { message: offlineSignIn });
     return;
   }
   if (!rememberShareForSignIn()) {
-    const message = 'Der Link kann bei der Anmeldung nicht gespeichert werden. Schliesse die Vorschau, melde dich an und öffne den Link erneut.';
-    setError(message);
-    sharedLibrary.setAuth('signed-out', { message });
+    setError(shareStorageError);
     return;
   }
   const attempt = {};
   signingIn = attempt;
   setError('');
   updateGoogleButton();
-  sharedLibrary.setAuth('signing-in');
 
   try {
     const redirectTo = new URL(window.location.pathname, window.location.origin).toString();

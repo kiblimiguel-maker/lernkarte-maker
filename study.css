@@ -795,12 +795,12 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   --rating-fill: var(--missed-card-surface);
 }
 .answer-button.known {
-  --rating-ink: var(--known-text);
-  --rating-fill: var(--known-surface);
+  --rating-ink: var(--known-button-text);
+  --rating-fill: var(--known-button-surface);
 }
 .answer-button.missed {
-  --rating-ink: var(--missed-text);
-  --rating-fill: var(--missed-surface);
+  --rating-ink: var(--missed-button-text);
+  --rating-fill: var(--missed-button-surface);
 }
 .study-feedback.is-visible {
   opacity: 1;
@@ -810,6 +810,10 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 }
 .study-controls {
   display: grid;
+  /* Keep the active card's shadow behind the controls. */
+  z-index: 2;
+  -webkit-user-select: none;
+  user-select: none;
   align-self: start;
   grid-template-columns: minmax(0, 130px) repeat(2, minmax(0, 184px)) minmax(0, 130px);
   justify-content: center;
@@ -833,13 +837,15 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   line-height: 1.3;
 }
 .answer-button {
+  font-weight: var(--weight-heading);
   color: var(--rating-ink);
-  background: color-mix(in srgb, var(--rating-fill) 58%, var(--surface));
-  border-color: color-mix(in srgb, currentColor 32%, var(--line));
+  background: var(--rating-fill);
+  border-color: color-mix(in srgb, currentColor 14%, var(--rating-fill));
 }
+.answer-button svg { stroke-width: 2.3; }
 @media (hover: hover) {
   .study-step:hover:not(:disabled) { background: var(--surface-hover); }
-  .answer-button:hover:not(:disabled) { background: var(--rating-fill); border-color: currentColor; }
+  .answer-button:hover:not(:disabled) { background: color-mix(in srgb, white 18%, var(--rating-fill)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   :is(.study-step, .answer-button) { transition: var(--motion-colors), scale var(--motion-settle) var(--motion-spring); }
@@ -862,10 +868,10 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   min-width: 20px;
   height: 20px;
   margin-inline-start: 2px;
-  border: 1px solid color-mix(in srgb, currentColor 55%, transparent);
-  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 6px;
   font: inherit;
-  font-size: 10px;
+  font-size: 11px;
 }
 .study-foot {
   display: grid;
@@ -972,15 +978,19 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   .study-complete { padding: var(--space-3) 4px; }
 }
 
+@media (max-width: 409px) {
+  .study-controls { grid-template-columns: 44px minmax(0, 1.25fr) minmax(0, 1fr) 44px; }
+}
 @media (max-width: 360px) {
   #shuffle-toggle > span { display: none; }
   .answer-button { font-size: 12px; }
-  .study-controls { grid-template-columns: 44px minmax(0, 1.25fr) minmax(0, 1fr) 44px; }
   .study-mode-switch button { padding-inline: 3px; font-size: 12px; }
   #study-write-verb:not([hidden]) ~ .study-write-feedback strong { font-size: 12px; }
 }
-@media (max-width: 319px) {
+@media (max-width: 339px) {
   .answer-button svg { display: none; }
+}
+@media (max-width: 319px) {
   #study-write-form .study-verb-field[data-form$="stem"] label { min-height: 2lh; }
 }
 

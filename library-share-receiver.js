@@ -1,7 +1,7 @@
-import { clearShareRoute, importLibraryShare, previewLibraryShare, readShareRoute, restoreShareAfterSignIn } from './library-sharing.mjs';
+import { clearShareRoute, importLibraryShare, isShareToken, previewLibraryShare, readShareRoute, restoreShareAfterSignIn } from './library-sharing.mjs';
 import { formatExamDateInput } from './exam-date.mjs';
 
-export function createLibraryShareReceiver({ signIn }) {
+export function createLibraryShareReceiver({ onRouteChange }) {
   const dialog = document.querySelector('#shared-library-dialog');
   const find = id => dialog.querySelector(`#shared-library-${id}`);
   const title = find('title');
@@ -20,16 +20,15 @@ export function createLibraryShareReceiver({ signIn }) {
   let preview = null;
   let result = null;
   let previewState = 'loading';
-  let authState = 'loading';
   let userId = null;
-  let authVersion = 0;
-  let authMessage = '';
   let actionMessage = '';
   let busy = false;
 
   function render() {
-    if (token === null) return;
-    if(new URLSearchParams(window.location.hash.slice(1)).has('legal')){if(dialog.open)dialog.close();return;}
+    if (token === null || !userId || new URLSearchParams(window.location.hash.slice(1)).has('legal')) {
+      if (dialog.open) dialog.close();
+      return;
+    }
     const isFolder = preview?.kind === 'folder';
     const isExam = preview?.kind === 'exam';
     const label = isExam ? 'Test' : isFolder ? 'Ordner' : 'Lernstapel';
@@ -47,18 +46,21 @@ export function createLibraryShareReceiver({ signIn }) {
       : 'Du erhältst eine eigene, private Kopie.';
     description.hidden = !preview || Boolean(result);
     if(report){report.hidden=!preview;report.disabled=busy;}
-    destination.hidden = !preview || Boolean(result) || authState !== 'ready';
+    destination.hidden = !preview || Boolean(result);
     subject.disabled = busy;
     action.hidden = false;
     action.disabled = busy;
     dismissButtons.forEach(button => { button.disabled = busy; });
     status.textContent = '';
-    error.textContent = actionMessage || authMessage;
+    error.textContent = actionMessage;
     error.hidden = !error.textContent;
 
     if (previewState === 'loading') {
       status.textContent = 'Freigabe wird geladen …';
       action.hidden = true;
+    } else if (previewState === 'library-error') {
+      status.textContent = 'Deine Bibliothek konnte nicht geladen werden. Die Freigabe bleibt beim Neuladen erhalten.';
+      action.textContent = 'App neu laden';
     } else if (previewState === 'error') {
       status.textContent = 'Die Vorschau konnte nicht geladen werden. Prüfe deine Verbindung.';
       action.textContent = 'Erneut laden';
@@ -73,25 +75,22 @@ export function createLibraryShareReceiver({ signIn }) {
           : (isExam ? 'Unter «Tests» gespeichert.' : `${label} hinzugefügt.`);
       action.hidden = Boolean(result.missing);
       action.textContent = busy ? 'Bibliothek wird geladen …' : `${label} öffnen`;
-    } else if (authState === 'ready') {
-      action.textContent = busy ? 'Wird hinzugefügt …' : isExam ? 'Zu meinen Tests hinzufügen' : 'Zur Bibliothek hinzufügen';
-    } else if (authState === 'signed-out') {
-      status.textContent = 'Melde dich mit Google an, um eine Kopie zu speichern.';
-      action.textContent = 'Mit Google anmelden';
-    } else if (authState === 'app-error') {
-      action.textContent = 'App neu laden';
     } else {
-      status.textContent = authState === 'signing-in' ? 'Weiter zu Google …' : 'Deine Anmeldung wird geprüft …';
-      action.hidden = true;
+      action.textContent = busy ? 'Wird hinzugefügt …' : isExam ? 'Zu meinen Tests hinzufügen' : 'Zur Bibliothek hinzufügen';
     }
     if (!dialog.open) dialog.showModal();
   }
 
-  function refreshDestinations(preserveSelection = false) {
-    const previous = preserveSelection && subject.options.length ? subject.value : null;
+  function refreshDestinations() {
     subject.replaceChildren();
-    if (authState !== 'ready' || !preview || result) return;
-    const items = window.WortwerkShareDestinations().filter(item => typeof item.name === 'string' && item.name.trim());
+    if (!preview || result) return;
+    const destinations = window.WortwerkShareDestinations();
+    if (!destinations) {
+      preview = null;
+      previewState = 'library-error';
+      return;
+    }
+    const items = destinations.filter(item => typeof item.name === 'string' && item.name.trim());
     const sourceName = preview.kind === 'exam' ? preview.subjectName?.trim().normalize('NFC') : '';
     const existing = sourceName && (items.find(item => item.name.trim().normalize('NFC') === sourceName)
       || items.find(item => item.name.trim().normalize('NFC').toLowerCase() === sourceName.toLowerCase()));
@@ -100,11 +99,11 @@ export function createLibraryShareReceiver({ signIn }) {
       subject.add(new Option(defaultLabel, ''));
     }
     for (const item of items) subject.add(new Option(item.name, item.id));
-    subject.value = previous !== null && [...subject.options].some(option => option.value === previous)
-      ? previous : existing?.id || '';
+    subject.value = existing?.id || '';
   }
 
   async function loadPreview() {
+    if (token === null || !userId) return;
     const version = ++routeVersion;
     previewState = 'loading';
     render();
@@ -112,8 +111,8 @@ export function createLibraryShareReceiver({ signIn }) {
       const details = await previewLibraryShare(token);
       if (version !== routeVersion) return;
       preview = details;
-      refreshDestinations();
       previewState = 'loaded';
+      refreshDestinations();
     } catch {
       if (version !== routeVersion) return;
       previewState = 'error';
@@ -121,18 +120,30 @@ export function createLibraryShareReceiver({ signIn }) {
     render();
   }
 
-  function syncRoute() {
-    const nextToken = readShareRoute();
-    if (nextToken === token) {if(token!==null)render();return;}
-    token = nextToken;
+  // A preview and any in-flight import belong to one link and one account.
+  // Leave the fragment intact while the normal Google sign-in screen is shown.
+  function resetShare() {
     routeVersion++;
     preview = null;
     result = null;
     actionMessage = '';
     busy = false;
-    refreshDestinations();
-    if (token === null) dialog.close();
-    else void loadPreview();
+    subject.replaceChildren();
+    title.textContent = 'Geteilter Lerninhalt';
+    kind.textContent = 'Freigabelink';
+    counts.textContent = '';
+    status.textContent = '';
+    error.textContent = '';
+    if (token !== null && userId) void loadPreview();
+    else render();
+  }
+
+  function syncRoute() {
+    const nextToken = readShareRoute();
+    if (nextToken === token) { render(); return; }
+    token = nextToken;
+    onRouteChange({ hasShare: token !== null, valid: isShareToken(token) });
+    resetShare();
   }
 
   function dismiss() {
@@ -141,26 +152,16 @@ export function createLibraryShareReceiver({ signIn }) {
     syncRoute();
   }
 
-  function setAuth(state, { id = null, message = '' } = {}) {
-    const sameAccount = userId === id;
-    if (userId !== id) {
-      authVersion++;
-      result = null;
-      actionMessage = '';
-      busy = false;
-    }
-    authState = state;
+  function setUser(id) {
+    if (id === userId) return;
     userId = id;
-    authMessage = message;
-    refreshDestinations(sameAccount);
-    render();
+    resetShare();
   }
 
   async function saveCopy() {
     const version = routeVersion;
-    const accountVersion = authVersion;
     const importingUser = userId;
-    const current = () => version === routeVersion && accountVersion === authVersion;
+    const current = () => version === routeVersion;
     busy = true;
     actionMessage = '';
     render();
@@ -205,13 +206,13 @@ export function createLibraryShareReceiver({ signIn }) {
   report?.addEventListener('click',()=>{if(!busy)dialog.close();});
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   action.addEventListener('click', () => {
+    if (!userId || token === null || busy) return;
     if (previewState === 'error') void loadPreview();
-    else if (authState === 'signed-out') void signIn();
-    else if (authState === 'app-error') window.location.reload();
-    else if (authState === 'ready' && preview && !busy) void saveCopy();
+    else if (previewState === 'library-error') window.location.reload();
+    else if (preview) void saveCopy();
   });
   restoreShareAfterSignIn();
   syncRoute();
   window.addEventListener('hashchange', syncRoute);
-  return { setAuth };
+  return { setUser, dismiss };
 }

@@ -42,10 +42,6 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
   await context.route('**/*', route => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.origin === backend && url.pathname === '/rest/v1/rpc/preview_library_share' && request.method() === 'POST') {
-      assert.deepEqual(request.postDataJSON(), { p_token: token });
-      return route.fulfill({ json: { kind: 'set', title: 'Öffentliche Testfreigabe', cardCount: 3 } });
-    }
     if (url.origin !== origin) {
       unexpected.push(url.origin);
       return route.abort();
@@ -112,7 +108,7 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     }
     await login.close();
     await page.goto(`${origin}/#share=${token}`);
-    await page.locator('#shared-library-report').click();
+    await entry.getByRole('button', { name: 'Inhalt melden' }).click();
     await page.locator('#legal-dialog[open]').waitFor();
     const report = new URL(await page.locator('[data-contact-send]').getAttribute('href'));
     assert.equal(report.pathname, legalConfig.supportEmail);
@@ -122,7 +118,15 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     assert.ok(footer.y + footer.height <= viewport.height + 1);
     await screenshot('report');
     await close();
-    await page.locator('#shared-library-dialog[open]').waitFor();
+    await entry.getByRole('heading', { name: 'Geteilten Inhalt öffnen' }).waitFor();
+    assert.equal(await page.locator('#shared-library-dialog').isVisible(), false);
+    assert.equal(new URL(page.url()).hash, `#share=${token}`);
+    await entry.getByRole('button', {name:'Link schliessen'}).click();
+    await entry.getByRole('heading', {name:'Deine Lernkarten'}).waitFor();
+    assert.equal(new URL(page.url()).hash, '');
+    assert.ok(await page.locator('#auth-preview-toggle').isVisible());
+    await page.goto(`${origin}/#share=ab`);
+    await entry.getByRole('heading', {name:'Link unvollständig'}).waitFor();
 
     await page.goto(`${origin}/legal-fixture#share=${token}&legal=privacy`);await page.locator('#legal-dialog[open]').waitFor();
     assert.ok((await page.locator('.legal-body').innerText()).includes('noch nicht freigegeben'));

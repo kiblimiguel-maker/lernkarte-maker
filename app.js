@@ -3150,7 +3150,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       if(version===libraryLoadVersion){libraryLoading=false;syncLibraryInteractivity()}
     }
   };
-  window.WortwerkShareDestinations=()=>data.subjects.map(({id,name})=>({id,name}));
+  window.WortwerkShareDestinations=()=>libraryLoadFailed?null:data.subjects.map(({id,name})=>({id,name}));
   window.WortwerkSaveSharedCopy=async (expectedUserId,saveCopy,isCurrent)=>{
     const version=libraryLoadVersion;
     try{

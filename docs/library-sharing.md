@@ -1,5 +1,9 @@
 # Ordner und Lernstapel teilen
 
+Bestehende Links mit `#share=` bleiben gültig. Wer noch nicht angemeldet ist, sieht zuerst die Google-Anmeldung und kann dort die Beispielkarte umdrehen. Die App merkt sich die Freigabe für die Rückkehr im selben Tab bis zu einer Stunde. Diese Frist betrifft nur die Rückkehr von Google. Der ursprüngliche Link bleibt davon unberührt.
+
+Nach der Anmeldung öffnet sich die Vorschau automatisch. Wer schon angemeldet ist, gelangt direkt dorthin. Eine eigene Kopie entsteht erst nach Bestätigung.
+
 ## Tests teilen
 
 In der Testansicht erstellt **Teilen → Link erstellen** einen Link für den ganzen Test. Empfänger öffnen den Link, wählen bei Bedarf ein anderes Fach und bestätigen **Zu meinen Tests hinzufügen**. Danach erscheint der Test in ihrer Testübersicht.
@@ -45,7 +49,7 @@ Die Freigabelinks sind zufällige Tokens im URL-Fragment. Die Vorschau liest aus
 1. Verwende eine lokale Supabase-Instanz oder ein separates Supabase-Testprojekt. Wende die Migrationen in ihrer Reihenfolge an. Die Freigabe wurde mit [`20261111203927_library_sharing.sql`](../supabase/migrations/20261111203927_library_sharing.sql) eingeführt. [`20261116064041_preserve_shared_study_settings.sql`](../supabase/migrations/20261116064041_preserve_shared_study_settings.sql) übernimmt explizite Einstellungen zur französischen Aussprache in neue Kopien.
 2. Setze `VITE_SUPABASE_URL` und `VITE_SUPABASE_PUBLISHABLE_KEY` in der lokalen App oder im Vercel-Preview auf das Testprojekt. Lass `public` in der Supabase Data API verfügbar und füge `library_sharing` den exponierten Schemas nicht hinzu.
 3. Konfiguriere für einen echten Google-Login im Testprojekt Google OAuth und erlaube die Test-URL der App unter **Authentication → URL Configuration**. Der Freigabelink braucht keine eigene Redirect-Regel, da der Login zum bisherigen App-Pfad zurückführt.
-4. Öffne einen Freigabelink in einem privaten Browserfenster. Prüfe die Vorschau vor und nach der Anmeldung. Importiere einen einzelnen Lernstapel und einen Ordner mit Unterordnern mit mindestens zwei Testkonten. Ändere und lösche danach das Original und kontrolliere die erhaltenen Kopien. Öffne einen Link erneut und prüfe, dass keine zweite Kopie entsteht.
+4. Öffne einen Freigabelink in einem privaten Browserfenster. Prüfe die interaktive Beispielkarte vor der Anmeldung und die automatische Rückkehr zur Freigabe danach. Importiere einen einzelnen Lernstapel und einen Ordner mit Unterordnern mit mindestens zwei Testkonten. Ändere und lösche danach das Original und kontrolliere die erhaltenen Kopien. Öffne einen Link erneut und prüfe, dass keine zweite Kopie entsteht.
 5. Führe `npm test`, `npm run build` und `git diff --check` aus. Die SQL-Regressionsprüfungen für [Freigaben](../supabase/checks/library-sharing.sql) und [Bibliotheksorganisation](../supabase/checks/library-organisation.sql) legen Testdaten in Transaktionen an und rollen sie am Ende zurück. Führe sie in der isolierten Datenbank mit angewandten Migrationen aus.
 
 ```sh

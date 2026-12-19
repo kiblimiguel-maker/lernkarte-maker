@@ -3,7 +3,7 @@ import { supabase } from './supabaseClient.js';
 const shareParameter = 'share';
 const resumeKey = 'lernkarten-share-oauth-v1';
 const tokenPattern = /^[0-9a-f]{64}$/;
-const isShareToken = token => typeof token === 'string' && tokenPattern.test(token);
+export const isShareToken = token => typeof token === 'string' && tokenPattern.test(token);
 
 export function libraryShareUrl(token, origin = window.location.origin) {
   if (!isShareToken(token)) throw new TypeError('Ungültiger Freigabelink');
