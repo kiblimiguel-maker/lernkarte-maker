@@ -12,6 +12,7 @@ import { cardsByDeck, recordsById, recordsBySubject, searchLibrary, createSearch
 import { actionDots, itemActions, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { bindStudyMotion } from './study-motion.mjs';
+import { isStudyPassage, studyDeckLayout } from './study-layout.mjs';
 import { bindStudyScroll } from './study-scroll.mjs';
 import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
@@ -201,8 +202,10 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     for(const side of ['front','back']){
       const {term,exampleSentence,verb,bullets}=cardSideContent(card,side);
       const copy=slot[`${side}Text`],example=slot[`${side}ExampleText`];
+      copy.style.removeProperty('font-size');
       copy.classList.toggle('is-verb-card',Boolean(verb));
       copy.classList.toggle('is-bullet-card',Boolean(bullets));
+      copy.classList.toggle('is-passage',!verb&&!bullets&&isStudyPassage(term));
       if(english===side){copy.lang='en';example.lang='en'}
       else{copy.removeAttribute('lang');example.removeAttribute('lang')}
       copy.innerHTML=verb?verbCardMarkup(card,side,verb):bullets?bulletMarkup(bullets,true):english?esc(term):genderMarkup(term);
@@ -2557,6 +2560,9 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   });
   function beginStudy(key,{exam=null,cards=setCards(key)}={}){
     if(!cards.length){toast(exam?'Es gibt keine zuletzt falsch beantworteten Karten.':'Dieses Set enthält noch keine Karten.');return}
+    const layout=studyDeckLayout(cards,cardSideContent);
+    studyDialog.dataset.cardSize=layout.size;
+    studyDialog.toggleAttribute('data-mixed-modes',layout.mixedModes);
     const activityTicket=analyticsTicket(),owner=data;analytics.navigate('study');
     $('#finish-study').textContent=view==='tests'?'Zur Testvorbereitung':'Zum Lernstapel';
     $('#study-manage').textContent=exam?'Zur Testvorbereitung':'Zum Lernstapel';

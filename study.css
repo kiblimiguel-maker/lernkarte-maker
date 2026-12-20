@@ -5,7 +5,8 @@
   --study-bottom-inset: clamp(8px, 1.4dvh, 18px);
   --study-gap: clamp(12px, 2dvh, 22px);
   --study-stage-min: 200px;
-  --study-card-width: min(100%, clamp(700px, 118dvh, 960px));
+  --study-card-width: min(100%, clamp(800px, 124dvh, 960px));
+  --study-card-max-height: clamp(480px, 120vw, 592px);
   --study-card-height: calc(100% - 2 * var(--study-gap));
   --study-card-radius: var(--radius-flash);
   position: fixed;
@@ -21,7 +22,7 @@
   grid-template-columns: minmax(0, 1140px);
   /* Once the card reaches reading size, spare space goes outside the
      progress / card / controls group, never between its parts. */
-  grid-template-rows: auto 1fr minmax(var(--study-stage-min), calc(592px + 2 * var(--study-gap))) 1fr auto;
+  grid-template-rows: auto 1fr minmax(var(--study-stage-min), calc(var(--study-card-max-height) + 2 * var(--study-gap))) 1fr auto;
   padding-block: max(var(--study-top-inset), env(safe-area-inset-top)) max(var(--study-bottom-inset), env(safe-area-inset-bottom));
   padding-inline: max(var(--study-gutter), env(safe-area-inset-left), env(safe-area-inset-right));
   overflow: hidden auto;
@@ -32,6 +33,22 @@
   color: var(--text);
 }
 .study-dialog:not([open]) { display: none; }
+/* Bound the entire centre row, so progress, speech and controls stay
+   attached to the same frame as both card slots. */
+.study-dialog[data-study-mode="cards"][data-card-size="compact"] {
+  --study-card-width: min(100%, 652px);
+  --study-card-max-height: clamp(270px, 55vw, 354px);
+}
+.study-dialog[data-study-mode="cards"][data-card-size="medium"] {
+  --study-card-width: min(100%, 780px);
+  --study-card-max-height: clamp(380px, 56vw, 436px);
+}
+.study-mode-switch.is-reserved { visibility: hidden; }
+/* Two and three modes leave different space for the deck title. Reserve
+   its second line when the controls and title share a row. */
+@media (min-width: 821px) and (min-height: 621px) {
+  .study-dialog[data-study-mode="cards"] .study-top { min-height: 58px; }
+}
 .study-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-3); }
 .study-top-context { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: inherit; }
 .study-top-actions { display: flex; justify-self: end; align-items: center; gap: var(--space-2); }
@@ -550,6 +567,17 @@
   letter-spacing: -.025em;
   text-wrap: balance;
 }
+/* A paragraph needs a longer line and quieter typography than a single
+   term. Container units exclude labels, audio buttons and safe margins. */
+.study-face:has(.is-passage, .is-bullet-card) { container-type: size; }
+.study-copy-main.is-passage {
+  max-width: min(100%, 54ch);
+  font-size: clamp(16px, min(max(19px, 4cqi), 9cqh), 30px);
+  line-height: 1.4;
+  font-weight: 520;
+  letter-spacing: -.012em;
+  text-wrap: pretty;
+}
 .study-example {
   max-width: min(100%, 55ch);
   overflow-wrap: anywhere;
@@ -558,6 +586,7 @@
   font-weight: 450;
   line-height: 1.55;
   white-space: pre-wrap;
+  text-wrap: balance;
 }
 .study-back .study-example { color: var(--study-back-muted, #0B0D10); }
 .study-front { --gender-masculine-color: var(--study-front-gender-masculine, #004580); --gender-feminine-color: var(--study-front-gender-feminine, #8B142D); }
@@ -577,8 +606,8 @@
 }
 span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 .study-copy-main.is-bullet-card {
-  max-width: min(100%, 43ch);
-  font-size: clamp(16px, 2.1vw, 24px);
+  max-width: min(100%, 52ch);
+  font-size: clamp(16px, min(2.1vw, 8cqh), 24px);
   font-weight: 500;
   line-height: 1.48;
   letter-spacing: 0;
@@ -586,6 +615,10 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   text-wrap: wrap;
 }
 .study-copy-main.is-bullet-card .card-bullet-list { gap: .6em; }
+@container (max-height: 208px) {
+  .study-copy-main:is(.is-bullet-card, .is-passage) { line-height: 1.28; }
+  .study-copy-main.is-bullet-card .card-bullet-list { gap: .35em; }
+}
 .card-example { display: block; white-space: pre-wrap; }
 .study-face .card-side-label {
   position: absolute;
@@ -666,7 +699,7 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 }
 .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back,
 .study-stage:has(.study-speech[data-side="front"]:not([hidden])) .is-active .study-front {
-  padding-block-end: calc(var(--speech-inset) + 56px);
+  padding-block-end: calc(var(--speech-inset) + 44px + var(--speech-gap, 12px));
   --cue-clearance: 24px;
 }
 .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back .flip-hint,
@@ -1005,11 +1038,12 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   #study-write-form:has(#study-write-verb:not([hidden])) { row-gap: var(--space-2); }
 }
 @media (max-width: 540px) and (max-height: 770px) {
-  .study-dialog[data-study-mode="write"] .study-progress {
+  .study-dialog[data-study-mode="write"] .study-progress,
+  .study-dialog[data-study-mode="cards"][data-card-size="large"] .study-progress {
     grid-template-columns: auto minmax(0, 1fr) auto;
+    .progress-track { grid-area: 1 / 2; }
+    .study-tally { grid-area: 1 / 3; }
   }
-  .study-dialog[data-study-mode="write"] .progress-track { grid-area: 1 / 2; }
-  .study-dialog[data-study-mode="write"] .study-tally { grid-area: 1 / 3; }
 }
 @media (max-width: 480px) and (max-height: 715px) {
   .study-dialog[data-study-mode="write"]:has(#study-write-verb:not([hidden])) {
@@ -1033,7 +1067,7 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 }
 @media (max-height: 620px), (max-width: 480px) and (max-height: 710px) {
   .study-dialog { --study-stage-min: 144px; --study-gap: 10px; --study-top-inset: 8px; }
-  .study-stage { --speech-inset: 8px; }
+  .study-stage { --speech-inset: 8px; --speech-gap: 6px; }
   .study-controls { margin-bottom: var(--space-2); }
   .study-progress { margin-top: var(--space-2); row-gap: var(--space-1); }
   .study-foot { padding-top: var(--space-1); }
@@ -1080,11 +1114,11 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   .study-progress .progress-track { grid-area: 1 / 2; }
   .study-progress .study-tally { grid-area: 1 / 3; }
   .study-top-context { gap: var(--space-1); }
-  .study-stage { --speech-rail: clamp(116px, 19vw, 132px); }
+  .study-stage { --speech-rail: clamp(116px, 17.5vw, 132px); }
   .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back,
   .study-stage:has(.study-speech[data-side="front"]:not([hidden])) .is-active .study-front {
     padding-inline-end: calc(var(--speech-rail) + 20px);
-    padding-block-end: 12px;
+    padding-block-end: 6px;
     --cue-clearance: 21px;
   }
   .study-speech {

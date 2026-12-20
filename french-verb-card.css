@@ -78,12 +78,14 @@
   .french-verb-meta > :nth-child(3) { border-inline-start: 0; }
   .french-verb-meta > :nth-child(n+3) { border-top: 1px solid var(--verb-divider); }
 }
-/* The guide has a fixed, short example. Keep its four fields in a single
-   row on tablets where the guide shares space with the instructions. */
-@container verb (380px <= width < 480px) {
-  .guide-card-back .french-verb-detailed .french-verb-meta { grid-template-columns: var(--verb-columns); }
-  .guide-card-back .french-verb-meta > :nth-child(3) { border-inline-start: 1px solid var(--verb-divider); }
-  .guide-card-back .french-verb-meta > :nth-child(n+3) { border-top: 0; }
+/* Keep two readable columns on phones in portrait. With room alongside
+   the instructions or audio controls, show all four fields on one row. */
+@media (min-width: 481px) {
+  @container verb (380px <= width < 480px) {
+    :is(.guide-card-back, .study-back) .french-verb-detailed .french-verb-meta { grid-template-columns: var(--verb-columns); }
+    :is(.guide-card-back, .study-back) .french-verb-meta > :nth-child(3) { border-inline-start: 1px solid var(--verb-divider); }
+    :is(.guide-card-back, .study-back) .french-verb-meta > :nth-child(n+3) { border-top: 0; }
+  }
 }
 @container verb (max-width: 280px) {
   .french-verb-row > * { padding-inline: 5px; }
@@ -166,6 +168,7 @@
 }
 
 @media (max-width: 360px) and (max-height: 640px) {
+  .study-face:has(.is-verb-card) { padding-block-start: 26px; }
   .study-copy-main.is-verb-card .french-verb-card {
     --verb-spacing: 4px;
     font-size: 12px;
@@ -173,13 +176,26 @@
 }
 
 @media (max-height: 460px) {
-  .study-face:has(.is-verb-card) { padding-block: 26px 18px; }
+  .study-face:has(.is-verb-card) { padding: 26px 10px 18px; }
   .study-copy-main.is-verb-card .french-verb-card {
     --verb-spacing: 4px;
     font-size: 13px;
   }
-  @container verb (min-width: 600px) {
-    .study-back .french-verb-row { --verb-spacing: 2px; }
-    .study-back :is(.french-verb-heading, .french-verb-meta) > * { gap: 2px; }
+}
+/* A short phone in portrait can have as little reading space as a phone
+   in landscape once the pronunciation controls are included. */
+@container (max-height: 210px) {
+  .study-back .is-verb-card .french-verb-row { --verb-spacing: 1.5px; }
+  .study-back .is-verb-card .french-verb-detailed { font-size: 13px; line-height: 1.2; }
+  .study-back .french-verb-detailed :is(.french-verb-heading, .french-verb-meta) > * { gap: 2px; }
+}
+@container (max-height: 170px) {
+  .study-back .is-verb-card .french-verb-row { --verb-spacing: 1px; }
+  .study-back .is-verb-card .french-verb-detailed { line-height: 1.15; }
+}
+@media (min-width: 481px) and (350px <= height <= 380px) {
+  .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back:has(.french-verb-detailed) {
+    padding-block-start: 6px;
+    .card-side-label { inset-inline-end: 12px; width: var(--speech-rail); text-align: center; }
   }
 }

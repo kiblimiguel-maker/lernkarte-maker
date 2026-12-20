@@ -1,8 +1,28 @@
+// Keep the deck frame fixed. Only overflowing text needs a second layout
+// pass. Tables have their own container rules and examples keep their size.
+function fitText(copy) {
+  const main = copy.firstElementChild;
+  main.style.removeProperty('font-size');
+  if (main.classList.contains('is-verb-card') || !copy.clientHeight || copy.scrollHeight <= copy.clientHeight + 1) return;
+  const initial = parseFloat(getComputedStyle(main).fontSize);
+  if (initial <= 16) return;
+  // Line width and line height scale together. Check the result once more
+  // because manual line breaks and long words can defeat that estimate.
+  const size = Math.max(16, Math.floor(initial * Math.sqrt(copy.clientHeight / copy.scrollHeight)));
+  main.style.fontSize = size + 'px';
+  if (size > 16 && copy.scrollHeight > copy.clientHeight + 1) main.style.fontSize = '16px';
+}
+
 // Only the visible side is observed. Flips and slot changes start the new side at the top.
 export function bindStudyScroll(hint, reducedMotion) {
   let copy = null;
   let card = null;
-  const observer = new ResizeObserver(refresh);
+  const observer = new ResizeObserver(entries => {
+    // The fixed face is independent of its text. Never refit in response
+    // to changes to the text itself, or when scrolling an oversized answer.
+    if (copy && entries.some(entry => entry.target === copy.parentElement)) fitText(copy);
+    refresh();
+  });
 
   function refresh() {
     if (!copy) return;
@@ -53,6 +73,7 @@ export function bindStudyScroll(hint, reducedMotion) {
     copy.scrollTop = 0;
     copy.addEventListener('scroll', refresh, { passive: true });
     card.addEventListener('keydown', scrollWithKeys);
+    observer.observe(copy.parentElement);
     observer.observe(copy);
     for (const child of copy.children) observer.observe(child);
   };

@@ -136,7 +136,9 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     const canPlay = Boolean(exercise?.answer);
     const mode = requested === 'play' && canPlay ? 'play' :
       requested === 'write' && exercise ? 'write' : 'cards';
-    modeSwitch.hidden = !exercise;
+    // Keep the header at the same height when a mixed deck reaches a goal.
+    modeSwitch.hidden = !exercise && !dialog.hasAttribute('data-mixed-modes');
+    modeSwitch.classList.toggle('is-reserved', !exercise && !modeSwitch.hidden);
     playButton.hidden = !canPlay;
     cardsButton.setAttribute('aria-pressed', String(mode === 'cards'));
     writeButton.setAttribute('aria-pressed', String(mode === 'write'));

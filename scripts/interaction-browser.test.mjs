@@ -7,7 +7,7 @@
  * Browser binaries must already be installed. No dependency is downloaded here.
  */
 import assert from 'node:assert/strict';
-import { parseFrenchVerbImport } from '../french-verbs.mjs';
+import { frenchVerbExample, parseFrenchVerbImport } from '../french-verbs.mjs';
 import { applyFixtureCardChanges } from './card-write-fixture.mjs';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
@@ -465,6 +465,73 @@ async function checkVerbFieldPositions(page, action) {
     assert.ok(singular.right <= plural.left && Math.abs(singular.top - plural.top) <= 1, 'Singular und Plural derselben Person stehen nebeneinander');
     if (person > 0) assert.ok(singular.top >= present[person - 1].bottom, 'Die drei Personen folgen von oben nach unten');
   }
+}
+
+async function verifyDeckSizes(browser, origin, engine) {
+  const { rows: [verb] } = parseFrenchVerbImport(frenchVerbExample);
+  const sets = [...fixture.sets,
+    { ...fixture.sets[0], id: 'mixed', name: 'Gemischt', position: 2 },
+    { ...fixture.sets[0], id: 'goals', name: 'Wasserkreislauf', position: 3 }
+  ];
+  // Identical first two cards. Only the last card determines the size.
+  const last = { front: 'der Bahnhof', back: 'la gare' };
+  const endings = [
+    last, { ...last, backExampleSentence: 'Nous nous retrouvons demain matin devant la gare pour prendre le premier train.' }, verb,
+    { front: '• Verdunstung\n• Kondensation\n• Niederschlag\n• Versickerung', back: 'Wasserkreislauf' }
+  ];
+  const cards = sets.flatMap(set => [
+    { front: 'das Buch', back: 'le livre' }, { front: 'der Zug', back: 'le train' }, endings[set.position]
+  ].map((card, position) => ({ ...card, id: `${set.id}-${position}`, setId: set.id, position })));
+  const { page, context, errors, unexpected } = await setup(browser, origin, { width: 1470, height: 900 }, true, cards, { ...fixture, sets });
+  try {
+    await page.locator('[data-open-subject="fr"]').click();
+    await page.locator('[data-open-folder="unit"]').click();
+    const active = page.locator('.study-card-slot.is-active .study-card');
+    const next = page.locator('#study-next');
+    const size = async () => {
+      const layout = await active.evaluate(button => {
+        const side = button.getAttribute('aria-pressed') === 'true' ? '.study-back' : '.study-front';
+        const copy = button.querySelector(`${side} .study-copy`);
+        return {
+          width: button.offsetWidth, height: button.offsetHeight,
+          progress: document.querySelector('.study-progress').offsetWidth,
+          fits: copy.scrollWidth <= copy.clientWidth + 1 && copy.scrollHeight <= copy.clientHeight + 1
+        };
+      });
+      assert.ok(layout.fits, 'Die sichtbare Seite passt ohne Scrollen auf die Karte.');
+      assert.equal(layout.width, layout.progress);
+      return [layout.width, layout.height];
+    };
+    let previous;
+    for (const set of sets) {
+      await page.locator(`[data-quick-study="${set.id}"]`).click();
+      const initial = await size();
+      if (set.id === 'goals') {
+        assert.deepEqual(initial, previous, 'Auch eine umfangreiche Vorderseite bestimmt das Format.');
+        await page.locator('#study-close').click();
+        break;
+      }
+      if (previous) assert.ok(initial.every((value, i) => value > previous[i] * 1.05), `${set.name}: ${initial} gegenüber ${previous}`);
+      for (const button of [active, next, next, active, page.locator('#shuffle-toggle')]) {
+        await button.click();
+        assert.deepEqual(await size(), initial, `Konstante Kartengrösse in ${set.name}`);
+      }
+      await page.locator('#study-close').click();
+      previous = initial;
+    }
+    // The mode switch disappears on learning goals. It must not resize
+    // the card in a short phone viewport, including on resume.
+    await page.setViewportSize({width: 320, height: 568});
+    await page.locator('[data-quick-study="goals"]').click();
+    const phone = await size();
+    for (let index = 0; index < 2; index++) {
+      await next.click();
+      assert.deepEqual(await size(), phone);
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS deck sizes', engine);
+  } finally { await context.close(); }
 }
 
 async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
@@ -1510,6 +1577,7 @@ try {
       for (const name of (process.env.QA_SCREENS || 'desktop,phone,compact').split(',')) {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
+        if (name === 'desktop') await verifyDeckSizes(browser, server.origin, engine);
         await verifyEnglishVerbs(browser, server.origin, engine, viewport, reduced);
         await verifyEnglishVocabulary(browser, server.origin, engine, viewport, reduced);
         await verifyStudyOverflow(browser, server.origin, engine, viewport, reduced);
