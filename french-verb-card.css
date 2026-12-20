@@ -86,19 +86,14 @@
     :is(.guide-card-back, .study-back) .french-verb-meta > :nth-child(3) { border-inline-start: 1px solid var(--verb-divider); }
     :is(.guide-card-back, .study-back) .french-verb-meta > :nth-child(n+3) { border-top: 0; }
   }
+  @container verb (330px <= width < 380px) {
+    .study-back .french-verb-detailed[data-fit] .french-verb-meta { grid-template-columns: var(--verb-columns); }
+    .study-back .french-verb-card[data-fit] .french-verb-meta > :nth-child(3) { border-inline-start: 1px solid var(--verb-divider); }
+    .study-back .french-verb-card[data-fit] .french-verb-meta > :nth-child(n+3) { border-top: 0; }
+  }
 }
 @container verb (max-width: 280px) {
   .french-verb-row > * { padding-inline: 5px; }
-}
-
-.study-face > .study-copy:has(> .is-verb-card) {
-  width: min(100%, 620px);
-}
-
-.study-copy-main.is-verb-card {
-  display: block;
-  width: 100%;
-  min-width: 0;
 }
 
 .study-copy-main.is-verb-card .french-verb-card {
@@ -109,9 +104,6 @@
 
 /* The available reading area excludes the label and pronunciation controls.
    Size the table to that space, even on a tall tablet or a short laptop. */
-.study-back:has(.is-verb-card) { container-type: size; }
-.study-back > .study-copy:has(> .is-verb-card) { width: min(100%, 824px); }
-.study-back .study-copy-main.is-verb-card { max-width: 100%; }
 .study-back .is-verb-card .french-verb-detailed {
   --verb-spacing: clamp(5px, 5cqh - 8px, 15px);
   --verb-inset: clamp(8px, 2.7cqi, 22px);
@@ -193,9 +185,16 @@
   .study-back .is-verb-card .french-verb-row { --verb-spacing: 1px; }
   .study-back .is-verb-card .french-verb-detailed { line-height: 1.15; }
 }
-@media (min-width: 481px) and (350px <= height <= 380px) {
-  .study-stage:has(.study-speech[data-side="back"]:not([hidden])) .is-active .study-back:has(.french-verb-detailed) {
-    padding-block-start: 6px;
-    .card-side-label { inset-inline-end: 12px; width: var(--speech-rail); text-align: center; }
+.is-verb-card .french-verb-card[data-fit] {
+  line-height: 1.16;
+  .french-verb-row {
+    --verb-spacing: clamp(1px, 3cqh - 5px, 9px);
+    --verb-inset: clamp(4px, 1.6cqi, 14px);
   }
+  .french-verb-heading { font-size: 1em; }
+  :is(.french-verb-heading, .french-verb-meta) > * { gap: 1px; }
+  .french-verb-label { font-size: clamp(10px, 1.6cqi, 13px); line-height: 1.15; }
+}
+.study-copy-main.is-verb-card .french-verb-card[data-fit="small"] {
+  font-size: clamp(12px, min(3.5cqi, 5.2cqh), 21px);
 }

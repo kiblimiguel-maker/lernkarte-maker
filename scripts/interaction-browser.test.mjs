@@ -148,6 +148,21 @@ function mockStudySpeech(page) {
   });
 }
 
+async function checkVerbFit(page, verb) {
+  const copy = page.locator('.study-card-slot.is-active .study-back .study-copy');
+  const overflow = await copy.evaluate(async el => {
+    // Give the face's ResizeObserver a layout pass after flipping or rotating.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return {
+      x: Math.max(...[el, ...el.querySelectorAll('[role="table"], [role="cell"]')].map(node => node.scrollWidth - node.clientWidth)),
+      y: el.scrollHeight - el.clientHeight,
+      cue: !document.querySelector('#study-scroll-more').hidden
+    };
+  });
+  assert.ok(overflow.x <= 1 && overflow.y <= 1 && !overflow.cue,
+    `${verb} passt bei ${page.viewportSize().width} × ${page.viewportSize().height} ohne Scrollen. Überlauf: ${JSON.stringify(overflow)}`);
+}
+
 async function verifyEnglishVerbs(browser, origin, engine, viewport, reduced) {
   const { page, context, errors, unexpected, db } = await setup(browser, origin, viewport, reduced, []);
   const click = selector => page.locator(selector).click();
@@ -183,7 +198,7 @@ async function verifyEnglishVerbs(browser, origin, engine, viewport, reduced) {
     const table = active.locator('.study-back .english-verb-card');
     assert.deepEqual(await table.locator('.english-verb-row').evaluateAll(rows => rows.map(row => row.children.length)), [2,3,3]);
     assert.deepEqual(await table.locator('.english-verb-tenses strong').allTextContents(), ['drove','drive','drives','have driven','has driven']);
-    assert.ok(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await checkVerbFit(page, 'drive');
     await click('#study-speak-term');
     await click('#study-speech-forms-summary');
     await page.getByRole('button', {name:'he has driven',exact:true}).click();
@@ -489,7 +504,8 @@ async function verifyDeckSizes(browser, origin, engine) {
     const active = page.locator('.study-card-slot.is-active .study-card');
     const next = page.locator('#study-next');
     const size = async () => {
-      const layout = await active.evaluate(button => {
+      const layout = await active.evaluate(async button => {
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const side = button.getAttribute('aria-pressed') === 'true' ? '.study-back' : '.study-front';
         const copy = button.querySelector(`${side} .study-copy`);
         return {
@@ -506,12 +522,14 @@ async function verifyDeckSizes(browser, origin, engine) {
     for (const set of sets) {
       await page.locator(`[data-quick-study="${set.id}"]`).click();
       const initial = await size();
+      assert.ok(Math.abs(initial[0] / initial[1] - 1.62) < .01, `Ausgewogene Proportionen in ${set.name}: ${initial}`);
       if (set.id === 'goals') {
         assert.deepEqual(initial, previous, 'Auch eine umfangreiche Vorderseite bestimmt das Format.');
         await page.locator('#study-close').click();
         break;
       }
-      if (previous) assert.ok(initial.every((value, i) => value > previous[i] * 1.05), `${set.name}: ${initial} gegenüber ${previous}`);
+      if (previous) assert.ok(initial.every((value, i) => value > previous[i] * 1.05 && value <= previous[i] * 1.25),
+        `${set.name}: ${initial} gegenüber ${previous} – Breite und Höhe sollen um je 5 bis 25 % wachsen.`);
       for (const button of [active, next, next, active, page.locator('#shuffle-toggle')]) {
         await button.click();
         assert.deepEqual(await size(), initial, `Konstante Kartengrösse in ${set.name}`);
@@ -608,9 +626,11 @@ async function verifyStudyOverflow(browser, origin, engine, viewport, reduced) {
 }
 
 async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
+  const { rows: [reflexive] } = parseFrenchVerbImport('sich Sorgen machen | s’inquiéter | inquiét- | inquiéter | être | inquiété | je m’inquiète | tu t’inquiètes | il / elle / on s’inquiète | nous nous inquiétons | vous vous inquiétez | ils / elles s’inquiètent');
   // A stored card from before the extra field must work without a re-import.
   const cards = [{ id:'parler', setId:'vocab', position:0, front:'sprechen',
-    back:'@fr-verb:1 parler | parl- | avoir | parlé | je parle | tu parles | il / elle / on parle | nous parlons | vous parlez | ils / elles parlent' }];
+    back:'@fr-verb:1 parler | parl- | avoir | parlé | je parle | tu parles | il / elle / on parle | nous parlons | vous parlez | ils / elles parlent' },
+    { id:'inquieter', setId:'vocab', position:1, front:reflexive.front, back:reflexive.back }];
   const theme = 'sky-mint-graphite';
   const library = { ...fixture, sets: [{ ...fixture.sets[0], cardThemeId:theme }] };
   const { page, context, errors, unexpected } = await setup(browser, origin, viewport, reduced, cards, library);
@@ -628,12 +648,7 @@ async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
     await table.waitFor({ state:'visible' });
     assert.match(await table.locator('.french-verb-future').textContent(), /parler/);
     assert.ok(await table.locator('.french-verb-label').count() >= 7);
-    const copy = slot.locator('.study-back .study-copy');
-    if (await copy.evaluate(el => el.scrollHeight > el.clientHeight + 1)) {
-      await page.getByRole('button', { name:/Weiter unten/i }).waitFor();
-      await card.press('End');
-      assert.ok(await copy.evaluate(el => el.scrollHeight - el.scrollTop <= el.clientHeight + 1));
-    }
+    await checkVerbFit(page, 'parler');
 
     const samples = await table.evaluate(table => {
       const { themes, applyTheme } = window.WortwerkCardThemes;
@@ -673,8 +688,9 @@ async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
       assert.ok(sample.matches && sample.fits && sample.contrast >= 4.5, JSON.stringify(sample));
     }
     if (viewport.width > 800) {
-      for (const [width, height] of [[1470, 741], [1920, 1080], [852, 393]]) {
+      for (const [width, height] of [[1470, 741], [1920, 1080], [1280, 600], [852, 393], [568, 320]]) {
         await page.setViewportSize({ width, height });
+        await checkVerbFit(page, 'parler');
         await checkStudyViewport(page);
         const layout = await slot.evaluate(el => {
           const bounds = selector => document.querySelector(selector).getBoundingClientRect();
@@ -683,18 +699,23 @@ async function verifyVerbBack(browser, origin, engine, viewport, reduced) {
           const track = bounds('#study-progress-track');
           const tally = bounds('.study-tally');
           return {
+            ratio: card.width / card.height,
             offset: Math.max(Math.abs(progress.left - card.left), Math.abs(progress.right - card.right)),
             gap: bounds('.study-controls').top - card.bottom,
             separated: track.top >= tally.bottom || track.right <= tally.left
           };
         });
         assert.ok(layout.offset <= 1 && layout.gap > 0 && layout.gap <= 24 && layout.separated, JSON.stringify(layout));
-        assert.ok(await copy.evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'Verbtabelle passt bei ' + width);
+        if (height >= 600) assert.ok(Math.abs(layout.ratio - 1.62) < .01, JSON.stringify(layout));
       }
     }
     await card.press('Space');
     await slot.locator('.study-front').waitFor({ state:'visible' });
     assert.equal(await card.getAttribute('aria-pressed'), 'false');
+    await page.locator('#study-next').click();
+    await card.press('Space');
+    await table.getByText('s’inquiéter', { exact:true }).waitFor();
+    await checkVerbFit(page, 's’inquiéter');
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpected, []);
     console.log('PASS verb card back', engine, viewport.width, samples.length, 'themes');

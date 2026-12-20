@@ -1,9 +1,17 @@
-// Keep the deck frame fixed. Only overflowing text needs a second layout
-// pass. Tables have their own container rules and examples keep their size.
+// Fit the visible table inside the fixed deck frame. Preserve the regular
+// type size where tighter cells suffice. Very long entries remain scrollable.
+function fitVerbTable(copy, table) {
+  delete table.dataset.fit;
+  if (!copy.clientHeight || copy.scrollHeight <= copy.clientHeight) return;
+  table.dataset.fit = 'tight';
+  if (copy.scrollHeight > copy.clientHeight) table.dataset.fit = 'small';
+}
+
 function fitText(copy) {
   const main = copy.firstElementChild;
+  if (main.classList.contains('is-verb-card')) return fitVerbTable(copy, main.firstElementChild);
   main.style.removeProperty('font-size');
-  if (main.classList.contains('is-verb-card') || !copy.clientHeight || copy.scrollHeight <= copy.clientHeight + 1) return;
+  if (!copy.clientHeight || copy.scrollHeight <= copy.clientHeight + 1) return;
   const initial = parseFloat(getComputedStyle(main).fontSize);
   if (initial <= 16) return;
   // Line width and line height scale together. Check the result once more

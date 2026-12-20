@@ -2812,6 +2812,13 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     saveSessionProgress();
   }
   const studyDialog=$('#study-dialog');
+  // The grid determines this row's height independently of its two card slots.
+  // Observe it once for the app lifetime, including changes to the window size.
+  new ResizeObserver(([entry]) => {
+    if (entry.contentRect.height > 0) {
+      studyDialog.style.setProperty('--study-stage-height', entry.contentRect.height + 'px');
+    }
+  }).observe($('#study-stage'));
   const studyPairs=bindStudyPairs(studyDialog,cardThemes.applyTheme);
   const studyWriting=bindStudyWriting(studyDialog,{
     cardSideContent,englishSide,
