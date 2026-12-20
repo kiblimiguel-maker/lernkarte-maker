@@ -17,13 +17,15 @@ import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
 import { bindStudyPairs } from './study-pairs-view.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
-import { createStudySpeech, frenchSpeechForms, resolveSpeech, speechPreference, speechSettings } from './study-speech.mjs';
+import { createStudySpeech, englishSpeechForms, frenchSpeechForms, resolveSpeech, speechPreference, speechSettings } from './study-speech.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShare, libraryShareUrl } from './library-sharing.mjs';
 import { englishImportExamples, learningGoalPrompt, learningGoalImportExample } from './import-guide.mjs';
 import { renderImportGuide, bindImportGuide } from './import-guide-view.mjs';
 import { detectLearningGoalImport, formatLearningGoalBullets, parseLearningGoalBullets, parseLearningGoalImport } from './learning-goals.mjs';
 import { detectImportFormat, formatFrenchVerbSide, frenchVerbExample, frenchVerbFormLabels, parseFrenchVerbImport, parseFrenchVerbSide, validateFrenchVerbSide } from './french-verbs.mjs';
+import { englishVerbExample, englishVerbFields, englishVerbTenses, formatEnglishVerbSide, parseEnglishVerbImport, parseEnglishVerbSide, validateEnglishVerbSide } from './english-verbs.mjs';
+import { englishVerbCardMarkup } from './english-verb-card.mjs';
 import { frenchVerbCardMarkup } from './french-verb-card.mjs';
 import { DONATIONS_ENABLED, DONATION_PRESETS_CENTS, formatDonationAmount, markDonationWelcomeShown, parseDonationAmountCents, shouldShowDonationWelcome, setDonationReminderEnabled, isDonationReminderEnabled } from './donation-values.mjs';
 import { isExam, sortedExams, examSets, createExamSetLookup, reorderedExamSetIds, validateExamInput, planExamSubjectChange } from './exams.mjs';
@@ -31,6 +33,7 @@ import { examIcon, renderExamsPage, renderExamDetail } from './exam-view.mjs';
 import { bindExamDateInput, formatExamDateInput } from './exam-date.mjs';
 import './guide.css';
 import './study.css';
+import './english-verb-writing.css';
 import './exam-view.css';
 import './workspace.css';
 import { captureNavigation, navigationAnchor, fillMeter, revealPage, switchPanel, toggleBranch } from './transitions.mjs';
@@ -147,14 +150,15 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function cardSideContent(card,side){
     const text=String(card?.[side]??'');
     const savedExample=String(card?.[`${side}ExampleSentence`]??'').trim();
-    const verb=parseFrenchVerbSide(text);
+    const verb=parseEnglishVerbSide(text)||parseFrenchVerbSide(text);
     if(verb)return{term:verb.infinitive,exampleSentence:savedExample,verb};
     const bullets=parseLearningGoalBullets(text);
     if(bullets||savedExample)return{term:text,exampleSentence:savedExample,bullets};
     return window.WortwerkParser.parseExampleSide(text)||{term:text,exampleSentence:''};
   }
   function verbCardMarkup(card,side,verb){
-    return frenchVerbCardMarkup(verb,cardSideContent(card,side==='front'?'back':'front').term,side);
+    const meaning=cardSideContent(card,side==='front'?'back':'front').term;
+    return verb.language==='en'?englishVerbCardMarkup(verb,meaning):frenchVerbCardMarkup(verb,meaning,side);
   }
   function bulletMarkup(items,inline=false){
     const list=inline?'span':'ul',item=inline?'span':'li';
@@ -172,13 +176,17 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     if(content.verb){
       const {infinitive,stem,futureStem,auxiliary,participle,forms}=content.verb;
       const meaning=cardSideContent(card,side==='front'?'back':'front').term;
-      const description=[
+      const description=content.verb.language==='en'?[
+        meaning, ...englishVerbFields.map(([key,label])=>label+' '+content.verb[key]),
+        ...englishVerbTenses(content.verb).map(({label,forms})=>label+' '+forms.map(pair=>pair.join(' ')).join(', ')),
+        content.exampleSentence,
+      ]:[
         meaning,infinitive,stem&&`Imparfait-Stamm ${stem}`,side==='back'&&futureStem&&`Futur-simple-Stamm ${futureStem}`,
         auxiliary&&`Hilfsverb ${auxiliary}`,participle&&`Partizip ${participle}`,
         ...forms.filter(({pronoun})=>pronoun).map(({pronoun,form,separator})=>pronoun+separator+form),
         content.exampleSentence&&`Beispielsatz: ${content.exampleSentence}`,
-      ].filter(Boolean).join('. ');
-      return `${side==='back'?'Rückseite':'Vorderseite'}: ${description}`;
+      ];
+      return `${side==='back'?'Rückseite':'Vorderseite'}: ${description.filter(Boolean).join('. ')}`;
     }
     const spokenTerm=content.bullets?.join('; ')||content.term;
     return `${side==='back'?'Rückseite':'Vorderseite'}: ${spokenTerm}${content.exampleSentence?`. Beispielsatz: ${content.exampleSentence}`:''}`;
@@ -1844,7 +1852,18 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   }
   function openEntity(type){formContext={type};fillForm(type);openFormDialog($('#form-dialog'))}
   function editEntity(type,key){formContext={type,key};fillForm(type, type==='subject'?subject(key):type==='folder'?folder(key):setById(key));openFormDialog($('#form-dialog'))}
+  function englishVerbFieldsMarkup(side,label,verb){
+    return `<fieldset class="verb-edit" ${verb?'':'hidden disabled'}>
+      <legend>${label} · Englisches Verb</legend>
+      <div class="verb-edit-grid">${englishVerbFields.map(([name,caption])=>`
+        <label class="verb-edit-field"><span>${caption}</span>
+          <input id="f-${side}-${name}" name="${side}-${name}" lang="en" value="${esc(verb?.[name]??'')}" required>
+        </label>`).join('')}
+      </div>
+    </fieldset>`;
+  }
   function verbSideFields(side,label,verb){
+    if(verb.language==='en')return englishVerbFieldsMarkup(side,label,verb);
     const field=(name,caption,value,required=true)=>`<label class="verb-edit-field" for="f-${side}-${name}">
       <span>${caption}</span><input id="f-${side}-${name}" name="${side}-${name}" value="${esc(value)}" ${required?'required':''}>
     </label>`;
@@ -1871,7 +1890,20 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function cardSideFields(card,side,label,placeholder){
     const {term,exampleSentence,verb}=cardSideContent(card,side);
     const fields=verb?verbSideFields(side,label,verb):`<label class="field-label" for="f-${side}">${label}</label><textarea id="f-${side}" name="${side}" rows="3" maxlength="${side==='front'?2000:3000}" required placeholder="${placeholder}">${esc(term)}</textarea>`;
-    return `<div class="card-side-fields">${fields}<label class="field-label" for="f-${side}-example">Beispielsatz <span class="optional-label">(optional)</span></label><textarea id="f-${side}-example" name="${side}ExampleSentence" rows="2" maxlength="3000" aria-label="Beispielsatz auf der ${label}" placeholder="Ein Satz mit dem Begriff">${esc(exampleSentence)}</textarea></div>`;
+    const alternateFields=!card&&side==='back'?englishVerbFieldsMarkup(side,label):'';
+    return `<div class="card-side-fields">${fields}${alternateFields}<label class="field-label" for="f-${side}-example">Beispielsatz <span class="optional-label">(optional)</span></label><textarea id="f-${side}-example" name="${side}ExampleSentence" rows="2" maxlength="3000" aria-label="Beispielsatz auf der ${label}" placeholder="Ein Satz mit dem Begriff">${esc(exampleSentence)}</textarea></div>`;
+  }
+  function bindCardType(){
+    const select=$('#f-card-type'),text=$('#f-back'),fields=$('#form-fields .verb-edit');
+    select.addEventListener('change',()=>{
+      const english=select.value==='english-verbs';
+      fields.disabled=fields.hidden=!english;
+      text.disabled=text.hidden=english;
+      $('label[for="f-back"]').hidden=english;
+      $('label[for="f-front"]').textContent=english?'Deutsch':'Vorderseite';
+      $('#f-front').placeholder=english?'fahren':'Begriff, Frage oder Wort';
+      $('#form-fields .field-hint').hidden=english;
+    });
   }
   function fillForm(type,entity){
     const dialog=$('#form-dialog');
@@ -1906,11 +1938,16 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       fields+=setDesignFields(entity?.cardThemeId||'');
     }
     if(type==='card'){
-      fields=cardSideFields(entity,'front','Vorderseite','Begriff, Frage oder Wort')+
+      const typePicker=entity?'':`<label class="card-type-picker field-label">Kartentyp
+        <select id="f-card-type"><option value="text">Textkarte</option><option value="english-verbs">Englisches Verb</option></select>
+      </label>`;
+      fields=typePicker+cardSideFields(entity,'front','Vorderseite','Begriff, Frage oder Wort')+
         cardSideFields(entity,'back','Rückseite','Übersetzung, Antwort oder Erklärung')+
         '<div class="field-hint">Beginne jeden Stichpunkt auf einer neuen Zeile mit «•».</div>';
     }
-    $('#form-fields').innerHTML=fields;if(type==='subject'||type==='folder')bindColourPicker();if(type==='subject')bindSubjectAppearance();if(type==='set'){bindSetSubject();bindSetDesign()}$('#form-submit').onclick=e=>{e.preventDefault();submitEntity()};$('#entity-form').onsubmit=e=>{e.preventDefault();submitEntity()}}
+    $('#form-fields').innerHTML=fields;
+    if(type==='card'&&!entity)bindCardType();
+    if(type==='subject'||type==='folder')bindColourPicker();if(type==='subject')bindSubjectAppearance();if(type==='set'){bindSetSubject();bindSetDesign()}$('#form-submit').onclick=e=>{e.preventDefault();submitEntity()};$('#entity-form').onsubmit=e=>{e.preventDefault();submitEntity()}}
   function bindSetSubject(){
     const selector=$('#f-subject'),location=$('#f-folder'),name=$('#f-name');
     if(!selector)return;
@@ -2000,6 +2037,14 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const v={},examples={frontExampleSentence:fd.get('frontExampleSentence').trim(),backExampleSentence:fd.get('backExampleSentence').trim()},timestamp=new Date().toISOString();
       for(const side of ['front','back']){
         if(fd.has(side)){const text=fd.get(side).trim(),bullets=parseLearningGoalBullets(text);v[side]=bullets?formatLearningGoalBullets(bullets):text;continue}
+        if(fd.has(`${side}-ing`)){
+          const input=englishVerbFields.map(([key])=>fd.get(`${side}-${key}`)).join(' | ');
+          const {verb,reason}=validateEnglishVerbSide(input);
+          if(!verb){toast(reason);return}
+          v[side]=formatEnglishVerbSide(verb);
+          v.englishSide=side;
+          continue;
+        }
         const names=['infinitive','stem','futureStem','auxiliary','participle',...frenchVerbFormLabels.map((_,index)=>`form-${index}`)];
         const {verb,reason}=validateFrenchVerbSide(names.map(name=>fd.get(`${side}-${name}`)).join(' | '));
         if(!verb){toast(reason);return}
@@ -2151,15 +2196,15 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     updateImportReloadLabel();
     const mode=$('#import-mode input:checked').value;
     const detected=mode==='auto'?detectImportFormat(input.value):null;
-    const format=mode!=='auto'?mode:detected==='french-verbs'?detected:detectLearningGoalImport(input.value)?'learning-goals':detected;
-    const descriptions={vocabulary:'import-vocabulary-description','english-vocabulary':'import-english-description','french-verbs':'import-verb-description','learning-goals':'import-goal-description'};
+    const format=mode!=='auto'?mode:detected?.endsWith('-verbs')?detected:detectLearningGoalImport(input.value)?'learning-goals':detected;
+    const descriptions={vocabulary:'import-vocabulary-description','english-vocabulary':'import-english-description','english-verbs':'import-english-verb-description','french-verbs':'import-verb-description','learning-goals':'import-goal-description'};
     const description=descriptions[format]||'import-auto-description';
     for(const id of ['import-auto-description',...Object.values(descriptions)])$('#'+id).hidden=id!==description;
     input.setAttribute('aria-describedby',description);
-    const samples={'english-vocabulary':englishImportExamples[0],'french-verbs':frenchVerbExample,vocabulary:'das Haus = la maison\nder Hund = le chien','learning-goals':learningGoalImportExample};
+    const samples={'english-vocabulary':englishImportExamples[0],'english-verbs':englishVerbExample,'french-verbs':frenchVerbExample,vocabulary:'das Haus = la maison\nder Hund = le chien','learning-goals':learningGoalImportExample};
     input.placeholder=samples[mode]||'Liste einfügen oder eine Textdatei wählen';
     const status=$('#import-format-status');
-    const labels={'french-verbs':'Französische Verben erkannt.',vocabulary:'Textkarten erkannt.','learning-goals':'Lernziele mit Stichpunkten erkannt.'};
+    const labels={'english-verbs':'Englische Verben erkannt.','french-verbs':'Französische Verben erkannt.',vocabulary:'Textkarten erkannt.','learning-goals':'Lernziele mit Stichpunkten erkannt.'};
     const message=mode==='auto'?(labels[format]||''):'';
     if(status.textContent!==message)status.textContent=message;
     return format;
@@ -2223,6 +2268,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const mode=$('#import-mode input:checked').value;
     const parseText=window.WortwerkParser.parseImport;
     const result=importPreviewFormat==='french-verbs'?parseFrenchVerbImport(text)
+      :importPreviewFormat==='english-verbs'?parseEnglishVerbImport(text)
       :importPreviewFormat==='learning-goals'?parseLearningGoalImport(text,parseText,{requireBullets:mode==='learning-goals'})
       :parseText(text);
     // A suggested single-line correction must not discard edits in other preview rows.
@@ -2270,7 +2316,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     input.scrollIntoView({block:'center'});
   }
   function importPreviewRows(start=0){
-    const verbs=importPreviewFormat==='french-verbs',english=importPreviewFormat==='english-vocabulary';
+    const verbs=importPreviewFormat?.endsWith('-verbs'),english=importPreviewFormat==='english-vocabulary';
     return importRows.slice(start,importPreviewLimit).map((row,offset)=>{
       const index=start+offset;
       if(verbs)return importVerbPreview(row,index);
@@ -2438,7 +2484,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const activityTicket=analyticsTicket(),owner=data;
     // Newly imported cards have their own timestamps. A deck write here would also send its cached round result.
     data.cards=data.cards.concat(newCards);
-    const pending=save(),format={vocabulary:'plain','english-vocabulary':'plain','french-verbs':'french_verbs','learning-goals':'learning_goals'}[importPreviewFormat]||'mixed';
+    const pending=save(),format={vocabulary:'plain','english-vocabulary':'plain','english-verbs':'plain','french-verbs':'french_verbs','learning-goals':'learning_goals'}[importPreviewFormat]||'mixed';
     trackSaved(pending,owner,activityTicket,'import_completed',{count:newCards.length,format,source:importSource});
     trackSaved(pending,owner,activityTicket,'flashcard_created',{count:newCards.length,source:importSource});
     $('#import-dialog').close();
@@ -2868,12 +2914,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     speechContent.set('term',content.term);
     speechExample.hidden=!content.exampleSentence;
     if(content.exampleSentence)speechContent.set('example',content.exampleSentence);
-    const forms=speech.language==='fr'?frenchSpeechForms(content.verb):[];
+    const forms=speech.language==='fr'?frenchSpeechForms(content.verb):englishSpeechForms(content.verb);
     speechForms.hidden=forms.length===0;
-    speechFormList.innerHTML=forms.map(({label,speech},index)=>{
+    speechFormList.innerHTML=forms.map(({label,speech:spoken},index)=>{
       const key=`form-${index}`;
-      speechContent.set(key,speech);
-      return `<button class="study-speech-button" type="button" lang="fr" aria-pressed="false" data-study-speech-key="${key}" data-study-speech-form>${esc(label)}</button>`;
+      speechContent.set(key,spoken);
+      return `<button class="study-speech-button" type="button" lang="${speech.language}" aria-pressed="false" data-study-speech-key="${key}" data-study-speech-form>${esc(label)}</button>`;
     }).join('');
   }
   speechToolbar.addEventListener('click',event=>{

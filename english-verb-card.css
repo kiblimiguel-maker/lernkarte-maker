@@ -1,0 +1,126 @@
+.english-verb-card {
+  --verb-divider: color-mix(in srgb, currentColor 28%, transparent);
+  --verb-inset: clamp(5px, 2.2cqi, 13px);
+  --verb-padding: clamp(6px, 2cqi, 11px);
+  --verb-gap: clamp(4px, 1.3cqi, 8px);
+  --verb-form: clamp(14px, 4.4cqi, 20px);
+  --verb-phrase: clamp(12px, 3.4cqi, 15px);
+  container: english-verb / inline-size;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--verb-divider);
+  border-radius: var(--radius-compact);
+  text-align: start;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  letter-spacing: normal;
+  font-weight: 450;
+}
+
+.english-verb-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  font-size: var(--verb-form);
+}
+.english-verb-heading { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.english-verb-tenses { font-size: var(--verb-phrase); }
+.english-verb-row + .english-verb-row { border-block-start: 1px solid var(--verb-divider); }
+.english-verb-row > * + * { border-inline-start: 1px solid var(--verb-divider); }
+
+/* Keep adjacent forms aligned even when a heading or an example wraps. */
+.english-verb-row > * {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: start;
+  row-gap: var(--verb-gap);
+  padding: var(--verb-padding) var(--verb-inset);
+  min-width: 0;
+}
+.english-verb-tenses > * { grid-row: span 3; }
+.english-verb-row strong { font-weight: 700; letter-spacing: -.025em; }
+.english-verb-label {
+  font-size: clamp(10px, 1.7cqi, 14px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .055em;
+  opacity: .9;
+}
+
+/* In the learning session the card face also bounds the available height. */
+.study-front:has(.english-verb-card) { container-type: size; }
+.study-front .study-copy-main:has(.english-verb-card) { max-width: 100%; }
+.study-copy-main.is-verb-card .english-verb-card {
+  --verb-inset: clamp(5px, 3.2cqi, 27px);
+  --verb-padding: clamp(2px, min(3.15cqi, 9cqh - 14px), 26px);
+  --verb-gap: clamp(2px, min(2.25cqi, 4.5cqh - 5px), 18px);
+  --verb-form: clamp(16px, min(4.5cqi, 9cqh), 36px);
+  --verb-phrase: clamp(13px, min(3.1cqi, 6cqh), 25px);
+  border-radius: var(--radius-control);
+}
+
+.flash-row:has(.english-verb-card) { align-items: start; }
+@media (max-width: 480px) {
+  .flash-row > :is(.term, .definition):has(.english-verb-card) { grid-column: 1 / -1; }
+}
+@container english-verb (max-width: 420px) {
+  .english-verb-row { --verb-inset: clamp(5px, 1.85cqi, 8px); }
+  .english-verb-label { letter-spacing: .025em; }
+}
+@container english-verb (max-width: 300px) {
+  .english-verb-tenses { font-size: 12px; }
+}
+/* Very narrow list previews keep the labels whole beside their forms. */
+@container english-verb (max-width: 230px) {
+  .english-verb-row:not(.english-verb-heading) { grid-template-columns: 1fr; }
+  .english-verb-row:not(.english-verb-heading) > * {
+    grid-row: auto;
+    grid-template-columns: 44% minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+  }
+  .english-verb-row:not(.english-verb-heading) > * + * {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--verb-divider);
+  }
+  .english-verb-tenses .english-verb-label { grid-row: span 2; }
+}
+
+@container (max-width: 480px) and (min-height: 320px) {
+  .study-copy-main.is-verb-card .english-verb-card {
+    --verb-form: clamp(17px, 5.5cqi, 24px);
+    --verb-phrase: clamp(13px, 3.9cqi, 17px);
+    --verb-padding: min(4cqh, 19px);
+    --verb-gap: min(2.3cqh, 12px);
+  }
+  .study-copy-main .english-verb-label { font-size: 11px; }
+}
+
+@container (max-height: 130px) {
+  .study-copy-main.is-verb-card .english-verb-card {
+    --verb-gap: 1px;
+    --verb-padding: 1px;
+    --verb-form: 14px;
+    --verb-phrase: 12px;
+    line-height: 1.08;
+  }
+  .study-copy-main .english-verb-heading > * {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+  }
+}
+/* A short landscape card has the audio controls alongside the table. */
+@media (min-width: 481px) and (max-height: 340px) {
+  .study-stage:has(.study-speech:not([hidden])) .is-active .study-face:has(.english-verb-card) {
+    padding-block-start: 19px;
+  }
+  .study-face:has(.english-verb-card) .card-side-label { top: 3px; line-height: 1.3; }
+}
+@media (forced-colors: active) {
+  .english-verb-label { opacity: 1; }
+}

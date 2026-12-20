@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
+import { englishVerbExample, parseEnglishVerbImport, parseEnglishVerbSide } from './english-verbs.mjs';
 import { frenchVerbExample, parseFrenchVerbImport, parseFrenchVerbSide } from './french-verbs.mjs';
 
 assert.ok(matchWrittenAnswer('to tell someone something', 'to tell sb. sth.', 'en'));
@@ -136,6 +137,53 @@ for (const [input, expected] of [
   ['undefined', undefined],
 ]) assert.equal(matchWrittenAnswer(input, expected), false, String(input));
 
+function englishExercise(line) {
+  const { rows, errors } = parseEnglishVerbImport(line);
+  assert.deepEqual(errors, []);
+  return verbWritingFields(parseEnglishVerbSide(rows[0].back));
+}
+
+const driving = englishExercise(englishVerbExample);
+assert.deepEqual(driving.map(field => field.key),
+  ['ing', 'infinitive', 'past', 'participle', 'third-person', 'perfect-i', 'perfect-he']);
+for (const field of driving) {
+  assert.ok(field.matches(field.solution), field.solution);
+  for (const blank of [null, '', ' ', '—']) assert.equal(field.matches(blank), false);
+}
+const [ing, infinitive, past, pastParticiple, third, perfectI, perfectHe] = driving;
+assert.ok(!ing.matches('driveing'));
+assert.ok(infinitive.matches(' to DRIVE '));
+assert.ok(past.matches('I drove.'));
+assert.ok(!past.matches('driven'));
+assert.ok(!pastParticiple.matches('have driven'));
+assert.ok(third.matches('drives'));
+assert.ok(third.matches('she drives'));
+assert.ok(third.matches('it drives'));
+assert.ok(!third.matches('she drive'));
+assert.ok(!third.matches('he drive'));
+for (const text of ['have driven', 'I have driven', 'I’ve driven']) assert.ok(perfectI.matches(text), text);
+for (const text of ['has driven', 'he has driven', "he's driven"]) assert.ok(perfectHe.matches(text), text);
+for (const text of ['driven', 'I has driven', 'he have driven', 'have drove', 'has drive']) {
+  assert.ok(!perfectI.matches(text) && !perfectHe.matches(text), text);
+}
+const be = englishExercise('sein | be | was/were | been | being | is');
+for (const text of ['was', 'were', 'was/were', 'was / were', 'I was']) assert.ok(be[2].matches(text), text);
+assert.ok(!be[2].matches('I were'));
+assert.ok(be[4].matches('he is'));
+assert.ok(be[6].matches('has been'));
+const learn = englishExercise('lernen | learn | learned / learnt | learned / learnt | learning | learns');
+assert.ok(learn[2].matches('learnt'));
+assert.ok(learn[3].matches('learned'));
+assert.ok(learn[5].matches('I have learnt'));
+assert.ok(learn[6].matches('has learned'));
+assert.ok(!learn[5].matches('learnt'));
+assert.ok(!learn[6].matches('have learnt'));
+const getUp = englishExercise('aufstehen | get up | got up | got up / gotten up | getting up | gets up');
+assert.ok(getUp[0].matches('getting up'));
+assert.ok(!getUp[0].matches('getting'));
+assert.ok(getUp[6].matches('he has gotten up'));
+assert.ok(!getUp[6].matches('has gotten'));
+
 function exercise(line) {
   const { rows, errors } = parseFrenchVerbImport(line);
   assert.deepEqual(errors, []);
@@ -207,4 +255,4 @@ assert.deepEqual(verbWritingFields(null), []);
 const incomplete = exercise('sich wieder setzen | se rasseoir | — | — | — | — | — | — | il se rassied | — | — | —');
 assert.deepEqual(incomplete.map(field => field.key), ['present-2']);
 
-console.log('Written answers checked for vocabulary, all saved present forms, both stems, auxiliaries, participles, reflexives, elisions and incomplete tables.');
+console.log('Written answers checked for vocabulary, English verb forms and variants, French conjugations, stems, auxiliaries, participles, reflexives, elisions and incomplete tables.');

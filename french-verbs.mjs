@@ -1,3 +1,5 @@
+import { importLineSeparator, verbImportFields, verbImportLines, isGap } from './verb-import.mjs';
+import { looksLikeEnglishVerb } from './english-verbs.mjs';
 import { inferFutureStem } from './french-future-stem.mjs';
 
 const fieldSeparator = ' | ';
@@ -6,9 +8,6 @@ const verbSidePrefix = '@fr-verb:2 ';
 const legacyFieldCount = 10; // Side only, without the German meaning.
 const fieldCount = 11;
 const validWidth = count => count === legacyFieldCount || count === fieldCount;
-const importLineSeparator = /\r\n?|\n|\u2028|\u2029/u;
-const verbImportFields = line => line.replace(/(?<!\\)\\\s*$/u, '').split('|').map(field => field.trim());
-const isGap = value => /^[-‐‑‒–—―−]*$/u.test(value.replace(/[\s\p{Cf}]/gu, ''));
 const presentForms = [
   ['je / j’', /^(je(?=\s)|j['’])\s*(.+)$/iu],
   ['tu', /^(tu)\s+(.+)$/iu],
@@ -69,6 +68,7 @@ export function detectImportFormat(text) {
       if (validWidth(fields.length - 1) && !fields[0].includes('=') && readVerbFields(fields.slice(1)).verb) return 'french-verbs';
       continue;
     }
+    if (looksLikeEnglishVerb(fields)) return 'english-verbs';
     if (fields.length < 7) {
       if (fields[0] && fields[1] && fields.slice(3, 5).some(readAuxiliary)) return 'french-verbs';
       continue;
@@ -249,14 +249,7 @@ export function formatFrenchVerbSide(verb) {
 export function parseFrenchVerbImport(text) {
   const rows = [];
   const errors = [];
-  const lines = String(text ?? '').replace(/^\uFEFF/u, '').split(importLineSeparator);
-  const start = lines.findIndex(line => line.trim());
-  const end = lines.findLastIndex(line => line.trim());
-  const fence = lines[start]?.trim().match(/^([\x60~])\1{2,}(?=\s|[\w-]|$)/u)?.[0];
-  if (fence && end > start && lines[end].trim() === fence) {
-    lines[start] = '';
-    lines[end] = '';
-  }
+  const lines = verbImportLines(text);
 
   for (const [index, raw] of lines.entries()) {
     if (!raw.trim()) continue;

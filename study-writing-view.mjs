@@ -8,13 +8,16 @@ function writingExercise(front, back, english) {
   if (verb) {
     const fields = verbWritingFields(verb);
     const meaning = back.verb ? front.term : back.term;
-    return fields.length ? { prompt: verb.infinitive, hint: meaning, fields } : null;
+    if (!fields.length) return null;
+    return verb.language === 'en'
+      ? { prompt: meaning, fields, verbLanguage: 'en' }
+      : { prompt: verb.infinitive, hint: meaning, fields, verbLanguage: 'fr' };
   }
   const pair = vocabularyPair(front, back);
   return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back, english };
 }
 
-function makeVerbField(field, last) {
+function makeVerbField(field, last, language) {
   const row = document.createElement('div');
   row.className = 'study-verb-field';
   row.dataset.form = field.key;
@@ -25,8 +28,8 @@ function makeVerbField(field, last) {
   const result = document.createElement('small');
   input.id = 'study-write-' + field.key;
   label.htmlFor = input.id;
-  input.lang = 'fr';
-  if (field.key.startsWith('present-') || field.key === 'participle') label.lang = 'fr';
+  input.lang = language;
+  if (language === 'en' || field.key.startsWith('present-') || field.key === 'participle') label.lang = language;
   label.textContent = field.label;
   input.type = 'text';
   input.autocomplete = 'off';
@@ -43,8 +46,13 @@ function makeVerbField(field, last) {
   return { row, input, result, field };
 }
 
-function renderVerbGroups(container, heading, rows) {
+function renderVerbGroups(container, heading, rows, language) {
   // Keep the visual groups in the same order as Tab and Enter.
+  container.dataset.language = language;
+  if (language === 'en') {
+    container.replaceChildren(heading, ...rows.map(item => item.row));
+    return;
+  }
   const present = document.createElement('div');
   const details = document.createElement('div');
   present.className = 'study-verb-present';
@@ -148,8 +156,10 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     solutionRow.hidden = isVerb;
     verbGroup.hidden = !isVerb;
     if (isVerb && !rows.length) {
-      rows = exercise.fields.map((field, i) => makeVerbField(field, i === exercise.fields.length - 1));
-      renderVerbGroups(verbFields, heading, rows);
+      const { fields, verbLanguage } = exercise;
+      verbGroup.querySelector('legend').textContent = verbLanguage === 'en' ? 'Englische Verbformen' : 'Französische Verbformen';
+      rows = fields.map((field, i) => makeVerbField(field, i === fields.length - 1, verbLanguage));
+      renderVerbGroups(verbFields, heading, rows, verbLanguage);
       updateProgress();
     }
     // Start the next question at the prompt, even after a tall table of corrections.
@@ -223,7 +233,7 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
         item.row.dataset.result = matches ? 'correct' : 'incorrect';
         item.input.readOnly = true;
         const answer = document.createElement('span');
-        answer.lang = 'fr';
+        answer.lang = item.input.lang;
         if (matches) answer.className = 'sr-only';
         answer.textContent = item.field.solution;
         const label = document.createElement('span');

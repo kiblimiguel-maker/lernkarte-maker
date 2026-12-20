@@ -5,7 +5,7 @@
 .guide-page svg { width: 18px; height: 18px; flex: none; }
 .guide-formats { container: guide-formats / inline-size; }
 .guide-tabs {
-  --columns: 4;
+  --columns: 5;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   position: relative;
@@ -19,11 +19,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 7px;
   padding: 7px 6px;
   min-width: 0;
   min-height: var(--control-size);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 570;
   line-height: 1.3;
   color: var(--muted);
@@ -38,7 +38,10 @@
   position: absolute;
   z-index: -1;
   inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / var(--columns));
+  /* Subtract the 1px border and 4px padding on each side. The column
+     offset stays fixed as the mobile highlight changes width. */
+  --tab-width: calc((100cqi - 10px) / var(--columns));
+  width: var(--tab-width);
   border: 1px solid var(--line);
   box-sizing: border-box;
   border-radius: var(--radius-control);
@@ -52,16 +55,26 @@
 .guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"])::before { transform: translateX(100%); }
 .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translateX(200%); }
 .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translateX(300%); }
-@container guide-formats (max-width: 850px) {
-  .guide-tab { gap: 7px; font-size: 13px; }
+.guide-tabs:has(#guide-tab-english-verbs[aria-selected="true"])::before { transform: translateX(400%); }
+@container guide-formats (max-width: 960px) {
   .guide-tab-full { display: none; }
   .guide-tab-compact { display: block; }
 }
-@container guide-formats (max-width: 540px) {
+@container guide-formats (480px <= width <= 690px) {
+  .guide-tab { padding-inline: 3px; }
+  .guide-tab svg { display: none; }
+}
+@container guide-formats (width < 480px) {
   .guide-tabs { --columns: 2; grid-auto-rows: 1fr; }
-  .guide-tabs::before { height: calc((100% - 8px) / 2); }
-  .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translateY(100%); }
-  .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translate(100%, 100%); }
+  #guide-tab-learning-goals { grid-column: 1 / -1; }
+  #guide-tab-learning-goals .guide-tab-full { display: block; }
+  #guide-tab-learning-goals .guide-tab-compact { display: none; }
+  .guide-tabs::before { height: calc((100% - 8px) / 3); }
+  .guide-tabs:has(#guide-tab-learning-goals[aria-selected="true"])::before { width: calc(100% - 8px); }
+  .guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"])::before { transform: translateY(100%); }
+  .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translate(var(--tab-width), 100%); }
+  .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translateY(200%); }
+  .guide-tabs:has(#guide-tab-english-verbs[aria-selected="true"])::before { transform: translate(var(--tab-width), 200%); }
 }
 @container guide-formats (max-width: 290px) {
   .guide-tab svg { display: none; }
@@ -149,7 +162,7 @@
 /* WebKit can paint a mirrored back through the front when the card has
    clipped corners. Keep both faces in layout and hide the inactive one. */
 .guide-card[aria-hidden="true"] { visibility: hidden; }
-.guide-card-back:has(.french-verb-card) { padding: 11px 13px; gap: 8px; }
+.guide-card-back:has(.french-verb-card, .english-verb-card) { padding: 11px 13px; gap: 8px; }
 .guide-card-label, .guide-turn-hint {
   justify-self: center;
   color: var(--guide-card-muted);
@@ -172,7 +185,7 @@
   text-wrap: balance;
 }
 .guide-card-copy .card-example { margin-top: 8px; color: var(--guide-card-muted); font-size: 14px; }
-.guide-card-copy :is(.french-verb-card, ul) { text-align: start; }
+.guide-card-copy :is(.french-verb-card, .english-verb-card, ul) { text-align: start; }
 .guide-card-copy ul { line-height: 1.45; gap: .6em; }
 .guide-panel-tools {
   display: grid;
@@ -305,7 +318,9 @@
   font: inherit;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .guide-tabs::before { transition: transform var(--motion-settle) var(--motion-ease-out); }
+  .guide-tabs::before {
+    transition: transform var(--motion-settle) var(--motion-ease-out), width var(--motion-settle) var(--motion-ease-out);
+  }
   .guide-card {
     --half-turn: calc(var(--study-flip-duration) / 2);
     transform: rotateY(0deg);
@@ -359,7 +374,7 @@
 @container guide (max-width: 330px) {
   .guide-panel-tools { display: flex; flex-direction: column; align-items: center; gap: 0; }
   .guide-panel-tools summary { margin-inline: auto; }
-  .guide-card-back:has(.french-verb-card) { padding-inline: 6px; }
+  .guide-card-back:has(.french-verb-card, .english-verb-card) { padding-inline: 6px; }
   .guide-prompt-toolbar button { width: 100%; }
 }
 /* Keep the example in view on short landscape screens. Its back still
@@ -368,7 +383,7 @@
   .content:has(> .guide-page) { padding-top: var(--space-3); }
   .guide-page {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     align-items: center;
     column-gap: var(--space-4);
   }

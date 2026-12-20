@@ -86,6 +86,9 @@
 /* Edit each side together with its example. Verb tables keep the full measure. */
 #form-eyebrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #form-dialog[data-editor="card"] { width: min(790px, var(--dialog-available-width)); }
+.card-type-picker.field-label { display: flex; align-items: center; gap: 12px; grid-column: 1 / -1; margin: 0 0 18px; }
+.card-type-picker select { width: auto; min-width: 0; }
+.verb-edit-grid:has(input[lang="en"]) { align-items: end; }
 .card-side-fields { min-width: 0; }
 .card-side-fields > .field-label:first-child { margin-top: 0; }
 .card-side-fields + .card-side-fields { margin-top: 18px; }
@@ -93,12 +96,13 @@
 #form-fields :is(textarea,input):user-invalid { border-color: var(--danger); }
 #form-fields :is(textarea,input):user-invalid:focus { outline-color: var(--danger); }
 @media (min-width: 680px) {
-  #form-dialog[data-editor="card"] #form-fields:not(:has(.verb-edit)) {
+  #form-dialog[data-editor="card"] #form-fields:not(:has(.verb-edit-forms)) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px;
   }
-  #form-fields:not(:has(.verb-edit)) .card-side-fields + .card-side-fields { margin-top: 0; }
+  #form-fields:not(:has(.verb-edit-forms)) .card-side-fields + .card-side-fields { margin-top: 0; }
+  .card-side-fields .verb-edit { margin-top: 0; }
   .card-side-fields ~ .field-hint { grid-column: 1 / -1; }
 }
 

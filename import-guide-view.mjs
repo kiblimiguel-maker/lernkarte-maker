@@ -1,4 +1,5 @@
-import { englishImportExamples, englishImportPrompt, frenchImportPrompt, importGuideExamples } from './import-guide.mjs';
+import { englishImportExamples, englishImportPrompt, englishVerbPrompt, frenchImportPrompt, importGuideExamples } from './import-guide.mjs';
+import { englishVerbExample, parseEnglishVerbImport } from './english-verbs.mjs';
 import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './french-verbs.mjs';
 
 import { escapeText } from './view-helpers.mjs';
@@ -48,7 +49,7 @@ function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup)
       <ol class="guide-steps" aria-label="Karten mit KI erstellen">
         <li>
           <h2>Prompt an die KI senden</h2>
-          <p>Kopiere den Prompt und sende ihn mit deinen Unterlagen an eine KI deiner Wahl.</p>
+          <p>Kopiere den Prompt und sende ihn mit deinen Unterlagen an eine KI deiner Wahl.${id === 'english-verbs' ? ' Der Prompt wählt nur Verben mit <b>besonderen Formen</b> aus. Auch «studied», «stopping» oder «she watches» zählen.' : ''}</p>
           <div class="guide-prompt-toolbar">
             <button type="button" class="primary-button" data-guide-copy aria-label="Prompt kopieren">
               <span class="guide-copy-label">${icon('copy')} Prompt kopieren</span>
@@ -61,7 +62,7 @@ function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup)
         </li>
         <li>
           <h2>Antwort einfügen</h2>
-          <p>Öffne im Lernstapel <b>Karten importieren</b>${id === 'english-vocabulary' ? `, wähle <b>${label}</b>` : ''} und füge die Antwort der KI ein.</p>
+          <p>Öffne im Lernstapel <b>Karten importieren</b>${id.startsWith('english-') ? `, wähle <b>${label}</b>` : ''} und füge die Antwort der KI ein.</p>
         </li>
         <li>
           <h2>Karten prüfen und speichern</h2>
@@ -93,6 +94,10 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
     {
       id: 'english-vocabulary', label: 'Englische Vokabeln', compact: 'EN · Vokabeln', symbol: 'book',
       ...vocabularyExample(englishImportExamples[0], 'en'), prompt: englishImportPrompt,
+    },
+    {
+      id: 'english-verbs', label: 'Englische Verben', compact: 'EN · Verben', symbol: 'verbs',
+      source: englishVerbExample, card: parseEnglishVerbImport(englishVerbExample).rows[0], prompt: englishVerbPrompt,
     },
   ];
   return `
@@ -130,12 +135,21 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
           <p>Du kannst <code>sb.</code> als <span lang="en">somebody</span> oder <span lang="en">someone</span> und <code>sth.</code> als <span lang="en">something</span> ausschreiben.</p>
         </details>
         <details class="guide-disclosure">
+          <summary>${icon('verbs')} Englische Verben lernen</summary>
+          <p>Für ein einzelnes Verb wähle im Lernstapel <b>Karte erstellen</b> und dann den Kartentyp <b>Englisches Verb</b>.</p>
+          <p>Für eine Liste wähle <b>Karten importieren</b> und dann <b>Englische Verben</b>. Schreibe ein Verb pro Zeile und trenne die sechs Felder mit <code>|</code>.</p>
+          <p>Beginne mit der deutschen Bedeutung. Danach folgen der Infinitiv ohne <span lang="en">«to»</span>, <span lang="en">Simple Past</span>, <span lang="en">Past Participle</span>, die <span lang="en">-ing</span>-Form und die Präsensform für <span lang="en">«he / she / it»</span>. Lass die Pronomen weg.</p>
+          <pre class="guide-example"><code>${escapeText(englishVerbExample)}</code></pre>
+          <p>Vorne steht «fahren». Hinten zeigt die Tabelle die Stammformen und Beispiele für drei Zeitformen. Die App bildet aus <span lang="en">«driven»</span> automatisch <span lang="en">«I have driven»</span> und <span lang="en">«he has driven»</span>.</p>
+          <p>Im Modus <b>Schreiben</b> übst du die fünf englischen Formen und das <span lang="en">Present Perfect</span> für <span lang="en">«I»</span> und <span lang="en">«he»</span>. In den letzten beiden Feldern genügen <span lang="en">«have driven»</span> und <span lang="en">«has driven»</span>.</p>
+        </details>
+        <details class="guide-disclosure">
           <summary>${icon('vocabulary')} Geschlecht französischer Nomen</summary>
           <p><code>(m)</code> steht für maskulin, <code>(f)</code> für feminin. <code>(m pl)</code> und <code>(f pl)</code> kennzeichnen die Mehrzahl. Bei <code>le</code>, <code>la</code>, <code>un</code> und <code>une</code> genügt der Artikel.</p>
         </details>
         <details class="guide-disclosure">
           <summary>${icon('audio')} Englische und französische Aussprache anhören</summary>
-          <p>Wähle auf der englischen oder französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Bei französischen Verben kannst du unter <strong>Verbformen</strong> einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
+          <p>Wähle auf der englischen oder französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Bei Verben hörst du mit <strong>Begriff</strong> den Infinitiv. Unter <strong>Verbformen</strong> findest du die englischen Formen und Beispiele oder die französischen Präsensformen. Erneutes Antippen stoppt die Wiedergabe.</p>
           <p>Unter <strong>Lernstapel bearbeiten</strong> wählst du die Seite für die Aussprache. Fehlt eine lokale Stimme für die Sprache, lade sie in den Spracheinstellungen deines Geräts.</p>
         </details>
       </section>

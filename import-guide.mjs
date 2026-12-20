@@ -1,3 +1,5 @@
+import { englishVerbExample, englishVerbFields } from './english-verbs.mjs';
+
 export const importGuideExamples = [
   'dauern ((Das Konzert dauert zwei Stunden.)) = durer ((Le concert dure deux heures.))',
   'ein Sportler / eine Sportlerin ((Meine Eltern sind echte Sportler.)) = un sportif / une sportive ((Mes parents sont de vrais sportifs.))',
@@ -37,6 +39,30 @@ Deutscher Begriff ((Deutscher Beispielsatz.)) = Englischer Begriff ((Englischer 
 Verwende nur Einträge aus meiner Liste. Gib die fertigen Zeilen ohne Titel, Aufzählungszeichen, Nummerierung oder Markdown aus. Diese Beispiele zeigen das Format.
 
 ${englishImportExamples.join('\n')}`;
+
+export const englishVerbPrompt = `Erstelle Lernkarten nur für englische Verben aus meiner Vorlage, die mindestens eine unregelmässige Form oder eine Besonderheit in der Schreibweise haben. Auch eine Änderung nach einer normalen Rechtschreibregel zählt. Behalte die Reihenfolge der Vorlage bei und wähle die deutsche Bedeutung passend zum Kontext.
+
+Prüfe jedes Verb in allen vier Formen. Eine einzige Abweichung genügt.
+- Simple Past und Past Participle jeweils einzeln prüfen. Nimm das Verb auf, wenn eine der Formen vom unveränderten Infinitiv plus «ed» abweicht. Dazu gehören «drive → drove → driven», «cut → cut → cut», «study → studied», «love → loved» und «stop → stopped».
+- -ing-Form prüfen. Jede Abweichung vom unveränderten Infinitiv plus «ing» zählt, etwa «run → running», «make → making» oder «lie → lying».
+- Present Simple für he, she und it prüfen. Jede Abweichung vom unveränderten Infinitiv plus «s» zählt, etwa «she studies», «she watches», «she goes» oder «she has».
+- Berücksichtige auch andere Besonderheiten wie «be → am / is / are» und abweichende Aussprache bei gleicher Schreibweise wie bei «read → read → read». Die Beispiele sind keine abschliessende Liste.
+
+Bei mehrteiligen Verben prüfst du das Hauptverb und behältst die übrigen Bestandteile in jeder Form bei. Lass Verben ohne Besonderheiten wie «play → played → played → playing → plays» und «work → worked → worked → working → works» weg. Wenn kein Verb passt, gib keine Zeilen aus.
+
+Schreibe pro passendem Verb genau eine Zeile mit sechs Feldern in dieser Reihenfolge.
+Deutsch | ${englishVerbFields.map(([, label]) => label).join(' | ')}
+
+Trenne die Felder mit je einem senkrechten Strich. Schreibe den Infinitiv ohne «to». Im letzten Feld steht die gemeinsame Form für he, she und it ohne Pronomen, etwa «studies». Die App ergänzt die Pronomen und das Present Perfect. Verwende die Schreibweise aus der Vorlage. Lass Einträge weg, wenn du die Formen nicht sicher bestimmen kannst.
+
+Gib ausschliesslich die fertigen Zeilen aus, ohne Überschriften, Nummerierung, Erklärungen oder Markdown. Diese Beispiele zeigen nur das Format. Übernimm sie nur, wenn die Verben auch in meiner Vorlage vorkommen.
+
+${englishVerbExample}
+lernen | study | studied | studied | studying | studies
+anhalten | stop | stopped | stopped | stopping | stops
+beobachten | watch | watched | watched | watching | watches
+aufstehen | get up | got up | got up | getting up | gets up
+sein | be | was / were | been | being | is`;
 
 export const learningGoalImportExample = 'Erkläre den Wasserkreislauf. = • Wasser verdunstet von Seen, Flüssen und Meeren. • Wasserdampf kondensiert und bildet Wolken. • Niederschlag gelangt in Gewässer oder versickert im Boden.';
 

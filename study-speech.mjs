@@ -1,3 +1,4 @@
+import { englishVerbTenses } from './english-verbs.mjs';
 import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
 
 // Prepare the spoken text without modifying the stored or displayed card content.
@@ -38,7 +39,8 @@ export function resolveSpeech(preference, { frontVerb, backVerb, englishSide, su
   if (preference === 'off') return null;
   if (preference === 'front' || preference === 'back') return { language: 'fr', side: preference };
   if (preference === 'en-front' || preference === 'en-back') return { language: 'en', side: preference.slice(3) };
-  if (backVerb || frontVerb) return { language: 'fr', side: backVerb ? 'back' : 'front' };
+  const verb = backVerb || frontVerb;
+  if (verb) return { language: verb.language === 'en' ? 'en' : 'fr', side: backVerb ? 'back' : 'front' };
   if (englishSide === 'front' || englishSide === 'back') return { language: 'en', side: englishSide };
   const language = languageHint(deckName) ?? languageHint(subjectName) ?? languageHint(subjectSymbol);
   return language ? { language, side: 'back' } : null;
@@ -50,7 +52,7 @@ export function frenchSpeechSide(preference, hints) {
 }
 
 export function frenchSpeechForms(verb) {
-  return verb?.forms.flatMap(({ pronoun, separator, form }) => {
+  return verb?.forms?.flatMap(({ pronoun, separator, form }) => {
     if (!form) return [];
     const parts = pronoun.split('/').map(part => part.trim());
     return [{
@@ -58,6 +60,12 @@ export function frenchSpeechForms(verb) {
       speech: parts.map(part => part + separator + form).join(', '),
     }];
   }) || [];
+}
+
+export function englishSpeechForms(verb) {
+  if (verb?.language !== 'en') return [];
+  const examples = englishVerbTenses(verb).flatMap(tense => tense.forms.map(pair => pair.join(' ')));
+  return [verb.ing, verb.past, verb.participle, ...examples].map(label => ({ label, speech: label }));
 }
 
 function localVoice(voices, language) {

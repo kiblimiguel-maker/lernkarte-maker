@@ -136,6 +136,97 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards, 
   return { page, context, errors, unexpected, db };
 }
 
+function mockStudySpeech(page) {
+  return page.addInitScript(() => {
+    window.spoken = [];
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(text) { this.text = text; } } });
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      getVoices: () => [{ lang:'fr-FR', localService:true }, { lang:'en-GB', localService:true }],
+      speak: utterance => window.spoken.push([utterance.lang, utterance.text]),
+      cancel: () => {}
+    } });
+  });
+}
+
+async function verifyEnglishVerbs(browser, origin, engine, viewport, reduced) {
+  const { page, context, errors, unexpected, db } = await setup(browser, origin, viewport, reduced, []);
+  const click = selector => page.locator(selector).click();
+  const saved = () => page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
+  try {
+    if (viewport.width <= 760) await click('#navigation-toggle');
+    await click('[data-view="guide"]');
+    await click('#guide-tab-english-verbs');
+    const panel = page.locator('#guide-panel-english-verbs');
+    assert.match(await panel.locator('.guide-prompt').inputValue(), /drive \| drove \| driven/);
+    assert.match(await panel.locator('.guide-prompt').inputValue(), /she studies/);
+    await panel.locator('.guide-flip').click();
+    assert.match(await panel.locator('.english-verb-card').textContent(), /he has driven/);
+    await click('[data-guide-import="english-verbs"]');
+    assert.equal(await page.locator('#import-mode input:checked').inputValue(), 'english-verbs');
+    await click('#import-mode input[value="auto"] + span');
+    await page.selectOption('#import-set', 'vocab');
+    await click('#import-submit');
+    assert.equal(await page.locator('#import-preview .english-verb-card').count(), 1);
+    await click('#import-submit');
+    await saved();
+    assert.equal(db.cards.size, 1);
+    assert.equal([...db.cards.values()][0].data.englishSide, 'back');
+
+    await mockStudySpeech(page);
+    await page.reload();
+    await click('[data-open-subject="fr"]');
+    await click('[data-open-folder="unit"]');
+    await click('[data-quick-edit="vocab"]');
+    await click('#start-study');
+    const active = page.locator('.study-card-slot.is-active');
+    await active.locator('.study-card').click();
+    const table = active.locator('.study-back .english-verb-card');
+    assert.deepEqual(await table.locator('.english-verb-row').evaluateAll(rows => rows.map(row => row.children.length)), [2,3,3]);
+    assert.deepEqual(await table.locator('.english-verb-tenses strong').allTextContents(), ['drove','drive','drives','have driven','has driven']);
+    assert.ok(await table.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await click('#study-speak-term');
+    await click('#study-speech-forms-summary');
+    await page.getByRole('button', {name:'he has driven',exact:true}).click();
+    assert.deepEqual(await page.evaluate(() => window.spoken), [['en-GB', 'drive'], ['en-GB', 'he has driven']]);
+    await click('#study-mode-write');
+    assert.equal(await page.locator('#study-write-prompt').textContent(), 'fahren');
+    const answers = { ing:'driving', infinitive:'drive', past:'drove', participle:'driven', 'third-person':'drives', 'perfect-i':'have driven', 'perfect-he':'has driven' };
+    for (const [key, answer] of Object.entries(answers)) await page.fill('#study-write-' + key, answer);
+    await click('#study-write-submit');
+    assert.match(await page.locator('#study-write-verdict').textContent(), /7 von 7 Formen richtig/);
+    await click('#study-close');
+    await saved();
+    await click('#content .management-menu > summary');
+    page.once('dialog', dialog => dialog.accept());
+    await click('#swap-card-sides');
+    await saved();
+    await click('[data-edit-card]');
+    assert.equal(await page.inputValue('#f-front-past'), 'drove');
+    await page.fill('#f-back', 'Auto fahren');
+    await click('#form-submit');
+    await saved();
+    const swapped = [...db.cards.values()][0].data;
+    assert.equal(swapped.englishSide, 'front');
+    assert.equal(swapped.back, 'Auto fahren');
+    assert.match(swapped.front, /^@en-verb:1 drive/);
+
+    await click('#add-card');
+    await page.selectOption('#f-card-type', 'english-verbs');
+    await page.fill('#f-front', 'sein');
+    const forms = { infinitive:'be', past:'was / were', participle:'been', ing:'being', thirdPerson:'is' };
+    for (const [key, value] of Object.entries(forms)) await page.fill('#f-back-' + key, value);
+    await click('#form-submit');
+    await saved();
+    assert.equal(db.cards.size, 2);
+    const newCard = page.locator('.flash-row .english-verb-card').filter({hasText: 'being'});
+    assert.match(await newCard.textContent(), /I was/);
+    assert.match(await newCard.textContent(), /I am/);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS English verbs, guide, import, reload, speech, writing, swap, edit and creation', engine, viewport.width);
+  } finally { await context.close(); }
+}
+
 async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduced) {
   // An explicit import must work even without a language hint from the subject or deck.
   const library = { ...fixture, subjects: [{ ...fixture.subjects[0], name: 'Schule', emoji: '📚' }] };
@@ -162,15 +253,7 @@ async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduce
     await saved();
     assert.equal(db.cards.size, 3);
     for (const { data } of db.cards.values()) assert.equal(data.englishSide, 'back');
-    await page.addInitScript(() => {
-      window.spoken = [];
-      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(text) { this.text = text; } } });
-      Object.defineProperty(window, 'speechSynthesis', { value: {
-        getVoices: () => [{ lang:'fr-FR', localService:true }, { lang:'en-GB', localService:true }],
-        speak: utterance => window.spoken.push([utterance.lang, utterance.text]),
-        cancel: () => {}
-      } });
-    });
+    await mockStudySpeech(page);
     await page.reload();
     await click('[data-open-subject="fr"]');
     await click('[data-open-folder="unit"]');
@@ -1427,6 +1510,7 @@ try {
       for (const name of (process.env.QA_SCREENS || 'desktop,phone,compact').split(',')) {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
+        await verifyEnglishVerbs(browser, server.origin, engine, viewport, reduced);
         await verifyEnglishVocabulary(browser, server.origin, engine, viewport, reduced);
         await verifyStudyOverflow(browser, server.origin, engine, viewport, reduced);
         await verifyVerbBack(browser, server.origin, engine, viewport, reduced);

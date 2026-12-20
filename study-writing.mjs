@@ -89,9 +89,37 @@ export function matchWrittenAnswer(input, expectedString, language) {
   return matchAnswer(input, expectedString, language === 'en' ? normalizeEnglish : normalizeVocabulary, vocabularyAlternatives);
 }
 
+function englishVerbWritingFields(verb) {
+  const normalize = text => normalizeEnglish(text).replace(/ *\/ */gu, '/');
+  const matches = (text, form) => matchAnswer(text, form, normalize, vocabularyAlternatives);
+  function field(key, label, solution, check = text => matches(text, solution)) {
+    return {
+      key, label, solution,
+      matches(answer) {
+        return typeof answer === 'string' && check(normalizeAnswer(answer));
+      }
+    };
+  }
+  // Check the auxiliary before accepting any one of the saved participle variants.
+  return [
+    field('ing', '-ing Form', verb.ing),
+    field('infinitive', 'Infinitive', verb.infinitive, text => matches(text.replace(/^to /u, ''), verb.infinitive)),
+    field('past', 'Simple Past', verb.past, text =>
+      text.startsWith('i ') ? matches(text.slice(2), verb.pastI) : matches(text, verb.past)),
+    field('participle', 'Past Participle', verb.participle),
+    field('third-person', 'Present Simple · he/she/it', 'he ' + verb.thirdPerson, text =>
+      matches(text.replace(/^(?:he|she|it) /u, ''), verb.thirdPerson)),
+    field('perfect-i', 'Present Perfect · I', 'I have ' + verb.participle, text =>
+      matches(/^(?:i have|i've|have) (.+)$/u.exec(text)?.[1], verb.participle)),
+    field('perfect-he', 'Present Perfect · he', 'he has ' + verb.participle, text =>
+      matches(/^(?:he has|he's|has) (.+)$/u.exec(text)?.[1], verb.participle))
+  ];
+}
+
 // Only the subjects present in the saved row are valid (e.g. only «il» for «il faut»).
 export function verbWritingFields(verb) {
   if (!verb) return [];
+  if (verb.language === 'en') return englishVerbWritingFields(verb);
   const fields = [];
   for (const [index, { pronoun, separator, form }] of (verb.forms ?? []).entries()) {
     if (!form) continue;

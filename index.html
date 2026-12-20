@@ -46,6 +46,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="french-verb-card.css">
+  <link rel="stylesheet" href="english-verb-card.css">
 </head>
 <body>
   <main class="auth-screen" id="boot-screen">
@@ -246,12 +247,14 @@
               <label><input class="sr-only" type="radio" name="import-mode" value="learning-goals"><span>Lernziele &amp; Stichpunkte</span></label>
               <label><input class="sr-only" type="radio" name="import-mode" value="french-verbs"><span>Französische Verben</span></label>
               <label><input class="sr-only" type="radio" name="import-mode" value="english-vocabulary"><span>Englische Vokabeln</span></label>
+              <label><input class="sr-only" type="radio" name="import-mode" value="english-verbs"><span>Englische Verben</span></label>
             </div>
           </fieldset>
           <p class="import-format-status" id="import-format-status" role="status"></p>
-          <p class="import-description" id="import-auto-description">Verwende <code>=</code> für Textkarten und Lernziele, <code>|</code> für französische Verbformen.</p>
+          <p class="import-description" id="import-auto-description">Verwende <code>=</code> für Textkarten und Lernziele, <code>|</code> für englische und französische Verbformen.</p>
           <p class="import-description" id="import-vocabulary-description" hidden>Eine Karte pro Zeile. Trenne Vorder- und Rückseite mit <code>=</code>. Optional folgt am Ende jeder Seite ein <code>((Beispielsatz))</code>.</p>
           <p class="import-description" id="import-english-description" hidden>Eine Vokabel pro Zeile in der Form <code>Deutsch = Englisch</code>. Ergänze bei Bedarf auf beiden Seiten einen <code>((Beispielsatz))</code>.</p>
+          <p class="import-description" id="import-english-verb-description" hidden>Ein Verb pro Zeile. Trenne die sechs Felder mit <code>|</code> in der Reihenfolge Deutsch, Infinitive, Simple Past, Past Participle, -ing Form und Present Simple für «he / she / it».<br><code>fahren | drive | drove | driven | driving | drives</code></p>
           <p class="import-description" id="import-goal-description" hidden>Ein Lernziel pro Zeile. Schreibe das Lernziel vor das <code>=</code> und beginne danach jeden Stichpunkt mit <code>•</code>.</p>
           <p class="import-description" id="import-verb-description" hidden>Ein Verb pro Zeile mit zwölf Feldern, getrennt durch <code>|</code>. Nach Bedeutung und Infinitiv folgen die Stämme für Imparfait und Futur simple, z. B. <code>parl- | parler</code>. Fehlende Angaben mit <code>—</code> markieren. Listen mit elf Feldern funktionieren weiterhin.</p>
         </div>

@@ -1,0 +1,43 @@
+#study-write-verb-fields[data-language="en"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--section-gap) clamp(8px, 2.5cqi, 20px);
+  > #study-write-heading { min-width: 0; align-self: center; }
+  /* A long label may wrap on phones. Keep the inputs on the same baseline. */
+  > .study-verb-field { align-self: end; }
+  @supports (grid-template-rows: subgrid) {
+    > * { grid-row: span 2; }
+    > .study-verb-field {
+      display: grid;
+      grid-template-rows: subgrid;
+      align-self: stretch;
+      align-items: start;
+      row-gap: 0;
+    }
+    > .study-verb-field > label { align-self: end; }
+  }
+}
+
+@container verb-form (min-width: 500px) {
+  /* Mirror the card: meaning and -ing, three principal parts, three conjugations. */
+  @media (min-height: 521px) {
+    #study-write-verb-fields[data-language="en"] {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      > * { grid-column: span 2; }
+      > #study-write-heading, > [data-form="ing"] { grid-column: span 3; }
+    }
+  }
+  @media (max-height: 520px) {
+    #study-write-verb-fields[data-language="en"] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px var(--rail-gap);
+    }
+  }
+}
+
+@media (max-height: 340px) {
+  .study-write-panel:has(#study-write-verb:not([hidden]) [data-language="en"]) {
+    margin-block: 0;
+    padding-block: var(--space-1);
+  }
+  #study-write-form [data-language="en"] label { margin-bottom: 3px; }
+}
