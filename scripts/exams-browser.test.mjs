@@ -620,6 +620,21 @@ async function verifyGuide(page,viewport,noOverflow){
     await verifySide(false);
     await flip.click();
     await verifySide(true);
+    if (await tab.getAttribute('id') === 'guide-tab-french-verbs') {
+      const table = panel.locator('.guide-card-back .french-verb-detailed');
+      const layout = await table.evaluate(el => {
+        const fields = [...el.querySelectorAll('.french-verb-meta > *')];
+        return {
+          values: fields.map(field => field.lastElementChild.textContent),
+          rows: new Set(fields.map(field => field.offsetTop)).size,
+          fits: [...el.querySelectorAll('[role=cell]')].every(cell => cell.scrollWidth <= cell.clientWidth + 1),
+        };
+      });
+      assert.deepEqual(layout.values, ['cour-', 'courr', 'avoir', 'couru']);
+      if (viewport.width >= 1024) assert.equal(layout.rows, 1, 'The desktop guide uses the same four columns as study mode.');
+      if (viewport.width <= 390) assert.equal(layout.rows, 2, 'The phone preview keeps two readable columns.');
+      assert.ok(layout.fits, 'All conjugations fit inside their cells.');
+    }
     await noOverflow();
     const toggle=panel.locator('[data-guide-show]');
     assert.equal(await prompt.isVisible(),false);

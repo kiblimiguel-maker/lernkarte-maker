@@ -45,7 +45,10 @@
   --verb-spacing: 6px;
   line-height: 1.25;
 }
-.french-verb-detailed .french-verb-meta { grid-template-columns: 22% 28% 28% 22%; }
+.french-verb-detailed .french-verb-meta {
+  --verb-columns: 22% 28% 28% 22%;
+  grid-template-columns: var(--verb-columns);
+}
 .french-verb-detailed :is(.french-verb-heading, .french-verb-meta) > * {
   display: flex;
   flex-direction: column;
@@ -74,6 +77,13 @@
   .french-verb-detailed .french-verb-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .french-verb-meta > :nth-child(3) { border-inline-start: 0; }
   .french-verb-meta > :nth-child(n+3) { border-top: 1px solid var(--verb-divider); }
+}
+/* The guide has a fixed, short example. Keep its four fields in a single
+   row on tablets where the guide shares space with the instructions. */
+@container verb (380px <= width < 480px) {
+  .guide-card-back .french-verb-detailed .french-verb-meta { grid-template-columns: var(--verb-columns); }
+  .guide-card-back .french-verb-meta > :nth-child(3) { border-inline-start: 1px solid var(--verb-divider); }
+  .guide-card-back .french-verb-meta > :nth-child(n+3) { border-top: 0; }
 }
 @container verb (max-width: 280px) {
   .french-verb-row > * { padding-inline: 5px; }
@@ -106,9 +116,18 @@
   font-size: clamp(14px, min(max(16px, 3.05cqi), 6.15cqh), 26px);
   border-radius: var(--radius-control);
 }
-.study-back .french-verb-heading { font-size: 1.08em; text-wrap: balance; }
-.study-back .french-verb-meta > * { padding-inline-end: 6px; }
-.study-back .french-verb-auxiliary strong { font-size: .95em; }
+.guide-card-back .french-verb-detailed {
+  font-size: clamp(14px, 2.75cqi, 17px);
+  border-radius: var(--radius-control);
+}
+.guide-card-back .french-verb-row {
+  --verb-spacing: clamp(5px, 1.35cqi, 8px);
+  --verb-inset: clamp(7px, 2cqi, 11px);
+}
+.guide-card-back .french-verb-label { letter-spacing: -.015em; }
+:is(.study-back, .guide-card-back) .french-verb-heading { font-size: 1.08em; text-wrap: balance; }
+:is(.study-back, .guide-card-back) .french-verb-meta > * { padding-inline-end: 6px; }
+:is(.study-back, .guide-card-back) .french-verb-auxiliary strong { font-size: .95em; }
 
 .flash-row:has(.french-verb-card) {
   align-items: start;

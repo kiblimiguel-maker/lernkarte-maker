@@ -88,6 +88,18 @@
   margin: clamp(20px, 3.3cqi, 34px) 0;
 }
 .guide-result { min-width: 0; margin: 0; }
+/* Leave enough room for the four principal parts of a French verb. */
+@container guide (width > 710px) {
+  .guide-panel:has(.french-verb-detailed) {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+  }
+}
+.guide-result:has(.french-verb-detailed) {
+  container-type: inline-size;
+  .guide-card-inner { min-height: 55cqi; }
+  .guide-card-back { padding-inline: clamp(10px, 3cqi, 14px); }
+  .guide-card-copy .card-content-main { font-size: clamp(19px, 4.5cqi, 28px); }
+}
 .guide-card-pair {
   position: relative;
   isolation: isolate;
