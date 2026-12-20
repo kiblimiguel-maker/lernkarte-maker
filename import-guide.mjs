@@ -20,6 +20,24 @@ Gib ausschliesslich die fertigen Vokabelzeilen aus. Verwende keine Stichpunkte, 
 
 ${importGuideExamples.join('\n')}`;
 
+export const englishImportExamples = [
+  'das Buch ((Ich lese ein Buch.)) = the book ((I am reading a book.))',
+  'sich auf etwas freuen ((Ich freue mich auf die Ferien.)) = to look forward to something ((I’m looking forward to the holidays.))',
+  'zuverlässig ((Unser Bus ist zuverlässig.)) = reliable ((Our bus is reliable.))',
+];
+
+export const englishImportPrompt = `Erstelle aus meiner Vokabelliste Deutsch-Englisch-Lernkarten für Lernkarten Maker. Behalte die Reihenfolge und die Schreibweise der englischen Einträge bei. Übernimm ganze Wendungen mit allen Präpositionen. Fehlt eine deutsche Übersetzung, wähle die Bedeutung, die zum Kontext passt.
+
+Schreibe genau eine Karte pro Zeile mit einem einzigen Gleichheitszeichen. Links steht der deutsche Begriff, rechts der englische. Trenne gleichwertige Übersetzungen innerhalb eines Eintrags mit « / ».
+
+Deutscher Begriff ((Deutscher Beispielsatz.)) = Englischer Begriff ((Englischer Beispielsatz.))
+
+Übernimm den englischen Beispielsatz aus der Vorlage oder bilde einen kurzen, natürlichen Satz mit dem Eintrag. Verwende links die passende deutsche Übersetzung des Satzes. Setze beide Beispielsätze in doppelte Klammern.
+
+Verwende nur Einträge aus meiner Liste. Gib die fertigen Zeilen ohne Titel, Aufzählungszeichen, Nummerierung oder Markdown aus. Diese Beispiele zeigen das Format.
+
+${englishImportExamples.join('\n')}`;
+
 export const learningGoalImportExample = 'Erkläre den Wasserkreislauf. = • Wasser verdunstet von Seen, Flüssen und Meeren. • Wasserdampf kondensiert und bildet Wolken. • Niederschlag gelangt in Gewässer oder versickert im Boden.';
 
 export const learningGoalPrompt = `Erstelle aus meinen hochgeladenen Unterlagen Lernkarten für Lernkarten Maker. Verwende die Lernziele aus der Vorlage. Wenn keine Lernziele genannt sind, formuliere passende Lernziele aus den wichtigsten Inhalten. Prüfe, dass sich jede Antwort mit der Vorlage belegen lässt. Ergänze keine erfundenen Informationen und lass ein Lernziel aus, wenn die Unterlagen keine Antwort darauf geben.

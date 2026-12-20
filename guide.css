@@ -3,9 +3,11 @@
 .guide-page { min-width: 0; container: guide / inline-size; font-size: 14px; line-height: 1.55; }
 .guide-page > .page-heading { margin-bottom: var(--space-6); }
 .guide-page svg { width: 18px; height: 18px; flex: none; }
+.guide-formats { container: guide-formats / inline-size; }
 .guide-tabs {
+  --columns: 4;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   position: relative;
   isolation: isolate;
   padding: 4px;
@@ -36,7 +38,7 @@
   position: absolute;
   z-index: -1;
   inset: 4px auto 4px 4px;
-  width: calc((100% - 8px) / 3);
+  width: calc((100% - 8px) / var(--columns));
   border: 1px solid var(--line);
   box-sizing: border-box;
   border-radius: var(--radius-control);
@@ -49,6 +51,21 @@
 }
 .guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"])::before { transform: translateX(100%); }
 .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translateX(200%); }
+.guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translateX(300%); }
+@container guide-formats (max-width: 850px) {
+  .guide-tab { gap: 7px; font-size: 13px; }
+  .guide-tab-full { display: none; }
+  .guide-tab-compact { display: block; }
+}
+@container guide-formats (max-width: 540px) {
+  .guide-tabs { --columns: 2; grid-auto-rows: 1fr; }
+  .guide-tabs::before { height: calc((100% - 8px) / 2); }
+  .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translateY(100%); }
+  .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translate(100%, 100%); }
+}
+@container guide-formats (max-width: 290px) {
+  .guide-tab svg { display: none; }
+}
 
 .guide-panel {
   display: grid;
@@ -320,7 +337,6 @@
   .guide-card { border: 1px solid ButtonText; }
 }
 @container guide (max-width: 775px) {
-  .guide-tab { gap: 7px; font-size: 13px; }
   .guide-steps { gap: 18px; }
   .guide-prompt-toolbar { gap: var(--space-1); }
 }
@@ -331,13 +347,9 @@
   .guide-card-copy .card-content-main { font-size: clamp(19px, 5.2cqi, 24px); }
 }
 @container guide (max-width: 610px) {
-  .guide-tab-full { display: none; }
-  .guide-tab-compact { display: block; }
   .guide-prompt { font-size: 16px; }
 }
 @container guide (max-width: 405px) {
-  .guide-tab { flex-direction: column; gap: 3px; font-size: 12px; }
-  .guide-tab svg { width: 17px; height: 17px; }
   .guide-panel-tools summary, .guide-panel-tools .text-button { font-size: 12px; }
   .guide-steps li { padding-inline-start: 38px; }
   .guide-steps h2 { font-size: 15px; }
@@ -363,11 +375,7 @@
   .guide-page > .page-heading { margin-bottom: 0; }
   .guide-page .page-title { font-size: 20px; }
   .guide-page .page-subtitle { margin-top: 4px; font-size: var(--type-caption); }
-  .guide-tab-full { display: none; }
-  .guide-tab-compact { display: block; }
   @container guide (max-width: 710px) {
-    .guide-tab { flex-direction: column; gap: 4px; font-size: 12px; }
-    .guide-tab svg { width: 16px; height: 16px; }
     .guide-result { width: min(100%, max(388px, 108dvh)); }
   }
   .guide-panel, .guide-reference { grid-column: 1 / -1; }

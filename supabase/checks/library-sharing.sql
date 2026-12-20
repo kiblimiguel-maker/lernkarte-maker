@@ -214,6 +214,17 @@ select pg_temp.check_that(
   (select data->>'frenchSpeechSide' = 'off' from public.sets where id = current_setting('share_test.import_b_set')::jsonb->>'id'),
   'an explicit speech setting also persists when sharing a single stack');
 
+-- Existing links read the latest shared material. A new recipient should get
+-- the English pronunciation settings without changing an earlier copy.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated"}', true);
+update public.sets set data = (data - 'frenchSpeechSide') || jsonb_build_object('englishSpeechSide',
+  case id when 'share-test-stack-z' then 'back' when 'share-test-stack-a' then 'front' else 'invalid' end)
+  where id in ('share-test-stack-z','share-test-stack-a','share-test-deep-stack');
+update public.cards set data = data || jsonb_build_object('englishSide',
+  case id when 'share-test-card-z' then 'front' when 'share-test-card-a' then 'back' else 'invalid' end)
+  where id in ('share-test-card-z','share-test-card-a','share-test-deep-card');
+
 select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
 select set_config('request.jwt.claims', '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated","is_anonymous":true}', true);
 select pg_temp.check_error($cmd$select public.import_library_share(current_setting('share_test.folder'))$cmd$, '42501');
@@ -225,9 +236,19 @@ select pg_temp.check_that(current_setting('share_test.import_c')::jsonb @> '{"st
 select pg_temp.check_that(public.import_library_share(current_setting('share_test.set'))::jsonb @> jsonb_build_object(
   'status', 'imported', 'subjectId', current_setting('share_test.import_c')::jsonb->>'subjectId'),
   'another link can reuse the default recipient subject');
+select pg_temp.check_that(
+  (select count(*) = 4 and count(*) filter (where data->>'englishSpeechSide' = 'back') = 2
+    and count(*) filter (where data->>'englishSpeechSide' = 'front') = 1
+    and count(*) filter (where not data ? 'englishSpeechSide') = 1 from public.sets)
+  and (select count(*) = 5 and count(*) filter (where data->>'front' = 'eine Burg' and data->>'englishSide' = 'front') = 2
+    and count(*) filter (where data->>'front' = 'die Königin' and data->>'englishSide' = 'back') = 2
+    and count(*) filter (where not data ? 'englishSide') = 1 from public.cards),
+  'old folder and single-deck links copy only valid English side hints');
 
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
 select set_config('request.jwt.claims', '{"sub":"22222222-2222-4222-8222-222222222222","role":"authenticated"}', true);
+select pg_temp.check_that(not exists (select from public.sets where data ? 'englishSpeechSide')
+  and not exists (select from public.cards where data ? 'englishSide'), 'previously imported copies are unchanged');
 update public.cards set data = jsonb_set(data, '{front}', '"Meine unabhängige Änderung"') where user_id = auth.uid()
   and set_id = current_setting('share_test.import_b_set')::jsonb->>'id' and data->>'front' = 'eine Burg';
 

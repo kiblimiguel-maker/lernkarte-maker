@@ -1,4 +1,4 @@
-import { importGuideExamples, frenchImportPrompt } from './import-guide.mjs';
+import { englishImportExamples, englishImportPrompt, frenchImportPrompt, importGuideExamples } from './import-guide.mjs';
 import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './french-verbs.mjs';
 
 import { escapeText } from './view-helpers.mjs';
@@ -6,6 +6,7 @@ import { escapeText } from './view-helpers.mjs';
 const icons = {
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   vocabulary: '<path d="M3 5h12M9 3v2M6 8c1.4 3.3 4 5.7 6 7M13 5c-.7 5-4.4 9-9 11M12 21l4.5-11L21 21M13.5 17.5h6"/>',
+  book: '<path d="M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>',
   verbs: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M3 14.5h18M12 9v11"/>',
   flip: '<path d="M3 9a9.6 9.6 0 0 1 17.3-2L22 10m0 0V4m0 6h-6M21 15a9.6 9.6 0 0 1-17.3 2L2 14m0 0v6m0-6h6"/>',
   copy: '<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15.5 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>',
@@ -16,9 +17,10 @@ const icons = {
 const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7">${icons[name]}</svg>`;
 
 function previewCard(id, card, side, cardSideMarkup) {
+  const language = side === 'back' && card.language;
   return `<div class="guide-card guide-card-${side}" id="guide-${id}-${side}" aria-hidden="${side === 'back'}">
     <span class="guide-card-label">${side === 'front' ? 'Vorderseite' : 'Rückseite'}</span>
-    <div class="guide-card-copy">${cardSideMarkup(card, side)}</div>
+    <div class="guide-card-copy"${language ? ` lang="${language}"` : ''}>${cardSideMarkup(card, side)}</div>
     <span class="guide-turn-hint" aria-hidden="true">${icon('flip')} Karte umdrehen</span>
   </div>`;
 }
@@ -59,7 +61,7 @@ function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup)
         </li>
         <li>
           <h2>Antwort einfügen</h2>
-          <p>Öffne im Lernstapel <b>Karten importieren</b> und füge die Antwort der KI ein.</p>
+          <p>Öffne im Lernstapel <b>Karten importieren</b>${id === 'english-vocabulary' ? `, wähle <b>${label}</b>` : ''} und füge die Antwort der KI ein.</p>
         </li>
         <li>
           <h2>Karten prüfen und speichern</h2>
@@ -69,21 +71,28 @@ function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup)
     </section>`;
 }
 
+function vocabularyExample(source, language) {
+  const [front, back] = source.split(' = ');
+  return { source, card: { front, back, language } };
+}
+
 export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learningGoalExample }) {
-  const vocabulary = importGuideExamples[3];
-  const [front, back] = vocabulary.split(' = ');
   const formats = [
     {
       id: 'learning-goals', label: 'Lernziele & Stichpunkte', compact: 'Lernziele', symbol: 'goals',
       source: learningGoalExample.source, card: learningGoalExample, prompt: learningGoalPrompt,
     },
     {
-      id: 'vocabulary', label: 'Französische Vokabeln', compact: 'Vokabeln', symbol: 'vocabulary',
-      source: vocabulary, card: { front, back }, prompt: frenchImportPrompt,
+      id: 'vocabulary', label: 'Französische Vokabeln', compact: 'FR · Vokabeln', symbol: 'vocabulary',
+      ...vocabularyExample(importGuideExamples[3], 'fr'), prompt: frenchImportPrompt,
     },
     {
-      id: 'french-verbs', label: 'Französische Verben', compact: 'Verben', symbol: 'verbs',
+      id: 'french-verbs', label: 'Französische Verben', compact: 'FR · Verben', symbol: 'verbs',
       source: frenchVerbExample, card: parseFrenchVerbImport(frenchVerbExample).rows[0], prompt: frenchVerbPrompt,
+    },
+    {
+      id: 'english-vocabulary', label: 'Englische Vokabeln', compact: 'EN · Vokabeln', symbol: 'book',
+      ...vocabularyExample(englishImportExamples[0], 'en'), prompt: englishImportPrompt,
     },
   ];
   return `
@@ -94,11 +103,13 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
           <p class="page-subtitle">Erstelle in drei Schritten Lernkarten aus deinen Unterlagen.</p>
         </div>
       </header>
-      <div class="guide-tabs" role="tablist" aria-label="Kartentyp wählen">
-        ${formats.map(({ id, label, compact, symbol }, index) => `
-          <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
-            ${icon(symbol)}<span class="guide-tab-full">${label}</span><span class="guide-tab-compact">${compact}</span>
-          </button>`).join('')}
+      <div class="guide-formats">
+        <div class="guide-tabs" role="tablist" aria-label="Kartentyp wählen">
+          ${formats.map(({ id, label, compact, symbol }, index) => `
+            <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
+              ${icon(symbol)}<span class="guide-tab-full">${label}</span><span class="guide-tab-compact">${compact}</span>
+            </button>`).join('')}
+        </div>
       </div>
       ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}
       <section class="guide-reference" aria-labelledby="guide-reference-title">
@@ -107,17 +118,25 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
           <summary>${icon('write')} Karten selbst schreiben</summary>
           <p>Schreibe eine Karte pro Zeile. Bei Vokabeln und Lernzielen trennt das erste Gleichheitszeichen Vorder- und Rückseite.</p>
           <pre class="guide-example"><code>Vorderseite ((Beispielsatz vorne)) = Rückseite ((Beispielsatz hinten))</code></pre>
-          <p>Setze Beispielsätze in doppelte Klammern. Bei Lernzielen beginnt jeder Stichpunkt mit <code>•</code>.</p>
-          <p>Für französische Verben trennst du zwölf Felder mit <code>|</code>. Nach der Bedeutung und dem Infinitiv folgen die Stämme für Imparfait und Futur simple. Das vollständige Beispiel findest du unter <b>Verben</b> bei <b>Importtext ansehen</b>.</p>
+          <p>Beispielsätze sind optional. Setze sie in doppelte Klammern. Bei Lernzielen beginnt jeder Stichpunkt mit <code>•</code>.</p>
+          <p>Für französische Verben trennst du zwölf Felder mit <code>|</code>. Nach der Bedeutung und dem Infinitiv folgen die Stämme für Imparfait und Futur simple. Das vollständige Beispiel findest du unter <b>Französische Verben</b> bei <b>Importtext ansehen</b>.</p>
+        </details>
+        <details class="guide-disclosure">
+          <summary>${icon('book')} Englische Vokabeln lernen</summary>
+          <p>Öffne einen Lernstapel oder erstelle zuerst einen, etwa «Unit 1» im Fach Englisch. Wähle <b>Karten importieren</b> und dann <b>Englische Vokabeln</b>.</p>
+          <p>Schreibe links den deutschen Begriff und rechts die englische Übersetzung. Auch ganze Wendungen passen auf eine Karte.</p>
+          <pre class="guide-example"><code>${escapeText(englishImportExamples[1])}</code></pre>
+          <p>Im Modus <b>Schreiben</b> genügt der englische Ausdruck ohne Beispielsatz. Stehen mehrere Übersetzungen mit <code> / </code> auf der Rückseite, reicht eine davon.</p>
+          <p>Du kannst <code>sb.</code> als <span lang="en">somebody</span> oder <span lang="en">someone</span> und <code>sth.</code> als <span lang="en">something</span> ausschreiben.</p>
         </details>
         <details class="guide-disclosure">
           <summary>${icon('vocabulary')} Geschlecht französischer Nomen</summary>
           <p><code>(m)</code> steht für maskulin, <code>(f)</code> für feminin. <code>(m pl)</code> und <code>(f pl)</code> kennzeichnen die Mehrzahl. Bei <code>le</code>, <code>la</code>, <code>un</code> und <code>une</code> genügt der Artikel.</p>
         </details>
         <details class="guide-disclosure">
-          <summary>${icon('audio')} Französische Aussprache anhören</summary>
-          <p>Wähle auf der französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Unter <strong>Verbformen</strong> kannst du einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
-          <p>Unter <strong>Lernstapel bearbeiten</strong> wählst du die Seite für die Aussprache. Fehlt eine französische Stimme, lade sie in den Spracheinstellungen deines Geräts.</p>
+          <summary>${icon('audio')} Englische und französische Aussprache anhören</summary>
+          <p>Wähle auf der englischen oder französischen Kartenseite <strong>Begriff</strong> oder <strong>Beispielsatz</strong>. Bei französischen Verben kannst du unter <strong>Verbformen</strong> einzelne Präsensformen anhören. Erneutes Antippen stoppt die Wiedergabe.</p>
+          <p>Unter <strong>Lernstapel bearbeiten</strong> wählst du die Seite für die Aussprache. Fehlt eine lokale Stimme für die Sprache, lade sie in den Spracheinstellungen deines Geräts.</p>
         </details>
       </section>
     </section>`;

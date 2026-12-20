@@ -17,11 +17,11 @@ for(const includeSettings of [true,false]){
       grant usage on schema auth to anon,authenticated; grant execute on all functions in schema auth to anon,authenticated;`);
     for(const name of ['20261005000000_user_library.sql','20261111203927_library_sharing.sql',
       ...(includeSettings?['20261116064041_preserve_shared_study_settings.sql']:[]),'20261125195143_exam_share_snapshots.sql',
-      '20261209130811_exam_share_subject.sql']){
+      '20261209130811_exam_share_subject.sql','20261220103100_share_english_vocabulary.sql']){
       await db.exec(await sql(`supabase/migrations/${name}`));
     }
-    if(includeSettings)await db.exec(await sql('supabase/checks/library-sharing.sql'));
+    await db.exec(await sql('supabase/checks/library-sharing.sql'));
     await db.exec(await sql('supabase/checks/exam-sharing.sql'));
-    console.log(`PASS isolated PostgreSQL sharing (${includeSettings?'all local migrations, legacy and exams':'production baseline plus exam migration'})`);
+    console.log(`PASS isolated PostgreSQL sharing, including English vocabulary (${includeSettings?'full sharing history':'without optional study-settings migration'})`);
   }finally{await db.close();}
 }

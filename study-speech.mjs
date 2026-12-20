@@ -1,22 +1,52 @@
+import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
+
 // Prepare the spoken text without modifying the stored or displayed card content.
-export function speechText(text) {
-  return String(text ?? '')
-    .replace(/\(\s*[mf](?:\s+pl)?\s*\)/giu, ' ')
+export function speechText(text, language = 'fr') {
+  const source = String(text ?? '');
+  const spoken = language === 'en' ? expandEnglishPlaceholders(source)
+    : source.replace(/\(\s*[mf](?:\s+pl)?\s*\)/giu, ' ');
+  return spoken
     .replace(/\s+/gu, ' ')
     .replace(/ \/ |(?<=[\p{L}\p{M}]) ?\/ ?(?=\p{L})/gu, ', ')
     .replace(/ (?=[,.])/gu, '')
     .trim();
 }
 
-// Older decks have no language setting. Use their subject/title as a hint
-// and prefer the explicit language of a structured verb card.
-export function frenchSpeechSide(preference, { frontVerb, backVerb, subjectName, subjectSymbol, deckName } = {}) {
+function languageHint(name) {
+  if (/🇫🇷|(?:^|[^\p{L}])(?:französisch(?:e[rnms]?)?|franz|français|french)(?![\p{L}])/iu.test(name)) return 'fr';
+  if (/🇬🇧|🇺🇸|🇦🇺|🇳🇿|(?:^|[^\p{L}])(?:englisch(?:e[rnms]?|vokabeln)?|english)(?![\p{L}])/iu.test(name)) return 'en';
+  return null;
+}
+
+// Keep older decks readable and clear the previous override when changing languages.
+export function speechPreference(deck) {
+  if (deck?.frenchSpeechSide === 'off') return 'off';
+  if (['front', 'back'].includes(deck?.englishSpeechSide)) return 'en-' + deck.englishSpeechSide;
+  return deck?.frenchSpeechSide || 'auto';
+}
+
+export function speechSettings(preference) {
+  return {
+    frenchSpeechSide: ['front', 'back', 'off'].includes(preference) ? preference : undefined,
+    englishSpeechSide: ['en-front', 'en-back'].includes(preference) ? preference.slice(3) : undefined,
+  };
+}
+
+// Explicit deck settings win. In auto mode prefer structured card data
+// over names and flags, which also work for older decks.
+export function resolveSpeech(preference, { frontVerb, backVerb, englishSide, subjectName, subjectSymbol, deckName } = {}) {
   if (preference === 'off') return null;
-  if (preference === 'front' || preference === 'back') return preference;
-  if (backVerb) return 'back';
-  if (frontVerb) return 'front';
-  const frenchName = /(?:^|[^\p{L}])(?:französisch(?:e[rnms]?)?|franz|français|french)(?![\p{L}])/iu;
-  return subjectSymbol?.includes('🇫🇷') || frenchName.test(subjectName ?? '') || frenchName.test(deckName ?? '') ? 'back' : null;
+  if (preference === 'front' || preference === 'back') return { language: 'fr', side: preference };
+  if (preference === 'en-front' || preference === 'en-back') return { language: 'en', side: preference.slice(3) };
+  if (backVerb || frontVerb) return { language: 'fr', side: backVerb ? 'back' : 'front' };
+  if (englishSide === 'front' || englishSide === 'back') return { language: 'en', side: englishSide };
+  const language = languageHint(deckName) ?? languageHint(subjectName) ?? languageHint(subjectSymbol);
+  return language ? { language, side: 'back' } : null;
+}
+
+export function frenchSpeechSide(preference, hints) {
+  const speech = resolveSpeech(preference, hints);
+  return speech?.language === 'fr' ? speech.side : null;
 }
 
 export function frenchSpeechForms(verb) {
@@ -30,15 +60,17 @@ export function frenchSpeechForms(verb) {
   }) || [];
 }
 
-function frenchVoice(voices) {
-  const local = voices.filter(voice => voice.localService === true && /^fr(?:[-_]|$)/i.test(voice.lang));
-  const preferredLanguages = ['fr-fr', 'fr-ch', 'fr-be', 'fr-ca'];
-  for (const language of preferredLanguages) {
-    const candidates = local.filter(voice => voice.lang.toLowerCase().replace('_', '-') === language);
+function localVoice(voices, language) {
+  if (language !== 'fr' && language !== 'en') return;
+  const local = voices.filter(voice => voice.localService === true && voice.lang?.split(/[-_]/, 1)[0].toLowerCase() === language);
+  const preferredLocales = language === 'en' ? ['en-gb', 'en-us'] : ['fr-fr', 'fr-ch', 'fr-be', 'fr-ca'];
+  const standardNames = language === 'en' ? /^(daniel|serena|samantha|alex)$/iu : /^(thomas|jacques)$/iu;
+  for (const locale of preferredLocales) {
+    const candidates = local.filter(voice => voice.lang.toLowerCase().replace('_', '-') === locale);
     if (candidates.length) {
       // Chromium on macOS can list novelty voices before the standard voices.
       return candidates.find(voice => voice.default)
-        ?? candidates.find(voice => /^(thomas|jacques)$/iu.test(voice.name))
+        ?? candidates.find(voice => standardNames.test(voice.name))
         ?? candidates[0];
     }
   }
@@ -73,14 +105,14 @@ export function createStudySpeech({
     update('idle');
   }
 
-  function play(key, value) {
-    if (active?.key === key) {
+  function play(key, value, language = 'fr') {
+    if (active && active.key === key && active.language === language) {
       stop();
       return;
     }
 
     cancelActive();
-    const text = speechText(value);
+    const text = speechText(value, language);
     if (!text) {
       update('idle');
       return;
@@ -91,7 +123,7 @@ export function createStudySpeech({
     }
 
     try {
-      const voice = frenchVoice(synthesis.getVoices());
+      const voice = localVoice(synthesis.getVoices(), language);
       if (!voice) {
         update('no-voice', key);
         return;
@@ -100,7 +132,7 @@ export function createStudySpeech({
       const utterance = new Utterance(text);
       utterance.voice = voice;
       utterance.lang = voice.lang.replace('_', '-');
-      const request = { key, utterance };
+      const request = { key, language, utterance };
       active = request;
       const finish = status => {
         if (active !== request) return;

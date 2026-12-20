@@ -938,12 +938,13 @@ assert.throws(() => mergePendingLibrary(sameCardConflict, undefined, { changes }
 assert.equal(sameCardConflict.cards[previouslyEditedIndex].back, 'another device');
 {
   const serverCard = sameCardConflict.cards[previouslyEditedIndex];
-  const withProgress = { ...serverCard, correctCount: 12, attemptCount: 15 };
+  const withProgress = { ...serverCard, englishSide: 'front', correctCount: 12, attemptCount: 15 };
   const snapshot = { ...sameCardConflict, cards: sameCardConflict.cards.map(c => c === serverCard ? withProgress : c) };
   for (const source of ['local', 'remote']) {
     const cardChoices = new Map([[serverCard.id, { source, remote: withProgress }]]);
     const merged = mergePendingLibrary(snapshot, null, { changes, cardChoices }).cards.find(c => c.id === serverCard.id);
     assert.equal(merged.back, source === 'remote' ? serverCard.back : changes.cards[0].after.back);
+    assert.equal(merged.englishSide, source === 'remote' ? 'front' : undefined, 'The English side follows the chosen card text.');
     assert.equal(merged.correctCount, 12);
     assert.equal(merged.attemptCount, 15);
     assert.throws(() => mergePendingLibrary(sameCardConflict, null, { changes, cardChoices }), { code: 'RECOVERY_CONFLICT' },

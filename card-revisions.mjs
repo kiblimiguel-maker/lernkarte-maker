@@ -1,6 +1,6 @@
 import { sameRecord } from './recovery-versions.mjs';
 
-const textKeys = ['front', 'back', 'frontExampleSentence', 'backExampleSentence'];
+const textKeys = ['front', 'back', 'frontExampleSentence', 'backExampleSentence', 'englishSide'];
 const sameText = (left, right) => textKeys.every(key => (left[key] ?? '') === (right[key] ?? ''));
 
 function copyField(target, source, key) {

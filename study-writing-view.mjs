@@ -2,7 +2,7 @@ import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
 import { celebrate, shake, stopMotion, swapText } from './motion.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
 
-function writingExercise(front, back) {
+function writingExercise(front, back, english) {
   if (front.bullets || back.bullets) return null;
   const verb = back.verb || front.verb;
   if (verb) {
@@ -11,7 +11,7 @@ function writingExercise(front, back) {
     return fields.length ? { prompt: verb.infinitive, hint: meaning, fields } : null;
   }
   const pair = vocabularyPair(front, back);
-  return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back };
+  return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back, english };
 }
 
 function makeVerbField(field, last) {
@@ -64,7 +64,7 @@ function renderVerbGroups(container, heading, rows) {
   if (details.childElementCount) container.append(details);
 }
 
-export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onContinue }) {
+export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode, onGrade, onContinue }) {
   const find = id => dialog.querySelector('#study-' + id);
   const panel = find('write-panel');
   const input = find('write-input');
@@ -117,7 +117,13 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
     if (changed) {
       clearAnswer();
       currentCard = card;
-      exercise = card && writingExercise(cardSideContent(card, 'front'), cardSideContent(card, 'back'));
+      exercise = card && writingExercise(cardSideContent(card, 'front'), cardSideContent(card, 'back'), englishSide(card));
+      for (const [side, nodes] of [['front', [prompt, example]], ['back', [input, solution]]]) {
+        for (const node of nodes) {
+          if (exercise?.english === side) node.lang = 'en';
+          else node.removeAttribute('lang');
+        }
+      }
     }
     const canPlay = Boolean(exercise?.answer);
     const mode = requested === 'play' && canPlay ? 'play' :
@@ -235,7 +241,7 @@ export function bindStudyWriting(dialog, { cardSideContent, onMode, onGrade, onC
         ? (correct ? 'Richtig' : 'Falsch')
         : right + ' von ' + rows.length + ' Formen richtig';
     } else {
-      correct = matchWrittenAnswer(input.value, exercise.answer);
+      correct = matchWrittenAnswer(input.value, exercise.answer, exercise.english === 'back' ? 'en' : undefined);
       input.readOnly = true;
       input.setAttribute('aria-describedby', feedback.id);
       verdict.textContent = correct ? 'Richtig' : 'Falsch';

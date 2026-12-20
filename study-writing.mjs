@@ -1,4 +1,5 @@
 import { comparableImparfaitStem, stemForComparison } from './french-verbs.mjs';
+import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
 
 function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
@@ -78,8 +79,14 @@ function matchAnswer(input, expectedString, normalize = normalizeAnswer, splitAl
     && alternatives.some(matches);
 }
 
-export function matchWrittenAnswer(input, expectedString) {
-  return matchAnswer(input, expectedString, normalizeVocabulary, vocabularyAlternatives);
+function normalizeEnglish(text) {
+  return expandEnglishPlaceholders(normalizeAnswer(text))
+    .replace(/\bsomeone\b/gu, 'somebody')
+    .replace(/(?<=[\p{L}\p{M})])[ .!?…]+$/u, '');
+}
+
+export function matchWrittenAnswer(input, expectedString, language) {
+  return matchAnswer(input, expectedString, language === 'en' ? normalizeEnglish : normalizeVocabulary, vocabularyAlternatives);
 }
 
 // Only the subjects present in the saved row are valid (e.g. only «il» for «il faut»).

@@ -212,6 +212,19 @@ assert.deepEqual([copiedExampleCard.back, copiedExampleCard.backExampleSentence]
   'un château fort', 'Le village a un vieux château fort.'
 ], 'copying a card preserves its example sentence');
 
+const [englishCard] = createImportedCards([{
+  front: 'das Buch', back: 'the book', backExampleSentence: 'I am reading a book.', englishSide: 'back'
+}], { setId: 'en', position: 0, createId: () => 'en-1' });
+const [englishCopy] = createCopiedCards([englishCard], { setId: 'copy', createId: () => 'en-2' });
+swapSetCardSides([englishCard, englishCopy], 'copy');
+assert.equal(englishCard.englishSide, 'back');
+assert.equal(englishCopy.englishSide, 'front');
+assert.equal(englishCopy[englishCopy.englishSide], 'the book');
+assert.equal(englishCopy.frontExampleSentence, 'I am reading a book.');
+swapSetCardSides([englishCopy], 'copy');
+assert.equal(englishCopy.englishSide, 'back');
+assert.equal(importedExampleCards[0].englishSide, undefined);
+
 const swapCards = [
   { id: 'swap-1', setId: 'set-1', front: 'das Haus', back: 'la maison', backExampleSentence: 'La maison est ancienne.', position: 0, correctCount: 2, attemptCount: 2, updatedAt: 'old' },
   { id: 'swap-2', setId: 'set-1', front: 'la rue', back: 'die Strasse', frontExampleSentence: 'La rue est calme.', position: 1, incorrectCount: 1, attemptCount: 1 },

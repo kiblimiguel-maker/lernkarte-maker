@@ -63,6 +63,21 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 select set_config('exam_test.token2',public.create_library_share('exam','test'),true);
 select pg_temp.exam_check(current_setting('exam_test.token2')<>current_setting('exam_test.token'),'new content gets new immutable link');
+-- Leave the original snapshot intact. Invalid hints must not enter a snapshot
+-- or change its identity, while a valid language preference must survive it.
+update public.sets set data=data||'{"englishSpeechSide":"off"}'::jsonb where id='direct';
+update public.cards set data=data||'{"englishSide":{"private":"ignored"}}'::jsonb where set_id='direct';
+select pg_temp.exam_check(public.create_library_share('exam','test')=current_setting('exam_test.token2'),'invalid English hints omitted from snapshot');
+update public.sets set data=data||'{"englishSpeechSide":"front"}'::jsonb where id='nested';
+update public.cards set data=data||'{"englishSide":"back"}'::jsonb where set_id='linked';
+select set_config('exam_test.english',public.create_library_share('exam','test'),true);
+select pg_temp.exam_check(current_setting('exam_test.english')<>current_setting('exam_test.token2'),'English preferences change snapshot');
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+select pg_temp.exam_check(public.import_library_share(current_setting('exam_test.english'),'b')->>'status'='imported','English snapshot import');
+select pg_temp.exam_check(
+  (select count(*)=1 and bool_and(data->>'name'='Verschachtelt' and data->>'englishSpeechSide'='front') from public.sets where data ? 'englishSpeechSide')
+  and (select count(*)=1 and bool_and(data->>'front'='linked' and data->>'englishSide'='back') from public.cards where data ? 'englishSide'),
+  'English hints survive on the correct nested deck and linked card only');
 reset role;
 -- Simulate a deployed pre-upgrade snapshot without subject metadata.
 with legacy as (insert into exam_sharing.links(owner_id,source_id,snapshot)

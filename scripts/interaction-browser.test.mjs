@@ -136,6 +136,87 @@ async function setup(browser, origin, viewport, reduced, cards = fixture.cards, 
   return { page, context, errors, unexpected, db };
 }
 
+async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduced) {
+  // An explicit import must work even without a language hint from the subject or deck.
+  const library = { ...fixture, subjects: [{ ...fixture.subjects[0], name: 'Schule', emoji: '📚' }] };
+  const { page, context, errors, unexpected, db } = await setup(browser, origin, viewport, reduced, [], library);
+  const click = selector => page.locator(selector).click();
+  const saved = () => page.waitForFunction(() => document.querySelector('#save-status').dataset.state === 'saved');
+  try {
+    if (viewport.width <= 760) await click('#navigation-toggle');
+    await click('[data-view="guide"]');
+    await click('#guide-tab-english-vocabulary');
+    const panel = page.locator('#guide-panel-english-vocabulary');
+    assert.match(await panel.locator('.guide-prompt').inputValue(), /Deutsch-Englisch/);
+    assert.equal(await panel.locator('.guide-card-back .guide-card-copy').getAttribute('lang'), 'en');
+    await click('[data-guide-import="english-vocabulary"]');
+    assert.equal(await page.locator('#import-mode input:checked').inputValue(), 'english-vocabulary');
+    const source = page.locator('#import-text');
+    assert.match(await source.inputValue(), /the book \(\(I am reading a book\.\)\)/);
+    await source.fill((await source.inputValue()) + '\nzuverlässig = reliable / dependable\njemandem helfen = to help sb.');
+    await page.selectOption('#import-set', 'vocab');
+    await click('#import-submit');
+    assert.equal(await page.locator('[data-import-back="0"]').inputValue(), 'the book');
+    assert.equal(await page.locator('[data-import-back-example="0"]').inputValue(), 'I am reading a book.');
+    await click('#import-submit');
+    await saved();
+    assert.equal(db.cards.size, 3);
+    for (const { data } of db.cards.values()) assert.equal(data.englishSide, 'back');
+    await page.addInitScript(() => {
+      window.spoken = [];
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class { constructor(text) { this.text = text; } } });
+      Object.defineProperty(window, 'speechSynthesis', { value: {
+        getVoices: () => [{ lang:'fr-FR', localService:true }, { lang:'en-GB', localService:true }],
+        speak: utterance => window.spoken.push([utterance.lang, utterance.text]),
+        cancel: () => {}
+      } });
+    });
+    await page.reload();
+    await click('[data-open-subject="fr"]');
+    await click('[data-open-folder="unit"]');
+    await click('[data-quick-edit="vocab"]');
+    await click('#start-study');
+    const speech = page.locator('#study-speech-toolbar');
+    assert.ok(await speech.isHidden());
+    await click('.study-card-slot.is-active .study-card');
+    await click('#study-speak-term');
+    await click('#study-speak-example');
+    assert.deepEqual(await page.evaluate(() => window.spoken), [['en-GB', 'the book'], ['en-GB', 'I am reading a book.']]);
+    await click('#study-mode-play');
+    assert.ok(await page.locator('#study-pairs-board').getByText('the book', { exact: true }).isVisible());
+    await click('#study-mode-write');
+    const answer = page.locator('#study-write-input');
+    assert.equal(await answer.getAttribute('lang'), 'en');
+    assert.equal(await page.locator('#study-write-prompt').textContent(), 'das Buch');
+    await answer.fill('the book');
+    await click('#study-write-submit');
+    assert.equal(await page.locator('#study-write-verdict').innerText(), 'Richtig');
+    await click('#study-close');
+    await saved();
+    await click('#content .management-menu > summary');
+    page.once('dialog', dialog => dialog.accept());
+    await click('#swap-card-sides');
+    await saved();
+    for (const { data } of db.cards.values()) assert.equal(data.englishSide, 'front');
+    await click('#start-study');
+    await click('#study-mode-cards');
+    await speech.waitFor();
+    assert.equal(await speech.getAttribute('data-side'), 'front');
+    assert.equal(await speech.getAttribute('data-language'), 'en');
+    await click('#study-close');
+    await click('#content .management-menu > summary');
+    await click('#edit-set');
+    await page.selectOption('#f-speech', 'en-front');
+    await click('#form-submit');
+    await saved();
+    assert.equal(db.sets.get('vocab').data.englishSpeechSide, 'front');
+    assert.equal(db.sets.get('vocab').data.frenchSpeechSide, undefined);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpected, []);
+    console.log('PASS English vocabulary, import, reload, speech, pairs, writing and swap', engine, viewport.width);
+  } finally { await context.close(); }
+}
+
 async function verifyImportAndLogout(page, db) {
   await page.locator('[data-quick-edit="vocab"]').click();
   await page.locator('#start-study').click();
@@ -1346,6 +1427,7 @@ try {
       for (const name of (process.env.QA_SCREENS || 'desktop,phone,compact').split(',')) {
         assert.ok(screens[name], `Unbekannte Bildschirmgrösse: ${name}`);
         const [viewport, reduced] = screens[name];
+        await verifyEnglishVocabulary(browser, server.origin, engine, viewport, reduced);
         await verifyStudyOverflow(browser, server.origin, engine, viewport, reduced);
         await verifyVerbBack(browser, server.origin, engine, viewport, reduced);
         await verifyWrittenStudy(browser, server.origin, engine, viewport, reduced);

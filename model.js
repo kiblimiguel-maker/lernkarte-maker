@@ -327,6 +327,7 @@
       setId,
       front: row.front,
       back: row.back,
+      ...(row.englishSide === 'back' && { englishSide: 'back' }),
       ...(row.frontExampleSentence ? { frontExampleSentence: row.frontExampleSentence } : {}),
       ...(row.backExampleSentence ? { backExampleSentence: row.backExampleSentence } : {}),
       position: position + index,
@@ -373,6 +374,9 @@
     for (const card of records(cards)) {
       if (card.setId !== setId) continue;
       [card.front, card.back] = [card.back, card.front];
+      if (card.englishSide === 'front' || card.englishSide === 'back') {
+        card.englishSide = card.englishSide === 'front' ? 'back' : 'front';
+      }
       [card.frontExampleSentence, card.backExampleSentence] = [card.backExampleSentence, card.frontExampleSentence];
       if (!card.frontExampleSentence) delete card.frontExampleSentence;
       if (!card.backExampleSentence) delete card.backExampleSentence;

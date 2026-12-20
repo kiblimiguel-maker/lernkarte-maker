@@ -17,10 +17,10 @@ import { studyKeyboardAction } from './study-keyboard.mjs';
 import { bindStudyWriting } from './study-writing-view.mjs';
 import { bindStudyPairs } from './study-pairs-view.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
-import { createStudySpeech, frenchSpeechForms, frenchSpeechSide } from './study-speech.mjs';
+import { createStudySpeech, frenchSpeechForms, resolveSpeech, speechPreference, speechSettings } from './study-speech.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShare, libraryShareUrl } from './library-sharing.mjs';
-import { learningGoalPrompt, learningGoalImportExample } from './import-guide.mjs';
+import { englishImportExamples, learningGoalPrompt, learningGoalImportExample } from './import-guide.mjs';
 import { renderImportGuide, bindImportGuide } from './import-guide-view.mjs';
 import { detectLearningGoalImport, formatLearningGoalBullets, parseLearningGoalBullets, parseLearningGoalImport } from './learning-goals.mjs';
 import { detectImportFormat, formatFrenchVerbSide, frenchVerbExample, frenchVerbFormLabels, parseFrenchVerbImport, parseFrenchVerbSide, validateFrenchVerbSide } from './french-verbs.mjs';
@@ -163,7 +163,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   function cardSideMarkup(card,side){
     const content=cardSideContent(card,side);
     const main=content.verb?verbCardMarkup(card,side,content.verb)
-      :content.bullets?bulletMarkup(content.bullets):`<span class="card-content-main">${genderMarkup(content.term)}</span>`;
+      :content.bullets?bulletMarkup(content.bullets):`<span class="card-content-main">${card.englishSide?esc(content.term):genderMarkup(content.term)}</span>`;
     return main+(content.exampleSentence?`<span class="card-example">(${esc(content.exampleSentence)})</span>`:'');
   }
   function genderMarkup(value){return window.WortwerkPresentation.genderSegments(value).map(segment=>`<span${segment.gender?` class="gender-${segment.gender==='m'?'masculine':'feminine'}"`:''}>${esc(segment.text)}</span>`).join('')}
@@ -183,13 +183,21 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const spokenTerm=content.bullets?.join('; ')||content.term;
     return `${side==='back'?'Rückseite':'Vorderseite'}: ${spokenTerm}${content.exampleSentence?`. Beispielsatz: ${content.exampleSentence}`:''}`;
   }
+  function englishSide(card){
+    const deck=setById(card.setId);
+    const target=deckSpeech(deck,{englishSide:card.englishSide},true);
+    return target?.language==='en'?target.side:null;
+  }
   function populateStudyCard(slot,card){
+    const english=englishSide(card);
     for(const side of ['front','back']){
       const {term,exampleSentence,verb,bullets}=cardSideContent(card,side);
       const copy=slot[`${side}Text`],example=slot[`${side}ExampleText`];
       copy.classList.toggle('is-verb-card',Boolean(verb));
       copy.classList.toggle('is-bullet-card',Boolean(bullets));
-      copy.innerHTML=verb?verbCardMarkup(card,side,verb):bullets?bulletMarkup(bullets,true):genderMarkup(term);
+      if(english===side){copy.lang='en';example.lang='en'}
+      else{copy.removeAttribute('lang');example.removeAttribute('lang')}
+      copy.innerHTML=verb?verbCardMarkup(card,side,verb):bullets?bulletMarkup(bullets,true):english?esc(term):genderMarkup(term);
       example.textContent=exampleSentence?`(${exampleSentence})`:'';
       example.hidden=!exampleSentence;
     }
@@ -1889,9 +1897,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       fields=input('name',entity?'Name des Lernstapels':'Name des Lernstapels <span class="optional-label">(optional)</span>',entity?.name,window.WortwerkModel.nextSetName(data.sets,subjectId||'__default__',folderId||null),Boolean(entity))+`${entity?'':'<div class="field-hint">Leer lassen, um den Vorschlag zu übernehmen.</div>'}<div class="set-location">${subjectChoice?`<div>${subjectChoice}</div>`:''}<div><label class="field-label" for="f-folder">Ordner</label><select id="f-folder" name="folderId"><option value="">Ohne Ordner</option>${subjectFolders(subjectId).map(f=>`<option value="${esc(f.id)}" ${folderId===f.id?'selected':''}>${esc(folderLabel(f))}</option>`).join('')}</select></div></div>`
     }
     if(type==='set'){
-      const speechSide=entity?.frenchSpeechSide||(formContext?.copyCards?.length?setById(session?.setId)?.frenchSpeechSide:null)||'auto';
-      const speechOptions=[['auto','Automatisch'],['back','Rückseite'],['front','Vorderseite'],['off','Aus']];
-      fields+=`<label class="field-label" for="f-french-speech">Französische Aussprache</label><select id="f-french-speech" name="frenchSpeechSide" aria-describedby="f-french-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speechSide===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-french-speech-hint">Bei Französisch-Stapeln liest die App automatisch die Rückseite vor, bei Verben die französische Seite.</p>`;
+      const speech=speechPreference(entity||(formContext?.copyCards?.length?setById(session?.setId):null));
+      const speechOptions=[
+        ['auto','Automatisch'],['en-back','Englisch · Rückseite'],['en-front','Englisch · Vorderseite'],
+        ['back','Französisch · Rückseite'],['front','Französisch · Vorderseite'],['off','Aus'],
+      ];
+      fields+=`<label class="field-label" for="f-speech">Aussprache</label><select id="f-speech" name="speech" aria-describedby="f-speech-hint">${speechOptions.map(([id,label])=>`<option value="${id}" ${speech===id?'selected':''}>${label}</option>`).join('')}</select><p class="field-hint" id="f-speech-hint">Die App erkennt Englisch und Französisch am Importformat, am Fach oder am Stapelnamen. Sie verwendet nur Stimmen auf deinem Gerät.</p>`;
       fields+=setDesignFields(entity?.cardThemeId||'');
     }
     if(type==='card'){
@@ -1963,8 +1974,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const name=rawName||(existing?.name||window.WortwerkModel.nextSetName(data.sets,subjectId,folderId));
       const duplicate=data.sets.some(set=>set.id!==existing?.id&&set.subjectId===subjectId&&(set.folderId||null)===(folderId||null)&&set.name.trim().toLocaleLowerCase('de')===name.trim().toLocaleLowerCase('de'));
       if(duplicate&&(existing?.name!==name||(existing?.folderId||null)!==folderId)){toast('An diesem Speicherort gibt es bereits einen Lernstapel mit diesem Namen.');return}
-      const selectedTheme=fd.get('cardThemeId')||null,selectedSpeech=fd.get('frenchSpeechSide');
-      const v={name,folderId,cardThemeId:cardThemes.themes.some(theme=>theme.id===selectedTheme)?selectedTheme:null,frenchSpeechSide:['front','back','off'].includes(selectedSpeech)?selectedSpeech:undefined};
+      const selectedTheme=fd.get('cardThemeId')||null;
+      const v={name,folderId,cardThemeId:cardThemes.themes.some(theme=>theme.id===selectedTheme)?selectedTheme:null,...speechSettings(fd.get('speech'))};
       if(existing){const moved=(existing.folderId||null)!==folderId;Object.assign(existing,v,{updatedAt:new Date().toISOString()});if(moved)existing.position=window.WortwerkModel.nextLibraryPosition(data,'set',existing)}
       else{
         const timestamp=new Date().toISOString(),created={id:formContext.newId,...v,subjectId,createdAt:timestamp,updatedAt:timestamp};
@@ -2098,10 +2109,12 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   }
   function deleteSet(key){const s=setById(key);if(!s||!confirm(`„${s.name}“ und alle zugehörigen Karten löschen?`))return;data.sets=data.sets.filter(x=>x.id!==key);data.cards=data.cards.filter(c=>c.setId!==key);data.recent=data.recent.filter(r=>r.setId!==key);delete data.studySessions[key];data.studyHistory=data.studyHistory.filter(entry=>entry.setId!==key);activeSet=null;save();render();toast('Lernstapel gelöscht')}
   function swapSetSides(key){const item=setById(key),cards=setCards(key);if(!item)return;if(!cards.length){toast('In diesem Lernstapel gibt es keine Karten.');return}if(session?.setId===key){toast('Beende zuerst die laufende Lerneinheit, damit die Karten konsistent bleiben.');return}if(!confirm(`Vorder- und Rückseiten aller ${cards.length} Karten im Lernstapel „${item.name}“ vertauschen?`))return;const count=window.WortwerkModel.swapSetCardSides(data.cards,key,new Date().toISOString());if(!count)return;
-    if(item.frenchSpeechSide!=='off'){
-      const owner=subject(item.subjectId);
-      const speechSide=frenchSpeechSide(item.frenchSpeechSide,{subjectName:owner?.name,subjectSymbol:owner?.emoji||owner?.icon,deckName:item.name});
-      if(speechSide)item.frenchSpeechSide=speechSide==='back'?'front':'back';
+    const speech=deckSpeech(item);
+    // Tagged vocabulary already follows the card. Keep automatic decks automatic
+    // so another import in the original direction still speaks the right side.
+    if(speech&&(speechPreference(item)!=='auto'||!cards.every(card=>card.englishSide))){
+      const side=speech.side==='back'?'front':'back';
+      Object.assign(item,speechSettings(speech.language==='en'?'en-'+side:side));
     }
     save();render();toast(`Vorder- und Rückseiten von ${count} Karten getauscht`)}
   let importPreviewFormat=null, importSource='text', pendingImportFile=null;
@@ -2139,11 +2152,11 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const mode=$('#import-mode input:checked').value;
     const detected=mode==='auto'?detectImportFormat(input.value):null;
     const format=mode!=='auto'?mode:detected==='french-verbs'?detected:detectLearningGoalImport(input.value)?'learning-goals':detected;
-    const descriptions={vocabulary:'import-vocabulary-description','french-verbs':'import-verb-description','learning-goals':'import-goal-description'};
+    const descriptions={vocabulary:'import-vocabulary-description','english-vocabulary':'import-english-description','french-verbs':'import-verb-description','learning-goals':'import-goal-description'};
     const description=descriptions[format]||'import-auto-description';
     for(const id of ['import-auto-description',...Object.values(descriptions)])$('#'+id).hidden=id!==description;
     input.setAttribute('aria-describedby',description);
-    const samples={'french-verbs':frenchVerbExample,vocabulary:'das Haus = la maison\nder Hund = le chien','learning-goals':learningGoalImportExample};
+    const samples={'english-vocabulary':englishImportExamples[0],'french-verbs':frenchVerbExample,vocabulary:'das Haus = la maison\nder Hund = le chien','learning-goals':learningGoalImportExample};
     input.placeholder=samples[mode]||'Liste einfügen oder eine Textdatei wählen';
     const status=$('#import-format-status');
     const labels={'french-verbs':'Französische Verben erkannt.',vocabulary:'Textkarten erkannt.','learning-goals':'Lernziele mit Stichpunkten erkannt.'};
@@ -2257,13 +2270,13 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     input.scrollIntoView({block:'center'});
   }
   function importPreviewRows(start=0){
-    const verbs=importPreviewFormat==='french-verbs';
+    const verbs=importPreviewFormat==='french-verbs',english=importPreviewFormat==='english-vocabulary';
     return importRows.slice(start,importPreviewLimit).map((row,offset)=>{
       const index=start+offset;
       if(verbs)return importVerbPreview(row,index);
       const goal=row.requireBullets;
-      const frontLabel=goal?'Lernziel':'Vorderseite';
-      const backLabel=goal?'Stichpunkte':'Rückseite';
+      const frontLabel=goal?'Lernziel':english?'Deutsch':'Vorderseite';
+      const backLabel=goal?'Stichpunkte':english?'Englisch':'Rückseite';
       const frontId=`import-front-${index}`,backId=`import-back-${index}`;
       const messages={front:importFieldError(row,'front'),back:importFieldError(row,'back')};
       const attributes=side=>messages[side]?` aria-invalid="true" aria-describedby="import-${side}-${index}-error"`:'';
@@ -2272,16 +2285,17 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       <div class="preview-line editable-preview${goal?' preview-goal':''}">
         <span class="preview-index">${row.line}</span>
         <div class="preview-side preview-front">
-          ${goal?`<label for="${frontId}">Lernziel</label>`:''}
+          ${goal||english?`<label for="${frontId}">${frontLabel}</label>`:''}
           <input id="${frontId}" aria-label="${frontLabel} Zeile ${row.line}" data-import-front="${index}"${attributes('front')} value="${esc(row.front)}">
           ${feedback('front')}
           ${!goal||row.frontExampleSentence?`<input aria-label="Beispielsatz auf der Vorderseite Zeile ${row.line} (optional)" placeholder="Beispielsatz vorne" data-import-front-example="${index}" value="${esc(row.frontExampleSentence||'')}">`:''}
         </div>
         <div class="preview-side preview-back">
-          ${goal?`<label for="${backId}">Stichpunkte</label><textarea id="${backId}" rows="4" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')}>${esc(row.back)}</textarea>`
-            :`<input id="${backId}" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')} value="${esc(row.back)}">`}
+          ${goal||english?`<label for="${backId}">${backLabel}</label>`:''}
+          ${goal?`<textarea id="${backId}" rows="4" aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')}>${esc(row.back)}</textarea>`
+            :`<input id="${backId}"${english?' lang="en"':''} aria-label="${backLabel} Zeile ${row.line}" data-import-back="${index}"${attributes('back')} value="${esc(row.back)}">`}
           ${feedback('back')}
-          ${goal?'':`<input aria-label="Beispielsatz auf der Rückseite Zeile ${row.line} (optional)" placeholder="Beispielsatz hinten" data-import-back-example="${index}" value="${esc(row.backExampleSentence||'')}">`}
+          ${goal?'':`<input${english?' lang="en"':''} aria-label="Beispielsatz auf der Rückseite Zeile ${row.line} (optional)" placeholder="Beispielsatz hinten" data-import-back-example="${index}" value="${esc(row.backExampleSentence||'')}">`}
         </div>
         <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
       </div>`;
@@ -2415,6 +2429,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const setId=$('#import-set').value;
     if(!setById(setId)||!importRows.length||firstImportIssue())return;
     const rows=importRows.map(row=>{
+      if(importPreviewFormat==='english-vocabulary')return {...row,englishSide:'back'};
       const bullets=row.requireBullets&&parseLearningGoalBullets(row.back);
       return bullets?{...row,back:formatLearningGoalBullets(bullets)}:row;
     });
@@ -2423,7 +2438,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const activityTicket=analyticsTicket(),owner=data;
     // Newly imported cards have their own timestamps. A deck write here would also send its cached round result.
     data.cards=data.cards.concat(newCards);
-    const pending=save(),format={vocabulary:'plain','french-verbs':'french_verbs','learning-goals':'learning_goals'}[importPreviewFormat]||'mixed';
+    const pending=save(),format={vocabulary:'plain','english-vocabulary':'plain','french-verbs':'french_verbs','learning-goals':'learning_goals'}[importPreviewFormat]||'mixed';
     trackSaved(pending,owner,activityTicket,'import_completed',{count:newCards.length,format,source:importSource});
     trackSaved(pending,owner,activityTicket,'flashcard_created',{count:newCards.length,source:importSource});
     $('#import-dialog').close();
@@ -2747,7 +2762,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
   const studyDialog=$('#study-dialog');
   const studyPairs=bindStudyPairs(studyDialog,cardThemes.applyTheme);
   const studyWriting=bindStudyWriting(studyDialog,{
-    cardSideContent,
+    cardSideContent,englishSide,
     onMode(mode){
       if(!session||!$('#study-complete').hidden||studyDialog.dataset.studyMode===mode)return;
       if(session.completionRecorded&&mode==='cards'){
@@ -2818,34 +2833,42 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       button.setAttribute('aria-pressed',String(status==='playing'&&button.dataset.studySpeechKey===key));
     });
     const message={
-      'no-voice':'Keine lokale französische Stimme verfügbar. Aktiviere eine französische Stimme in den Bedienungshilfen deines Geräts.',
+      'no-voice':`Keine lokale ${speechToolbar.dataset.language==='en'?'englische':'französische'} Stimme verfügbar. Aktiviere eine passende Stimme auf deinem Gerät.`,
       unsupported:'Dein Browser unterstützt das Vorlesen hier nicht.',
       error:'Die Wiedergabe ist fehlgeschlagen. Versuche es erneut.',
     }[status]||'';
     speechStatus.classList.toggle('sr-only',!message);
     speechStatus.textContent=message;
   }});
+  function deckSpeech(deck,hints={},includeMuted=false){
+    const owner=subject(deck?.subjectId);
+    const preference=speechPreference(deck);
+    return resolveSpeech(includeMuted&&preference==='off'?'auto':preference,{
+      subjectName:owner?.name,subjectSymbol:owner?.emoji||owner?.icon,deckName:deck?.name,...hints,
+    });
+  }
   function syncStudySpeech(card){
     if(card&&speechToolbar.contains(document.activeElement))getSlot(activeSlotIndex).button.focus({preventScroll:true});
     studySpeech.stop();
     speechForms.open=false;
     speechContent=new Map();
-    const deck=setById(card?.setId),owner=subject(deck?.subjectId);
     const visibleSide=session?.flipped?'back':'front';
     const content=card&&cardSideContent(card,visibleSide);
     const opposite=content&&!content.verb&&cardSideContent(card,visibleSide==='back'?'front':'back').verb;
-    const side=content&&frenchSpeechSide(deck?.frenchSpeechSide,{
+    const speech=content&&deckSpeech(setById(card.setId),{
+      englishSide:card.englishSide,
       frontVerb:visibleSide==='front'?content.verb:opposite,
       backVerb:visibleSide==='back'?content.verb:opposite,
-      subjectName:owner?.name,subjectSymbol:owner?.emoji||owner?.icon,deckName:deck?.name,
     });
-    speechToolbar.hidden=side!==visibleSide||!content?.term?.trim();
+    speechToolbar.hidden=speech?.side!==visibleSide||!content?.term?.trim();
     if(speechToolbar.hidden)return;
     speechToolbar.dataset.side=visibleSide;
+    speechToolbar.dataset.language=speech.language;
+    speechToolbar.setAttribute('aria-label',speech.language==='en'?'Englische Aussprache':'Französische Aussprache');
     speechContent.set('term',content.term);
     speechExample.hidden=!content.exampleSentence;
     if(content.exampleSentence)speechContent.set('example',content.exampleSentence);
-    const forms=frenchSpeechForms(content.verb);
+    const forms=speech.language==='fr'?frenchSpeechForms(content.verb):[];
     speechForms.hidden=forms.length===0;
     speechFormList.innerHTML=forms.map(({label,speech},index)=>{
       const key=`form-${index}`;
@@ -2857,7 +2880,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     const control=event.target.closest('button[data-study-speech-key]');
     if(!control||speechToolbar.hidden||!session)return;
     const key=control.dataset.studySpeechKey;
-    studySpeech.play(key,speechContent.get(key));
+    studySpeech.play(key,speechContent.get(key),speechToolbar.dataset.language);
   });
   speechForms.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||!speechForms.open)return;

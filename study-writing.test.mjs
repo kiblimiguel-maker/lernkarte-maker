@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
 import { frenchVerbExample, parseFrenchVerbImport, parseFrenchVerbSide } from './french-verbs.mjs';
 
+assert.ok(matchWrittenAnswer('to tell someone something', 'to tell sb. sth.', 'en'));
+assert.ok(matchWrittenAnswer('to look forward to sth', 'to look forward to something', 'en'));
+assert.ok(matchWrittenAnswer("to catch somebody’s eye", "to catch sb.'s eye", 'en'));
+assert.ok(matchWrittenAnswer('colour', 'color / colour', 'en'));
+assert.ok(!matchWrittenAnswer('loose', 'lose', 'en'));
+assert.ok(!matchWrittenAnswer('something', 'sth'));
+assert.ok(!matchWrittenAnswer('to tell someone', 'to tell sb. sth.', 'en'));
+
 for (const [input, expected] of [
   ['  UNE\u00a0 route ', 'une route'],
   ['en' + ' '.repeat(20000) + 'route \t ?', 'en route?'],

@@ -587,7 +587,8 @@ async function verifyGuide(page,viewport,noOverflow){
   });
   assert.ok(margins.every(value=>value>=0&&value<=36)&&Math.abs(margins[0]-margins[1])<=1,'The guide is centred in the workspace.');
   const tabs=await guide.getByRole('tab').all();
-  assert.equal(tabs.length,3);
+  assert.equal(tabs.length,4);
+  assert.equal(await tabs[3].getAttribute('id'),'guide-tab-english-vocabulary');
   const panel=guide.getByRole('tabpanel');
   const flip=panel.locator('.guide-flip');
   const prompt=panel.locator('.guide-prompt');

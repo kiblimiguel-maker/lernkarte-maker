@@ -245,11 +245,13 @@
               <label><input class="sr-only" type="radio" name="import-mode" value="vocabulary"><span>Textkarten</span></label>
               <label><input class="sr-only" type="radio" name="import-mode" value="learning-goals"><span>Lernziele &amp; Stichpunkte</span></label>
               <label><input class="sr-only" type="radio" name="import-mode" value="french-verbs"><span>Französische Verben</span></label>
+              <label><input class="sr-only" type="radio" name="import-mode" value="english-vocabulary"><span>Englische Vokabeln</span></label>
             </div>
           </fieldset>
           <p class="import-format-status" id="import-format-status" role="status"></p>
           <p class="import-description" id="import-auto-description">Verwende <code>=</code> für Textkarten und Lernziele, <code>|</code> für französische Verbformen.</p>
           <p class="import-description" id="import-vocabulary-description" hidden>Eine Karte pro Zeile. Trenne Vorder- und Rückseite mit <code>=</code>. Optional folgt am Ende jeder Seite ein <code>((Beispielsatz))</code>.</p>
+          <p class="import-description" id="import-english-description" hidden>Eine Vokabel pro Zeile in der Form <code>Deutsch = Englisch</code>. Ergänze bei Bedarf auf beiden Seiten einen <code>((Beispielsatz))</code>.</p>
           <p class="import-description" id="import-goal-description" hidden>Ein Lernziel pro Zeile. Schreibe das Lernziel vor das <code>=</code> und beginne danach jeden Stichpunkt mit <code>•</code>.</p>
           <p class="import-description" id="import-verb-description" hidden>Ein Verb pro Zeile mit zwölf Feldern, getrennt durch <code>|</code>. Nach Bedeutung und Infinitiv folgen die Stämme für Imparfait und Futur simple, z. B. <code>parl- | parler</code>. Fehlende Angaben mit <code>—</code> markieren. Listen mit elf Feldern funktionieren weiterhin.</p>
         </div>
@@ -388,7 +390,7 @@
       <button type="button" id="study-scroll-more" class="study-scroll-more" title="Nächsten Abschnitt lesen" hidden>
         Weiter unten<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 6 4.5 4.5L12.5 6"/></svg>
       </button>
-      <div id="study-speech-toolbar" class="study-speech" role="group" aria-label="Französische Aussprache" hidden>
+      <div id="study-speech-toolbar" class="study-speech" role="group" aria-label="Aussprache" hidden>
         <p id="study-speech-status" class="study-speech-status sr-only" role="status"></p>
         <div class="study-speech-actions">
           <button class="study-speech-button" id="study-speak-term" type="button" data-study-speech-key="term" aria-pressed="false" aria-label="Begriff vorlesen" title="Begriff vorlesen">
