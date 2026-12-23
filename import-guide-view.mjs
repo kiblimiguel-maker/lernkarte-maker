@@ -5,6 +5,8 @@ import { frenchVerbExample, frenchVerbPrompt, parseFrenchVerbImport } from './fr
 import { escapeText } from './view-helpers.mjs';
 
 const icons = {
+  play: '<path fill="currentColor" stroke="none" d="M6 5.1a1.6 1.6 0 0 1 2.4-1.38l12 6.9a1.6 1.6 0 0 1 0 2.76l-12 6.9A1.6 1.6 0 0 1 6 18.9Z"/>',
+  close: '<path d="M6 6l12 12M6 18 18 6"/>',
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>',
   vocabulary: '<path d="M3 5h12M9 3v2M6 8c1.4 3.3 4 5.7 6 7M13 5c-.7 5-4.4 9-9 11M12 21l4.5-11L21 21M13.5 17.5h6"/>',
   book: '<path d="M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>',
@@ -26,9 +28,30 @@ function previewCard(id, card, side, cardSideMarkup) {
   </div>`;
 }
 
+const guideVideoUrl = new URL('./assets/lernziele.mp4', import.meta.url).href;
+
+function learningGoalsVideo() {
+  const preview = new URL('./assets/lernziele-vorschau.jpg', import.meta.url).href;
+  return `
+    <button type="button" class="guide-video" aria-haspopup="dialog" aria-controls="guide-video-dialog">
+      <img src="${preview}" alt="" width="112" height="63">
+      <span><strong>Vom PDF zum Lernstapel</strong>Videoanleitung · 41 Sek.</span>
+      <span class="guide-video-play" aria-hidden="true">${icon('play')}</span>
+    </button>
+    <dialog id="guide-video-dialog" class="dialog guide-video-dialog" aria-label="Vom PDF zum Lernstapel" closedby="any">
+      <video controls playsinline preload="none" aria-label="Videoanleitung" aria-describedby="guide-video-description"></video>
+      <span id="guide-video-description" class="sr-only">Lade dein PDF in einem KI-Chat hoch. Kopiere unter Lernziele den Prompt und sende ihn zusammen mit dem PDF ab. Kopiere die Liste aus dem Chat und füge sie im Lernstapel unter Karten importieren ein. Prüfe den Import, erstelle die Karten und starte die Lernrunde.</span>
+      <p class="guide-video-error" role="alert" hidden>Das Video konnte nicht abgespielt werden.
+        <a href="${guideVideoUrl}" download="Vom PDF zum Lernstapel.mp4">Video herunterladen</a>
+      </p>
+      <button type="button" class="guide-video-close" aria-label="Video schliessen">${icon('close')}</button>
+    </dialog>`;
+}
+
 function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup) {
   return `
     <section class="guide-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${index ? ' hidden' : ''}>
+      ${id === 'learning-goals' ? learningGoalsVideo() : ''}
       <figure class="guide-result">
         <figcaption class="sr-only">Beispielkarte für ${label}</figcaption>
         <div class="guide-card-pair">
@@ -166,7 +189,38 @@ function turnCard(panel, back) {
   flip.setAttribute('aria-describedby', back ? backFace.id : frontFace.id);
 }
 
+function bindLearningGoalsVideo(root) {
+  const dialog = root.querySelector('#guide-video-dialog');
+  const video = dialog.querySelector('video');
+  const error = dialog.querySelector('.guide-video-error');
+  root.querySelector('.guide-video').addEventListener('click', () => {
+    error.hidden = true;
+    video.hidden = false;
+    dialog.showModal();
+    video.src = guideVideoUrl;
+    video.play().catch(() => { /* If playback is blocked, the native play button is still available. */ });
+  });
+  video.addEventListener('error', () => {
+    if (!dialog.open || !video.error) return;
+    video.hidden = true;
+    error.hidden = false;
+  });
+  dialog.querySelector('.guide-video-close').addEventListener('click', () => dialog.close());
+  if (!('closedBy' in dialog)) {
+    dialog.addEventListener('click', event => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  });
+}
+
 export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
+  bindLearningGoalsVideo(root);
   const tabs = [...root.querySelectorAll('.guide-tab')];
   const panels = tabs.map(tab => root.querySelector(`#${tab.getAttribute('aria-controls')}`));
   function selectTab(index) {

@@ -88,6 +88,111 @@
   margin: clamp(20px, 3.3cqi, 34px) 0;
 }
 .guide-result { min-width: 0; margin: 0; }
+
+/* Keep the portrait player out of the reading flow until requested. */
+#guide-panel-learning-goals { row-gap: clamp(16px, 2.5cqi, 26px); }
+.guide-video {
+  grid-column: 1 / -1;
+  width: min(100%, 530px);
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2cqi, 20px);
+  padding: 9px clamp(12px, 2cqi, 20px) 9px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--muted);
+  text-align: start;
+  font-size: var(--type-detail);
+  line-height: 1.45;
+}
+@container guide (width > 710px) {
+  .guide-video { width: 100%; }
+}
+.guide-video img {
+  width: clamp(78px, 16cqi, 112px);
+  height: auto;
+  border-radius: var(--radius-compact);
+  corner-shape: inherit;
+}
+.guide-video strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: var(--weight-heading);
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+.guide-video-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  margin-inline-start: auto;
+  border-radius: 50%;
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+}
+@media (hover: hover) {
+  .guide-video:hover { border-color: var(--accent-border); }
+  .guide-video:hover .guide-video-play { background: var(--accent); color: var(--ink-on-accent); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide-video, .guide-video-play { transition: var(--motion-colors), scale var(--interaction-duration) ease; }
+  .guide-video:active .guide-video-play { scale: .92; }
+}
+@container guide (width < 410px) {
+  .guide-video { gap: 10px; font-size: var(--type-caption); }
+  .guide-video strong { font-size: 14px; line-height: 1.25; }
+  .guide-video-play { width: 36px; height: 36px; }
+}
+@container guide (width < 330px) {
+  .guide-video { padding: 12px 14px; }
+  .guide-video img { display: none; }
+}
+
+body:has(.guide-video-dialog[open]) { overflow: hidden; }
+.dialog.guide-video-dialog {
+  width: min(var(--dialog-available-width), (100dvh - 2 * var(--dialog-gutter)) * 9 / 16, 620px);
+  max-height: none;
+  aspect-ratio: 9 / 16;
+  background: #101216;
+  border: 0;
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+.guide-video-dialog video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.guide-video-dialog video:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; border-radius: inherit; }
+.guide-video-close {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #16191fd9;
+  color: white;
+}
+.guide-video-close svg { width: 22px; height: 22px; }
+.guide-video-close:hover { background: #30343c; }
+.guide-video-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: var(--space-4);
+  margin: 0;
+  background: var(--surface);
+  text-align: center;
+}
+.guide-video-error a { color: var(--accent-text); padding-block: 12px; }
+
 /* Leave enough room for the four principal parts of a French verb. */
 @container guide (width > 710px) {
   .guide-panel:has(.french-verb-detailed) {

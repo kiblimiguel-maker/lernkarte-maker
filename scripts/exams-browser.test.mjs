@@ -591,6 +591,28 @@ async function verifyGuide(page,viewport,noOverflow){
   assert.equal(await tabs[3].getAttribute('id'),'guide-tab-english-vocabulary');
   assert.equal(await tabs[4].getAttribute('id'),'guide-tab-english-verbs');
   const panel=guide.getByRole('tabpanel');
+  const openVideo = panel.locator('.guide-video');
+  const player = panel.locator('#guide-video-dialog');
+  const video = player.locator('video');
+  assert.equal(await guide.locator('video').count(), 1);
+  assert.equal(await video.getAttribute('src'), null, 'Opening the guide must not load the reel.');
+  await openVideo.press('Enter');
+  await player.waitFor({ state: 'visible' });
+  assert.match(await video.getAttribute('src'), /lernziele.*\.mp4$/);
+  if (await video.evaluate(el => el.canPlayType('video/mp4; codecs="avc1.64002a, mp4a.40.2"'))) {
+    await page.waitForFunction(() => document.querySelector('#guide-video-dialog video').currentTime > 0);
+  }
+  const bounds = await video.boundingBox();
+  assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= viewport.height + 1);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => {
+    const reel = document.querySelector('#guide-video-dialog video');
+    return reel.paused && !reel.hasAttribute('src');
+  });
+  assert.ok(await openVideo.evaluate(button => button === document.activeElement));
+  await openVideo.click();
+  await player.getByRole('button', {name: 'Video schliessen'}).click();
+  await player.waitFor({ state: 'hidden' });
   const flip=panel.locator('.guide-flip');
   const prompt=panel.locator('.guide-prompt');
   const copy=panel.locator('[data-guide-copy]');
@@ -611,6 +633,8 @@ async function verifyGuide(page,viewport,noOverflow){
   for (const tab of tabs) {
     await tab.click();
     assert.equal(await panel.getAttribute('id'),await tab.getAttribute('aria-controls'));
+    assert.equal(await openVideo.count(), tab === tabs[0] ? 1 : 0);
+    assert.equal(await guide.locator('.guide-video').isVisible(), tab === tabs[0]);
     await verifySide(false);
     const size=await flip.evaluate(el=>[el.clientWidth,el.clientHeight]);
     if(viewport.width>=1000)assert.ok(size[0]>0&&size[0]<=size[1]*2.5,'The desktop preview keeps card proportions.');
