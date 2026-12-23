@@ -594,7 +594,7 @@ async function verifyGuide(page,viewport,noOverflow){
   const openVideo = panel.locator('.guide-video');
   const player = panel.locator('#guide-video-dialog');
   const video = player.locator('video');
-  assert.equal(await guide.locator('video').count(), 1);
+  assert.equal(await guide.locator('video').count(), 5);
   assert.equal(await video.getAttribute('src'), null, 'Opening the guide must not load the reel.');
   await openVideo.press('Enter');
   await player.waitFor({ state: 'visible' });
@@ -633,8 +633,19 @@ async function verifyGuide(page,viewport,noOverflow){
   for (const tab of tabs) {
     await tab.click();
     assert.equal(await panel.getAttribute('id'),await tab.getAttribute('aria-controls'));
-    assert.equal(await openVideo.count(), tab === tabs[0] ? 1 : 0);
-    assert.equal(await guide.locator('.guide-video').isVisible(), tab === tabs[0]);
+    assert.equal(await openVideo.count(), 1);
+    assert.equal(await openVideo.isVisible(), true);
+    const activeDialog = panel.locator('.guide-video-dialog');
+    const activeVideo = activeDialog.locator('video');
+    assert.equal(await activeVideo.getAttribute('src'), null);
+    await openVideo.click();
+    await activeDialog.waitFor({ state: 'visible' });
+    const expectedFile = ['lernziele', 'fr-vok', 'fr-verb', 'en-vok', 'en-verb'][tabs.indexOf(tab)];
+    assert.ok((await activeVideo.getAttribute('src')).includes(expectedFile));
+    await activeDialog.getByRole('button', { name: 'Video schliessen' }).click();
+    await activeDialog.waitFor({ state: 'hidden' });
+    await activeVideo.waitFor({ state: 'attached' });
+    await page.waitForFunction(id => !document.querySelector('#' + id + ' video').hasAttribute('src'), await activeDialog.getAttribute('id'));
     await verifySide(false);
     const size=await flip.evaluate(el=>[el.clientWidth,el.clientHeight]);
     if(viewport.width>=1000)assert.ok(size[0]>0&&size[0]<=size[1]*2.5,'The desktop preview keeps card proportions.');

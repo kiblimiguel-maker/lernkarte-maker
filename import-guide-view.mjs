@@ -28,21 +28,32 @@ function previewCard(id, card, side, cardSideMarkup) {
   </div>`;
 }
 
-const guideVideoUrl = new URL('./assets/lernziele.mp4', import.meta.url).href;
+const guideVideos = {
+  'learning-goals': [new URL('./assets/lernziele.mp4', import.meta.url).href, new URL('./assets/lernziele-vorschau.jpg', import.meta.url).href, 'Vom PDF zum Lernstapel'],
+  vocabulary: [new URL('./assets/fr-vok.mp4', import.meta.url).href, new URL('./assets/fr-vok-vorschau.jpg', import.meta.url).href, 'Französische Vokabeln erstellen'],
+  'french-verbs': [new URL('./assets/fr-verb.mp4', import.meta.url).href, new URL('./assets/fr-verb-vorschau.jpg', import.meta.url).href, 'Französische Verben erstellen'],
+  'english-vocabulary': [new URL('./assets/en-vok.mp4', import.meta.url).href, new URL('./assets/en-vok-vorschau.jpg', import.meta.url).href, 'Englische Vokabeln erstellen'],
+  'english-verbs': [new URL('./assets/en-verb.mp4', import.meta.url).href, new URL('./assets/en-verb-vorschau.jpg', import.meta.url).href, 'Englische Verben erstellen'],
+};
 
-function learningGoalsVideo() {
-  const preview = new URL('./assets/lernziele-vorschau.jpg', import.meta.url).href;
+function guideVideo(id) {
+  const [url, preview, title] = guideVideos[id];
+  const dialogId = id === 'learning-goals' ? 'guide-video-dialog' : 'guide-video-dialog-' + id;
   return `
-    <button type="button" class="guide-video" aria-haspopup="dialog" aria-controls="guide-video-dialog">
-      <img src="${preview}" alt="" width="112" height="63">
-      <span><strong>Vom PDF zum Lernstapel</strong>Videoanleitung · 41 Sek.</span>
-      <span class="guide-video-play" aria-hidden="true">${icon('play')}</span>
+    <button type="button" class="guide-video" aria-haspopup="dialog" aria-controls="${dialogId}">
+      <span class="guide-video-preview">
+        <img src="${preview}" alt="" width="112" height="63">
+        <span class="guide-video-play">${icon('play')}</span>
+      </span>
+      <strong>${title}</strong>
+      <span class="guide-video-cta">Video ansehen</span>
+      <span class="guide-video-duration"><span>Videoanleitung </span>· 41 Sek.</span>
     </button>
-    <dialog id="guide-video-dialog" class="dialog guide-video-dialog" aria-label="Vom PDF zum Lernstapel" closedby="any">
-      <video controls playsinline preload="none" aria-label="Videoanleitung" aria-describedby="guide-video-description"></video>
-      <span id="guide-video-description" class="sr-only">Lade dein PDF in einem KI-Chat hoch. Kopiere unter Lernziele den Prompt und sende ihn zusammen mit dem PDF ab. Kopiere die Liste aus dem Chat und füge sie im Lernstapel unter Karten importieren ein. Prüfe den Import, erstelle die Karten und starte die Lernrunde.</span>
+    <dialog id="${dialogId}" class="dialog guide-video-dialog" aria-label="${title}" closedby="any">
+      <video controls playsinline preload="none" aria-label="${title}" aria-describedby="${dialogId}-description"></video>
+      <span id="${dialogId}-description" class="sr-only">Lade dein PDF in einem KI-Chat hoch. Kopiere den passenden Prompt aus der Anleitung und sende ihn mit dem PDF ab. Kopiere die Antwort und füge sie im Lernstapel unter Karten importieren ein. Prüfe und erstelle die Karten.</span>
       <p class="guide-video-error" role="alert" hidden>Das Video konnte nicht abgespielt werden.
-        <a href="${guideVideoUrl}" download="Vom PDF zum Lernstapel.mp4">Video herunterladen</a>
+        <a href="${url}" download="${title}.mp4">Video herunterladen</a>
       </p>
       <button type="button" class="guide-video-close" aria-label="Video schliessen">${icon('close')}</button>
     </dialog>`;
@@ -51,7 +62,7 @@ function learningGoalsVideo() {
 function promptPanel({ id, label, source, card, prompt }, index, cardSideMarkup) {
   return `
     <section class="guide-panel" id="guide-panel-${id}" role="tabpanel" aria-labelledby="guide-tab-${id}"${index ? ' hidden' : ''}>
-      ${id === 'learning-goals' ? learningGoalsVideo() : ''}
+      ${guideVideo(id)}
       <figure class="guide-result">
         <figcaption class="sr-only">Beispielkarte für ${label}</figcaption>
         <div class="guide-card-pair">
@@ -189,38 +200,41 @@ function turnCard(panel, back) {
   flip.setAttribute('aria-describedby', back ? backFace.id : frontFace.id);
 }
 
-function bindLearningGoalsVideo(root) {
-  const dialog = root.querySelector('#guide-video-dialog');
-  const video = dialog.querySelector('video');
-  const error = dialog.querySelector('.guide-video-error');
-  root.querySelector('.guide-video').addEventListener('click', () => {
-    error.hidden = true;
-    video.hidden = false;
-    dialog.showModal();
-    video.src = guideVideoUrl;
-    video.play().catch(() => { /* If playback is blocked, the native play button is still available. */ });
-  });
-  video.addEventListener('error', () => {
-    if (!dialog.open || !video.error) return;
-    video.hidden = true;
-    error.hidden = false;
-  });
-  dialog.querySelector('.guide-video-close').addEventListener('click', () => dialog.close());
-  if (!('closedBy' in dialog)) {
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog) dialog.close();
+function bindGuideVideos(root) {
+  root.querySelectorAll('.guide-video').forEach(button => {
+    const dialog = root.querySelector('#' + button.getAttribute('aria-controls'));
+    const video = dialog.querySelector('video');
+    const error = dialog.querySelector('.guide-video-error');
+    const url = error.querySelector('a').href;
+    button.addEventListener('click', () => {
+      error.hidden = true;
+      video.hidden = false;
+      dialog.showModal();
+      video.src = url;
+      video.play().catch(() => { /* Native controls remain available. */ });
     });
-  }
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
+    video.addEventListener('error', () => {
+      if (!dialog.open || !video.error) return;
+      video.hidden = true;
+      error.hidden = false;
+    });
+    dialog.querySelector('.guide-video-close').addEventListener('click', () => dialog.close());
+    if (!('closedBy' in dialog)) {
+      dialog.addEventListener('click', event => {
+        if (event.target === dialog) dialog.close();
+      });
+    }
+    dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    });
   });
 }
 
 export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
-  bindLearningGoalsVideo(root);
+  bindGuideVideos(root);
   const tabs = [...root.querySelectorAll('.guide-tab')];
   const panels = tabs.map(tab => root.querySelector(`#${tab.getAttribute('aria-controls')}`));
   function selectTab(index) {
