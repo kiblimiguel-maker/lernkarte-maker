@@ -2,48 +2,6 @@ import { allowsMotion, motion, play, stopMotion } from './motion.mjs';
 
 const settle = motion.decelerate;
 
-// Only link a tile to its own detail page. No snapshots, clones or deferred
-// rendering: users can follow the next link before the first animation ends.
-export function navigationAnchor({ subject, folder, set, exam }) {
-  if (exam) return [`[data-exam-open="${CSS.escape(exam)}"] .exam-card-title`, '#exam-title'];
-  if (set) return [`[data-open-set="${CSS.escape(set)}"] .set-card-heading h2`, '.subpage-heading h1'];
-  if (folder) return [`[data-open-folder="${CSS.escape(folder)}"] .folder-icon`, '.library-folder-heading .subject-icon'];
-  if (subject) return [`[data-open-subject="${CSS.escape(subject)}"] .subject-icon`, '.subject-heading .subject-icon'];
-  return null;
-}
-
-function visibleBounds(node) {
-  const rect = node?.getBoundingClientRect();
-  return rect?.width && rect.height && rect.top < innerHeight && rect.bottom > 0 ? rect : null;
-}
-
-export function captureNavigation(root, previous, next) {
-  if (!allowsMotion()) return;
-  const source = next && visibleBounds(root.querySelector(next[0]));
-  if (source) return { source, selector: next[1] };
-  const returning = previous && visibleBounds(root.querySelector(previous[1]));
-  if (returning) return { source: returning, selector: previous[0] };
-}
-
-function connectAnchor(root, { source, selector }) {
-  const node = root.querySelector(selector);
-  const dest = visibleBounds(node);
-  if (!dest) return;
-  // Project long journeys onto a short vector. Keep text close to its final
-  // baseline and allow a little more travel for a matching folder or emoji.
-  const icon = node.matches('.subject-icon,.folder-icon');
-  const x = source.left - dest.left;
-  const y = source.top - dest.top;
-  const distance = Math.hypot(x,y);
-  if (distance < 2) return;
-  const weight = Math.min(1, (icon ? 24 : 12) / distance);
-  const scale = icon ? Math.max(.85, Math.min(1.15, source.height / dest.height)) : 1;
-  play(node, [
-    { translate: `${x*weight}px ${y*weight}px`, scale, opacity: .65 },
-    { translate: '0 0', scale: 1, opacity: 1 }
-  ], motion.shared, settle);
-}
-
 const panels = { cards: '#study-stage', write: '#study-write-panel', play: '#study-pairs-panel' };
 const modes = Object.keys(panels);
 export function switchPanel(dialog, previous, next) {
@@ -75,9 +33,8 @@ export function fillMeter(meter, previous = 0) {
   ], 410, settle);
 }
 
-export function revealPage(root, anchor) {
+export function revealPage(root) {
   if (!allowsMotion()) return;
-  if (anchor) connectAnchor(root, anchor);
   reveal(root.querySelector('.page-heading, .subpage-heading, h1'));
   reveal(root.querySelector('.study-banner, .guide-tabs, .donation-layout, .empty-state, .library-search-toolbar, .exam-filter'), 12);
 

@@ -1210,17 +1210,16 @@ async function verifySidebarNavigation(browser, origin, engine, viewport, reduce
     assert.ok(await focused(page.locator('#navigation-close')));
   };
   try {
-    const linked = await page.evaluate(() => {
-      const tile = '[data-open-subject="fr"]';
-      const motions = selector => document.querySelector(selector).getAnimations().filter(
-        animation => animation.effect.getKeyframes().some(frame => frame.translate)
-      ).length;
-      document.querySelector(tile).click();
-      const incoming = motions('.subject-heading .subject-icon');
+    const movingAnchors = await page.evaluate(() => {
+      const moving = selector => document.querySelector(selector).getAnimations().some(
+        animation => animation.effect.getKeyframes().some(frame => frame.translate || frame.scale)
+      );
+      document.querySelector('[data-open-subject="fr"]').click();
+      const incoming = moving('.subject-heading .subject-icon');
       document.querySelector('#go-back').click();
-      return [incoming, motions(tile + ' .subject-icon')];
+      return [incoming, moving('[data-open-subject="fr"] .subject-icon')];
     });
-    assert.deepEqual(linked, reduced ? [0, 0] : [1, 1], 'Only matching icons travel, including an immediate return');
+    assert.deepEqual(movingAnchors, [false, false], 'Navigation does not move or scale linked icons across the page.');
     if (mobile) {
       await openDrawer();
       const folderToggle = sidebar.locator('[data-sidebar-toggle="fr"]');

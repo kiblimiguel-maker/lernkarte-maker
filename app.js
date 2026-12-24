@@ -37,7 +37,7 @@ import './study.css';
 import './english-verb-writing.css';
 import './exam-view.css';
 import './workspace.css';
-import { captureNavigation, navigationAnchor, fillMeter, revealPage, switchPanel, toggleBranch } from './transitions.mjs';
+import { fillMeter, revealPage, switchPanel, toggleBranch } from './transitions.mjs';
 import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
@@ -286,18 +286,13 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       tile.style.setProperty('--set-back',result.theme.back.surface);
     });
   }
-  let renderedLocation = '',lastAnchor=null;
+  let renderedLocation = '';
   function render({focusDestination=false}={}){
     const location=view==='donations'?'donations':`${view}:${activeSubject||''}:${activeFolder||''}:${activeSet||''}:${view==='tests'?activeExamId||'':''}`;
     const changedLocation=location!==renderedLocation;
     if (changedLocation) trackCurrentPage();
     const navigating=changedLocation&&Boolean(renderedLocation);
     const animatePage=navigating&&!libraryLoading&&!librarySorting&&!document.body.classList.contains('is-organising');
-    const nextAnchor=view==='library'
-      ? navigationAnchor({subject:activeSubject,folder:activeFolder,set:activeSet})
-      : view==='tests'?navigationAnchor({exam:activeExamId}):null;
-    const transition=animatePage?captureNavigation($('#content'),lastAnchor,nextAnchor):null;
-    lastAnchor=nextAnchor;
     const restorePageFocus=navigating&&$('#app-shell').contains(document.activeElement);
     if(renderedLocation==='donations'&&changedLocation&&donationSubmitting)donationCheckoutRequestId=null;
     renderedLocation=location;
@@ -326,7 +321,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     }
     if(changedLocation){
       window.scrollTo({top:0,left:0,behavior:'instant'});
-      if(animatePage)revealPage($('#content'),transition);
+      if(animatePage)revealPage($('#content'));
     }
     if((focusDestination||(restorePageFocus&&document.activeElement===document.body))&&!$('dialog[open]')){
       const heading=$('#content h1, #content .empty-state h2');
@@ -3102,7 +3097,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
     pendingImportFile=null;importSource='text';$('#import-form').reset();
     $('#import-file-name').textContent='TXT · UTF-8';
     resetImportPreview();shareUrlField.value='';
-    sidebarMarkup=null;lastAnchor=null;
+    sidebarMarkup=null;
     $('#sidebar-subjects').onclick=null;
     for(const element of document.querySelectorAll('#content, #sidebar-subject-count, #sidebar-subjects, #breadcrumbs, #form-fields, #exam-form-fields, #import-set, #move-destination, #move-item-name, #move-origin, #share-item-name, #reset-progress-copy')){
       element.replaceChildren();
