@@ -518,31 +518,13 @@ async function verifyDeckSizes(browser, origin, engine) {
       assert.equal(layout.width, layout.progress);
       return [layout.width, layout.height];
     };
-    const desktopSize = async (set, viewportHeight, minimumHeights) => {
-      await page.setViewportSize({ width: 1470, height: viewportHeight });
-      const [width, height] = await size();
-      const sample = `${set.name} bei 1470 × ${viewportHeight}: ${width} × ${height}`;
-      assert.ok(height > minimumHeights[set.position], `Karte zu klein – ${sample}`);
-      assert.ok(Math.abs(width / height - 1.62) < .01, `Ausgewogene Proportionen – ${sample}`);
-      return [width, height];
-    };
     let previous;
     for (const set of sets) {
       await page.locator(`[data-quick-study="${set.id}"]`).click();
-      // Compact, medium and two large decks (verb and learning goals).
-      await desktopSize(set, 741, [435, 465, 492, 492]);
-      const initial = await desktopSize(set, 900, [445, 490, 555, 555]);
+      const initial = await size();
+      assert.ok(Math.abs(initial[0] / initial[1] - 1.62) < .01, `Ausgewogene Proportionen in ${set.name}: ${initial}`);
       if (set.id === 'goals') {
         assert.deepEqual(initial, previous, 'Auch eine umfangreiche Vorderseite bestimmt das Format.');
-        // Browser chrome can move a phone across either header breakpoint.
-        for (const height of [715, 770]) {
-          await page.setViewportSize({ width: 430, height });
-          const [beforeWidth, beforeHeight] = await size();
-          await page.setViewportSize({ width: 430, height: height + 1 });
-          const [afterWidth, afterHeight] = await size();
-          assert.equal(afterWidth, beforeWidth);
-          assert.ok(Math.abs(afterHeight - beforeHeight) <= 2, `Sprung bei ${height}px: ${beforeHeight} → ${afterHeight}`);
-        }
         await page.locator('#study-close').click();
         break;
       }

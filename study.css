@@ -5,8 +5,7 @@
   --study-bottom-inset: clamp(8px, 1.4dvh, 18px);
   --study-gap: clamp(12px, 2dvh, 22px);
   --study-stage-min: 200px;
-  --study-large-limit: clamp(398px, 112vw, 584px);
-  --study-card-max-height: min(var(--study-large-limit), max(470px, 70dvh));
+  --study-card-max-height: min(clamp(388px, 110vw, 524px), max(446px, 63dvh));
   --study-card-height: calc(100% - 2 * var(--study-gap));
   --study-card-radius: var(--radius-flash);
   position: fixed;
@@ -40,37 +39,16 @@
   --study-card-width: min(100%, max(580px, var(--study-frame-height) * 1.62));
 }
 .study-dialog[data-study-mode="cards"][data-card-size="compact"] {
-  --study-card-max-height: min(clamp(314px, 63vw, 460px), max(412px, 61dvh));
+  --study-card-max-height: clamp(304px, 61vw, 412px);
 }
 .study-dialog[data-study-mode="cards"][data-card-size="medium"] {
-  --study-card-max-height: min(clamp(384px, 68vw, 512px), max(446px, 65dvh));
+  --study-card-max-height: clamp(374px, 61vw, 446px);
 }
 .study-mode-switch.is-reserved { visibility: hidden; }
 /* Two and three modes leave different space for the deck title. Reserve
    its second line when the controls and title share a row. */
 @media (min-width: 821px) and (min-height: 621px) {
   .study-dialog[data-study-mode="cards"] .study-top { min-height: 58px; }
-}
-/* Reclaim vertical space for proportional scaling. Controls
-   keep their full hit areas and the gaps open up on taller displays. */
-@media (min-width: 821px) and (min-height: 461px), (max-width: 480px) and (min-height: 716px) {
-  .study-dialog[data-study-mode="cards"] {
-    --study-spacing: clamp(6px, 6dvh - 38px, 16px);
-    --study-top-inset: calc(var(--study-spacing) + 2px);
-    --study-bottom-inset: calc(var(--study-spacing) / 2);
-    --study-gap: calc(var(--study-spacing) + 5px);
-    .study-progress {
-      margin-top: var(--study-spacing);
-      row-gap: var(--space-1);
-      /* Reserve the track row even when it moves beside the counters. */
-      min-height: calc(1lh + var(--space-1) + 5px);
-    }
-    .study-controls { margin-bottom: var(--study-spacing); }
-    .study-foot { padding-top: var(--study-bottom-inset); }
-  }
-}
-@media (max-width: 1024px) and (min-height: 461px) {
-  .study-dialog[data-study-mode="cards"] { --study-gutter: max(8px, 2vw); }
 }
 .study-top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-3); }
 .study-top-context { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: inherit; }
@@ -584,7 +562,7 @@
   max-width: min(100%, 28ch);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: clamp(24px, min(4.4vw, 6.1dvh), 48px);
+  font-size: clamp(24px, min(4vw, 5.6dvh), 44px);
   font-weight: 610;
   line-height: 1.28;
   letter-spacing: -.025em;
@@ -612,7 +590,7 @@
   max-width: min(100%, 55ch);
   overflow-wrap: anywhere;
   color: var(--study-front-muted, #0B0D10);
-  font-size: clamp(14px, min(1.8vw, 2.7dvh), 20px);
+  font-size: clamp(14px, 1.6vw, 18px);
   font-weight: 450;
   line-height: 1.55;
   white-space: pre-wrap;
@@ -1021,11 +999,6 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 
 @media (max-width: 480px) {
   .study-dialog { --study-gutter: var(--space-3); --study-gap: 12px; }
-  .study-dialog[data-study-mode="cards"] { --study-spacing: clamp(4px, 6dvh - 38px, 12px); }
-  /* Keep the same height budget when the phone header changes rows. */
-  .study-dialog[data-study-mode="cards"][data-card-size="large"] {
-    --study-card-max-height: min(var(--study-large-limit), max(338px, 100dvh - 280px));
-  }
   .study-kicker { display: none; }
   .study-progress { margin-top: var(--space-3); }
   #study-write-form:has(#study-write-single:not([hidden])) { grid-template-rows: auto auto minmax(76px, auto); }
@@ -1099,7 +1072,8 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   }
   /* Keep the three heights close together even with the shorter header. */
   .study-dialog[data-study-mode="cards"] {
-    &[data-card-size="medium"] { --study-card-max-height: clamp(326px, 100dvh - 296px, 384px); }
+    &[data-card-size="medium"] { --study-card-max-height: clamp(316px, 100dvh - 306px, 380px); }
+    &[data-card-size="large"] { --study-card-max-height: max(328px, 100dvh - 280px); }
     .study-mode-switch:has(#study-mode-play:not([hidden])) {
       button { padding-inline: 1px; font-size: clamp(11px, 3.25vw, 13px); letter-spacing: -.02em; }
       svg { display: none; }
