@@ -1,38 +1,64 @@
 // The night sky behind the loading and sign-in screens. A band of stars turns
-// slowly around an arc. Moving the pointer smears it, then it flows back.
+// slowly around an arc, with small flashcards drifting in it. Moving the
+// pointer smears both, then they flow back.
 const vertexSource = `
 attribute vec2 position;
 attribute float size;
 attribute vec4 color;
+attribute vec3 card; // kind (0 star, 1 card, 2 card with the L), angle, turn
 uniform vec2 resolution;
 varying vec4 tint;
+varying vec3 shape;
+varying float pixels;
 void main() {
   vec2 clip = position / resolution * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
   gl_PointSize = size;
   tint = color;
+  shape = card;
+  pixels = size;
 }`;
 const fragmentSource = `
-precision mediump float;
+precision highp float;
 uniform float streak;
 varying vec4 tint;
+varying vec3 shape;
+varying float pixels;
+float box(vec2 p, vec2 half_, float radius) {
+  vec2 q = abs(p) - half_ + radius;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
 void main() {
-  float light = 1.0;
-  if (streak < 0.5) {
-    float d = length(gl_PointCoord - 0.5) * 2.0;
-    float core = smoothstep(0.5, 0.05, d) * 1.25;
-    float halo = pow(max(0.0, 1.0 - d), 2.6) * 0.5;
-    light = core + halo;
+  if (streak > 0.5) { gl_FragColor = vec4(tint.rgb * tint.a, tint.a); return; }
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  if (shape.x < 0.5) {
+    // A sharp point with very little bloom, like a photographed star.
+    float d = length(p);
+    float light = min(1.0, smoothstep(0.5, 0.08, d) + pow(max(0.0, 1.0 - d), 3.0) * 0.22) * tint.a;
+    gl_FragColor = vec4(tint.rgb * light, light);
+    return;
   }
-  // Premultiplied light: where a star does not shine, the sky stays untouched.
-  vec3 glow = min(tint.rgb * tint.a * light, 1.0);
-  gl_FragColor = vec4(glow, max(glow.r, max(glow.g, glow.b)));
+  float c = cos(shape.y), s = sin(shape.y);
+  p = vec2(c * p.x + s * p.y, c * p.y - s * p.x);
+  // Turning around the long axis narrows the card and dims its face.
+  float open = max(0.07, abs(shape.z));
+  float soft = 2.2 / pixels;
+  vec2 q = vec2(p.x / open, p.y);
+  float edge = box(vec2(p.x, p.y), vec2(0.5 * open, 0.68), 0.14 * open);
+  float cover = smoothstep(soft, -soft, edge) * tint.a;
+  vec3 face = tint.rgb * (0.62 + 0.38 * open);
+  if (shape.x > 1.5 && shape.z > 0.0) {
+    float stem = box(q - vec2(-0.12, -0.04), vec2(0.07, 0.34), 0.02);
+    float foot = box(q - vec2(0.05, 0.27), vec2(0.23, 0.07), 0.02);
+    face = mix(face, vec3(0.40, 0.92, 0.93), smoothstep(soft, -soft, min(stem, foot)));
+  }
+  gl_FragColor = vec4(face * cover, cover);
 }`;
 
-const palette = [
-  [.45, .69, 1], [.45, .69, 1], [.58, .78, 1], [.7, .85, 1], [.92, .96, 1], [.92, .96, 1],
-  [1, .76, .56], [.4, .92, .93]
-];
+// Real stars are mostly white; only a few lean blue or warm.
+const starColors = [[1, 1, 1], [.93, .96, 1], [.86, .92, 1], [.74, .85, 1], [1, .95, .88], [1, .86, .7]];
+// The three cards of the logo: paper, blue and ink.
+const cardColors = [[.91, .93, .95], [.42, .76, .89], [.12, .17, .21]];
 export const spread = 1.5;
 
 // Repeatable positions: the sky looks the same on every visit.
@@ -47,19 +73,30 @@ function randomSource(seed) {
 
 export function createStars(count, seed = 63) {
   const random = randomSource(seed);
+  const cards = Math.round(8 + count / 500);
+  // Uneven drifts and gaps keep the band from looking like an even pattern.
+  const drift = angle => .5 + .28 * Math.sin(angle * 5.1 + 1.3) + .22 * Math.sin(angle * 11.7 + 4);
   return Array.from({ length: count }, (_, index) => {
-    const bright = index % 75 === 0;
-    const outside = random() < .035;
+    const card = index >= count - cards;
+    let angle = (random() * 2 - 1) * spread;
+    for (let tries = 0; !card && tries < 3 && random() > .3 + drift(angle); tries++) angle = (random() * 2 - 1) * spread;
+    if (card) angle = ((index - count + cards + .2 + random() * .6) / cards * 2 - 1) * spread;
+    const outside = random() < .05;
     // Dense along the rim, thinning out towards the centre.
-    const depth = outside ? -random() * .2 : Math.min(.95, -Math.log(1 - random() * .985) * .15 + (random() - .5) * .025);
+    const depth = outside ? -random() * .3
+      : Math.min(.95, -Math.log(1 - random() * .985) * (.09 + .08 * drift(angle + 2)) + (random() - .5) * .03);
+    // Many faint stars, very few bright ones.
+    const magnitude = random() ** 7;
+    const color = [0, 0, 1, 1, 2][index % 5];
     return {
-      angle: (random() * 2 - 1) * spread,
-      depth,
-      size: bright ? 12 + random() * 14 : 2 + random() ** 3 * 4,
-      light: bright ? 1 : (.45 + random() * .55) * (1 - Math.max(0, depth) * .75),
-      color: bright && random() < .5 ? palette[6] : palette[Math.floor(random() * palette.length)],
+      angle, card: card ? (color === 2 ? 2 : 1) : 0,
+      depth: card ? random() * .3 : depth,
+      size: card ? 15 + random() ** 2 * 27 : 1.7 + random() * 1.3 + magnitude * 5,
+      light: card ? 1 : Math.min(1, .32 + random() * .5 + magnitude) * (1 - Math.max(0, depth) * .7),
+      color: card ? cardColors[color] : starColors[Math.floor(random() ** 1.5 * starColors.length)],
       phase: random() * 6.283,
-      speed: .5 + random() * 1.6,
+      speed: .4 + random() * 1.2,
+      tilt: (random() - .5) * 1.5, turn: 0,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
   });
@@ -74,6 +111,15 @@ export function smear(star, x, y, pointer, radius) {
   const away = 26 * pull / (distance + 12);
   star.vx += (pointer.vx * .34 + ox * away * .12) * pull;
   star.vy += (pointer.vy * .34 + oy * away * .12) * pull;
+}
+
+// Turning the sample card sends one soft ring outwards through the sky.
+export function ripple(star, x, y, wave, reach, step) {
+  const ox = x - wave.x, oy = y - wave.y;
+  const distance = Math.hypot(ox, oy) || 1;
+  const push = Math.max(0, 1 - Math.abs(distance - reach) / 70) * Math.max(0, 1 - reach / 900) * 1.1 * step;
+  star.vx += ox / distance * push;
+  star.vy += oy / distance * push;
 }
 
 // step = 1 at 60 Hz. A soft spring lets the smear linger before it closes.
@@ -119,14 +165,18 @@ export function bindStarfield(sky, screens) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, powerPreference: 'low-power' });
   if (!gl) return;
 
-  const stride = 7;
+  const stride = 10;
+  const waves = [];
   let program, uniforms, stars = [], points, streaks;
-  let width = 0, height = 0, scale = 1, apex = 0;
+  let width = 0, height = 0, scale = 1, apex = 0, middle = 0;
   const words = screens.flatMap(screen => [...screen.querySelectorAll(
-    '.brand-copy, .auth-copy, .auth-preview-heading, .boot-panel h1, .auth-loading, .auth-legal-links'
+    '.brand-copy, .auth-copy, .boot-panel h1, .auth-loading, .auth-legal-links'
   )]);
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  let texts = [], frames = 0;
+  // Cards also keep clear of controls, so none peeks out from behind one.
+  const controls = screens.flatMap(screen => [...screen.querySelectorAll('.google-button, .auth-preview-stack')]);
+  const boxes = elements => elements.map(element => element.getBoundingClientRect()).filter(box => box.width);
+  let texts = [], obstacles = [], frames = 0;
   let frame = 0, last = 0, time = 0, started = 0, stopTimer = 0;
   const pointer = { x: 0, y: 0, vx: 0, vy: 0, moved: false, known: false };
 
@@ -136,7 +186,7 @@ export function bindStarfield(sky, screens) {
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     let offset = 0;
-    for (const [name, length] of [['position', 2], ['size', 1], ['color', 4]]) {
+    for (const [name, length] of [['position', 2], ['size', 1], ['color', 4], ['card', 3]]) {
       const location = gl.getAttribLocation(program, name);
       gl.enableVertexAttribArray(location);
       gl.vertexAttribPointer(location, length, gl.FLOAT, false, stride * 4, offset * 4);
@@ -144,7 +194,7 @@ export function bindStarfield(sky, screens) {
     }
     uniforms = { resolution: gl.getUniformLocation(program, 'resolution'), streak: gl.getUniformLocation(program, 'streak') };
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return true;
   }
 
@@ -156,7 +206,7 @@ export function bindStarfield(sky, screens) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const count = Math.round(Math.min(7000, Math.max(2600, width * height / 180)));
+    const count = Math.round(Math.min(7000, Math.max(3400, width * height / 170)));
     if (stars.length !== count) {
       stars = createStars(count);
       points = new Float32Array(count * stride);
@@ -164,17 +214,22 @@ export function bindStarfield(sky, screens) {
     }
   }
 
-  function write(target, at, x, y, size, color, alpha) {
+  function write(target, at, x, y, size, color, alpha, kind = 0, angle = 0, turn = 1) {
     target[at] = x * scale; target[at + 1] = y * scale; target[at + 2] = size * scale;
     target[at + 3] = color[0]; target[at + 4] = color[1]; target[at + 5] = color[2]; target[at + 6] = alpha;
+    target[at + 7] = kind; target[at + 8] = angle; target[at + 9] = turn;
   }
 
   function draw(step) {
     const still = reduced.matches;
-    // CSS raises the guiding star for sign-in. The arc travels with it.
+    // CSS moves the guiding star between the screens. The arc travels with it.
     apex = guide.offsetTop;
-    if (frames++ % 20 === 0) texts = words.map(word => word.getBoundingClientRect()).filter(box => box.width);
-    const rx = Math.max(width * .6, 330), ry = Math.max(height * .8, rx * .7);
+    middle = guide.offsetLeft;
+    if (frames++ % 20 === 0) {
+      texts = boxes(words);
+      obstacles = [...texts, ...boxes(controls)];
+    }
+    const rx = Math.max(width * .62, 330), ry = Math.max(height * .8, rx * .7);
     const reveal = still ? 9 : (performance.now() - started) / 700;
     const radius = Math.min(150, 70 + width * .07);
     let trails = 0;
@@ -183,25 +238,30 @@ export function bindStarfield(sky, screens) {
       let angle = star.angle + time * .012;
       angle = ((angle + spread) % (spread * 2) + spread * 2) % (spread * 2) - spread;
       const reach = 1 - star.depth;
-      const x = width / 2 + rx * reach * Math.sin(angle);
+      const x = middle + rx * reach * Math.sin(angle);
       const y = apex + ry - ry * reach * Math.cos(angle);
       if (pointer.moved) smear(star, x + star.dx, y + star.dy, pointer, radius);
+      for (const wave of waves) ripple(star, x + star.dx, y + star.dy, wave, (time - wave.start) * 620, step);
       settle(star, step);
       const px = x + star.dx, py = y + star.dy;
       const edge = Math.min(1, (spread - Math.abs(angle)) * 5);
       const floor = Math.min(1, Math.max(0, (height * 1.02 - py) / (height * .35)));
       const shown = Math.min(1, Math.max(0, reveal - (angle + spread) / (spread * 2)));
-      const twinkle = still ? 1 : .78 + .22 * Math.sin(time * star.speed + star.phase);
-      const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts);
-      write(points, i * stride, px, py, star.size * 1.7, star.color, alpha);
+      const twinkle = still || star.card ? 1 : .78 + .22 * Math.sin(time * star.speed + star.phase);
+      const alpha = star.light * edge * floor * shown * twinkle * (star.card ? Math.max(0, brightnessAt(px, py, obstacles, 44) * 1.17 - .17) : brightnessAt(px, py, texts));
       const speed = Math.hypot(star.vx, star.vy);
-      if (speed > .6 && alpha > .05) {
+      // Cards tumble faster while they are being swept along.
+      star.turn += (star.vx * .035) * step;
+      write(points, i * stride, px, py, star.size * (star.card ? 1.45 : 1.7), star.color, alpha, star.card,
+        star.tilt + star.dx * .004, Math.cos(star.phase * .12 + star.turn + (still ? 0 : Math.sin(time * star.speed * .5 + star.phase) * .8)));
+      if (!star.card && speed > .6 && alpha > .05) {
         const length = Math.min(9, 34 / speed);
         write(streaks, trails++ * stride, px, py, 1, star.color, alpha * .5);
         write(streaks, trails++ * stride, px - star.vx * length, py - star.vy * length, 1, star.color, 0);
       }
     }
     pointer.moved = false;
+    while (waves.length && time - waves[0].start > 1.5) waves.shift();
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
@@ -244,7 +304,7 @@ export function bindStarfield(sky, screens) {
   function update() {
     // After the saved appearance has set its own browser bar colour.
     setTimeout(() => {
-      themeColor?.setAttribute('content', isActive() ? '#02040a'
+      themeColor?.setAttribute('content', isActive() ? '#05070b'
         : getComputedStyle(document.documentElement).getPropertyValue('--background').trim());
     });
     if (isActive()) start();
@@ -275,6 +335,11 @@ export function bindStarfield(sky, screens) {
   addEventListener('pointermove', event => {
     if (event.pointerType !== 'touch') move(event.clientX, event.clientY);
   }, { passive: true });
+  document.querySelector('#auth-preview-toggle')?.addEventListener('click', event => {
+    if (!frame || reduced.matches) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    waves.push({ x: box.left + box.width / 2, y: box.top + box.height / 2, start: time });
+  });
   // Touch events continue while the page scrolls; pointer events would stop.
   addEventListener('touchstart', () => { pointer.known = false; }, { passive: true });
   addEventListener('touchmove', event => move(event.touches[0].clientX, event.touches[0].clientY), { passive: true });

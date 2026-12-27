@@ -1,34 +1,34 @@
 /* Loading and sign-in share one night sky in both appearances. app.css gives
-   .auth-screen the dark tokens; starfield.mjs draws the stars. */
+   .auth-screen the dark tokens; starfield.mjs draws the stars and cards. */
 .sky {
-  --sky-apex: 21%;
+  --sky-x: 50%;
+  --sky-apex: 38%;
   position: fixed;
   z-index: 0;
   inset: 0;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 85% 42% at 50% 34%, #0c2747 0%, transparent 100%),
-    linear-gradient(#02040a, #030a15 45%, #041222 78%, #02040a);
+  background: #05070b;
   pointer-events: none;
 }
 .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* The guiding star on top of the arc. Its box is a point at the apex. */
-.sky-star { position: absolute; left: 50%; top: var(--sky-apex); width: 0; height: 0; }
+/* The guiding star on top of the arc. Its box is a point at the apex. While
+   the app loads it shines from behind the logo. */
+.sky-star { position: absolute; left: var(--sky-x); top: var(--sky-apex); width: 0; height: 0; }
 .sky-star::before, .sky-star::after { content: ""; position: absolute; translate: -50% -50%; }
 .sky-star::before {
-  width: 340px;
-  height: 340px;
-  background: radial-gradient(closest-side, #fff 0 3.2%, #cfe9ff 5%, #5cb0fa80 10%, #2b86e04d 25%, #1b62b824 52%, transparent);
+  width: 150px;
+  height: 150px;
+  background: radial-gradient(closest-side, #fff 0 4%, #e9f1fa99 8%, #b9cbe033 20%, #9fb4cc12 48%, transparent);
 }
 .sky-star::after {
-  width: 260px;
-  height: 260px;
+  width: 190px;
+  height: 190px;
   background:
-    radial-gradient(closest-side, #fff 12%, #6cb8ff66 45%, transparent) center / 2px 100% no-repeat,
-    radial-gradient(closest-side, #fff 12%, #6cb8ff55 45%, transparent) center / 100% 2px no-repeat;
+    radial-gradient(closest-side, #fff, #dfe9f540 40%, transparent) center / 1px 100% no-repeat,
+    radial-gradient(closest-side, #fff, #dfe9f540 40%, transparent) center / 100% 1px no-repeat;
 }
 body .auth-screen { z-index: 1; background: transparent; color: var(--text); }
-html:has(.auth-screen:not([hidden])), html:has(.auth-screen:not([hidden])) body { background: #02040a; }
+html:has(.auth-screen:not([hidden])), html:has(.auth-screen:not([hidden])) body { background: #05070b; }
 /* Smearing with a pressed mouse button must not select the text. */
 .auth-screen { -webkit-user-select: none; user-select: none; }
 .auth-screen .auth-error { -webkit-user-select: text; user-select: text; }
@@ -36,34 +36,56 @@ html:has(.auth-screen:not([hidden])), html:has(.auth-screen:not([hidden])) body 
 /* The sky only leaves once the library is ready underneath. */
 body:has(#app-shell:not([hidden])) .sky { z-index: 20; opacity: 0; visibility: hidden; }
 
-#boot-screen .boot-panel { gap: 8px; }
-#boot-screen .boot-panel h1 { font-size: clamp(30px, 6vw, 44px); letter-spacing: -.045em; }
-#boot-screen .auth-loading { font-size: 15px; color: #b9c6d8; }
+/* The middle of the logo sits exactly on the apex. */
+body #boot-screen {
+  --logo: clamp(108px, min(31vw, 25svh), 136px);
+  place-items: start center;
+  padding-top: calc(38svh - var(--logo) / 2);
+}
+#boot-screen .boot-logo { width: var(--logo); max-width: none; }
+#boot-screen .boot-panel { gap: 4px; }
+#boot-screen .boot-panel h1 { margin-top: 10px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+#boot-screen .auth-loading { font-size: 15px; color: #a5adb8; }
 
 /* Sign-in stands directly in the sky instead of inside a box. */
 #auth-screen .auth-login { border-color: transparent; background: none; box-shadow: none; }
 #auth-screen .auth-login::before, #auth-screen .auth-login::after { display: none; }
-#auth-screen .auth-sign-in, #auth-screen .auth-preview { position: relative; }
 #auth-screen .auth-preview { border: 0; background: none; }
-#auth-screen .auth-description { color: #c3cedd; }
-#auth-screen .auth-legal-links a { color: #b3bfcf; }
-#auth-screen .auth-login > .consent-banner { border: 1px solid #ffffff1f; border-radius: var(--radius-card); background: #0a1422e6; }
+#auth-screen .auth-wordmark { gap: 10px; }
+#auth-screen .auth-wordmark .brand-name { font-size: 16px; font-weight: 550; letter-spacing: -.01em; }
+#auth-screen .auth-wordmark img { width: 32px; height: 32px; }
+#auth-screen .auth-copy h1 { font-weight: 600; letter-spacing: -.03em; }
+#auth-screen .auth-description { color: #b4bbc5; }
+#auth-screen .google-button { border-color: transparent; background: #fff; font-size: 15px; font-weight: 550; }
+#auth-screen .auth-legal-links a { color: #969eaa; }
+#auth-screen .auth-login > .consent-banner { border: 1px solid #ffffff1a; border-radius: var(--radius-card); background: #0d1015; }
+
+/* The sample is a plain card on the two others of the logo. */
+#auth-screen .auth-preview-face { background-image: none; box-shadow: none; border-color: transparent; }
+#auth-screen .auth-preview-stack::before { inset: 0; border: 0; background: #e8eef3; transform: translate(-9px, 4px) rotate(-5deg); }
+#auth-screen .auth-preview-stack::after { inset: 0; border: 0; background: #1d2831; transform: translate(9px, 5px) rotate(3.5deg); }
 
 @media (min-width: 761px) and (min-height: 640px) {
-  #auth-screen .auth-copy h1 { font-size: 52px; line-height: 1.04; }
+  #auth-screen .auth-login { width: min(100%, 1040px); grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  #auth-screen .auth-copy { margin: 44px 0 32px; }
+  #auth-screen .auth-copy h1 { max-width: none; font-size: clamp(40px, 4.4vw, 58px); line-height: 1.04; }
+  #auth-screen .auth-description { max-width: 38ch; margin-top: 16px; font-size: 17px; }
+  #auth-screen .google-button { width: auto; min-width: 264px; padding-inline: 24px; }
+  #auth-screen .auth-preview-stack { width: min(100%, 380px); }
+  #auth-screen .auth-preview-face { min-height: 236px; padding: 18px 20px; }
+  #auth-screen .auth-preview-face strong { font-size: 34px; letter-spacing: -.025em; }
+  /* The arc rises off-centre, above the sample card. */
+  body:has(#auth-screen:not([hidden])) .sky { --sky-x: 68%; --sky-apex: 15%; }
 }
-/* One column: the guiding star rises above the wordmark. */
-@media (max-width: 680px), (max-height: 600px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); }
+/* One column or little height: the star stays clear of the wordmark. */
+@media (max-width: 760px), (max-height: 639px) {
+  body:has(#auth-screen:not([hidden])) .sky { --sky-x: 78%; --sky-apex: max(5%, env(safe-area-inset-top)); }
   /* The privacy choice moves the wordmark up to where the star would be. */
   body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sky-star { transition: top 900ms var(--motion-ease-out); }
+  .sky-star { transition: top 1100ms cubic-bezier(.6, 0, .15, 1), left 1100ms cubic-bezier(.6, 0, .15, 1); }
   .sky { transition: opacity 320ms ease-out, visibility 0s 320ms; }
-  .sky-star::before { animation: sky-breathe 3.2s ease-in-out infinite alternate; }
-  .sky-star::after { animation: sky-breathe 2.1s ease-in-out infinite alternate-reverse; }
 }
-@keyframes sky-breathe { from { scale: .94; opacity: .9; } to { scale: 1.06; opacity: 1; } }
 @media (forced-colors: active) { .sky { display: none; } }
