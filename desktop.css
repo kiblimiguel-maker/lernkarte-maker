@@ -56,13 +56,19 @@
    place when the mode changes. */
 @media (min-width: 821px) and (min-height: 621px) {
   .study-dialog[data-study-mode="write"] {
+    --study-spacing: clamp(6px, 6dvh - 38px, 16px);
+    --study-top-inset: calc(var(--study-spacing) + 2px);
+    --study-bottom-inset: calc(var(--study-spacing) / 2);
+    --study-gap: calc(var(--study-spacing) + 5px);
     --study-frame-height: min(var(--study-card-max-height), var(--study-stage-height, 100dvh) - 2 * var(--study-gap));
     --study-card-width: min(100%, max(580px, var(--study-frame-height) * 1.62));
     grid-template-rows: auto 1fr minmax(min-content, calc(var(--study-card-max-height) + 2 * var(--study-gap))) 1fr auto;
     .study-top { min-height: 58px; }
+    .study-progress { margin-top: var(--study-spacing); row-gap: var(--space-1); min-height: calc(1lh + var(--space-1) + 5px); }
+    .study-foot { padding-top: var(--study-bottom-inset); }
   }
-  .study-dialog[data-study-mode="write"][data-card-size="compact"] { --study-card-max-height: clamp(304px, 61vw, 412px); }
-  .study-dialog[data-study-mode="write"][data-card-size="medium"] { --study-card-max-height: clamp(374px, 61vw, 446px); }
+  .study-dialog[data-study-mode="write"][data-card-size="compact"] { --study-card-max-height: min(clamp(314px, 63vw, 460px), max(412px, 61dvh)); }
+  .study-dialog[data-study-mode="write"][data-card-size="medium"] { --study-card-max-height: min(clamp(384px, 68vw, 512px), max(446px, 65dvh)); }
 }
 @media (min-width: 1200px) and (min-height: 501px) {
   .app-shell { --sidebar-width: 256px; }
