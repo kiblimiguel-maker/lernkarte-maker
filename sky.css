@@ -55,6 +55,8 @@ body:has(#app-shell:not([hidden])) .sky { z-index: 20; opacity: 0; visibility: h
 /* One column: the guiding star rises above the wordmark. */
 @media (max-width: 680px), (max-height: 600px) {
   body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); }
+  /* The privacy choice moves the wordmark up to where the star would be. */
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
