@@ -1,4 +1,5 @@
 import './touch-input.mjs';
+import './starfield.mjs';
 import { isSupabaseConfigured, supabase, supabaseAuthStorageKey } from './supabaseClient.js';
 import { createAuthLifecycle } from './auth-lifecycle.mjs';
 import { getAppAppearance } from './appearance.mjs';
