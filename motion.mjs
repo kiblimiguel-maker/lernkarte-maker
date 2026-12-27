@@ -5,7 +5,7 @@ const active = new Map();
 const easeOut = 'cubic-bezier(.22,.72,.26,1)';
 const spring = 'cubic-bezier(.24,1.38,.35,1)';
 export const motion = Object.freeze({
-  state: 165, switch: 210, page: 230, shared: 285, settle: 260,
+  state: 165, switch: 210, page: 230, shared: 285, settle: 260, changed: 1100,
   easeOut, spring, decelerate: 'cubic-bezier(.2,.83,.27,1)'
 });
 

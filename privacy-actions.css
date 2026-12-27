@@ -1,5 +1,5 @@
 .settings-legal,.settings-account { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
-.settings-legal h3,.settings-account h3 { margin: 0 0 12px; font-size: 15px; font-weight: 620; }
+.settings-legal h3,.settings-account h3 { margin: 0 0 12px; font-size: 15px; font-weight: var(--weight-heading); }
 .settings-link-list { border: 1px solid var(--line); border-radius: var(--radius-segment); overflow: hidden; }
 .settings-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0; padding: 12px 14px; border: 0; border-radius: 0; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .settings-link+.settings-link { border-top: 1px solid var(--line); }
@@ -13,8 +13,9 @@
 .privacy-account-dialog input { text-transform: none; }
 .privacy-account-dialog .danger-button { color: var(--danger); border-color: var(--danger); background: var(--danger-surface); }
 .auth-legal-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 16px; }
-.auth-legal-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; font-size: 12px; overflow-wrap: anywhere; }
+.auth-legal-links a { display: inline-flex; align-items: center; min-height: 36px; color: var(--muted); text-decoration: none; font-size: var(--type-caption); overflow-wrap: anywhere; }
 .auth-legal-links a:is(:active, :focus-visible) { color: var(--accent-text); }
+@media (min-height:600px) and (pointer:coarse), (min-height:600px) and (max-width:760px) { .auth-legal-links a { min-height: 44px; } }
 @media (hover:hover) and (pointer:fine) {
   .auth-legal-links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
   .settings-link:hover { background: var(--surface-hover); }

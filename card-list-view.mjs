@@ -24,7 +24,7 @@ export function createCardList({cardSideMarkup,save,editCard,deleteCard,openClea
     return `<div class="card-list-toolbar">
       <label class="card-search">${searchIcon}<span class="sr-only">Lernkarten durchsuchen</span><input type="search" id="card-search" placeholder="Karten durchsuchen" value="${esc(query)}"></label>
       <span class="card-list-count" role="status">${pageCount(page)}</span>
-      <button type="button" class="quiet-button" id="clear-cards" aria-haspopup="dialog" aria-controls="clear-cards-dialog">${trashIcon}Alle Karten löschen</button>
+      <button type="button" class="quiet-button" id="clear-cards" aria-haspopup="dialog" aria-controls="clear-cards-dialog" title="Alle Karten löschen">${trashIcon}<span>Alle Karten löschen</span></button>
     </div><div id="card-list-results">${cardRows(page,cards)}</div><span id="card-move-status" class="sr-only" role="status"></span>`;
   }
   function cardRow(card,cards){
