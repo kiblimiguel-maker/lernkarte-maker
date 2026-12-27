@@ -630,6 +630,26 @@ async function verifyGuide(page,viewport,noOverflow){
       readText:async()=>copied
     }});
   });
+  // The selection is a slider: it follows the pointer, stops at both ends,
+  // settles on the nearest format and does not click the tab it ends over.
+  const track=guide.locator('.guide-tabs');
+  await track.scrollIntoViewIfNeeded();
+  const cells=await Promise.all(tabs.map(tab=>tab.boundingBox()));
+  assert.equal(new Set(cells.map(cell=>Math.round(cell.y))).size,1,'All formats share one row.');
+  const middle=cells[0].y+cells[0].height/2, centre=index=>cells[index].x+cells[index].width/2;
+  const slide=async(from,to,expected)=>{
+    await page.mouse.move(from,middle);await page.mouse.down();
+    await page.mouse.move((from+to)/2,middle,{steps:4});await page.mouse.move(to,middle,{steps:4});
+    assert.equal(await track.evaluate(el=>el.classList.contains('is-sliding')),true);
+    await page.mouse.up();
+    assert.equal(await track.evaluate(el=>el.classList.contains('is-sliding')||!!el.style.getPropertyValue('--from')),false);
+    assert.equal(await tabs[expected].getAttribute('aria-selected'),'true');
+    assert.equal(await panel.getAttribute('id'),await tabs[expected].getAttribute('aria-controls'));
+  };
+  await slide(centre(0),centre(3)-cells[0].width*.3,3);
+  await slide(centre(3),cells[0].x-30,0);
+  await slide(centre(2),centre(4)+cells[4].width,4);
+
   for (const tab of tabs) {
     await tab.click();
     assert.equal(await panel.getAttribute('id'),await tab.getAttribute('aria-controls'));

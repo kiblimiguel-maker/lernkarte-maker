@@ -3,7 +3,7 @@
 .guide-page { min-width: 0; container: guide / inline-size; font-size: 14px; line-height: 1.55; }
 .guide-page > .page-heading { margin-bottom: var(--space-6); }
 .guide-page svg { width: 18px; height: 18px; flex: none; }
-.guide-formats { container: guide-formats / inline-size; }
+.guide-formats { container: guide-formats / inline-size; --pill-radius: 40px; }
 .guide-tabs {
   --columns: 5;
   display: grid;
@@ -13,7 +13,14 @@
   padding: 4px;
   border: 1px solid var(--line);
   background: var(--surface-raised);
-  border-radius: var(--radius-segment);
+  border-radius: calc(var(--pill-radius) + 4px);
+  corner-shape: round;
+  --from: var(--position, 0);
+  --to: calc(var(--position, 0) + 1);
+  /* Sideways movement belongs to the slider, vertical movement to the page. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .guide-tab {
   display: flex;
@@ -29,33 +36,31 @@
   color: var(--muted);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--pill-radius);
+  corner-shape: round;
 }
 .guide-tab-compact { display: none; }
-.guide-tab[aria-selected="true"] { font-weight: var(--weight-heading); color: var(--accent-text); }
-.guide-tabs::before {
-  content: "";
+.guide-tab-compact span + span::before { content: "· "; }
+/* The pill is a second, bright set of the same labels. Only the part between
+   --from and --to shows, so a label changes colour exactly at its edge. */
+@property --from { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --to { syntax: "<number>"; inherits: true; initial-value: 1; }
+@property --pill-gap { syntax: "<length>"; inherits: true; initial-value: 4px; }
+.guide-pill {
   position: absolute;
-  z-index: -1;
-  inset: 4px auto 4px 4px;
-  /* Subtract the 1px border and 4px padding on each side. The column
-     offset stays fixed as the mobile highlight changes width. */
-  --tab-width: calc((100cqi - 10px) / var(--columns));
-  width: var(--tab-width);
-  border: 1px solid var(--line);
-  box-sizing: border-box;
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  box-shadow: 0 1px 4px #0002;
+  inset: 0 4px;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  background: #FFFFFF;
+  pointer-events: none;
+  clip-path: inset(var(--pill-gap) calc(100% - var(--to) * 100% / var(--columns)) var(--pill-gap) calc(var(--from) * 100% / var(--columns)) round var(--pill-radius));
 }
-:root[data-appearance="dark"] .guide-tabs::before {
-  background: var(--accent-subtle);
-  border-color: var(--accent-border);
-}
-.guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"])::before { transform: translateX(100%); }
-.guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translateX(200%); }
-.guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translateX(300%); }
-.guide-tabs:has(#guide-tab-english-verbs[aria-selected="true"])::before { transform: translateX(400%); }
+.guide-pill .guide-tab { color: #14181F; }
+:root[data-appearance="dark"] .guide-pill { background: #E4E9F1; }
+.guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"]) { --position: 1; }
+.guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"]) { --position: 2; }
+.guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"]) { --position: 3; }
+.guide-tabs:has(#guide-tab-english-verbs[aria-selected="true"]) { --position: 4; }
 @container guide-formats (max-width: 960px) {
   .guide-tab-full { display: none; }
   .guide-tab-compact { display: block; }
@@ -64,20 +69,17 @@
   .guide-tab { padding-inline: 3px; }
   .guide-tab svg { display: none; }
 }
+/* Phones keep one row: the language stands above the kind of card. */
 @container guide-formats (width < 480px) {
-  .guide-tabs { --columns: 2; grid-auto-rows: 1fr; }
-  #guide-tab-learning-goals { grid-column: 1 / -1; }
-  #guide-tab-learning-goals .guide-tab-full { display: block; }
-  #guide-tab-learning-goals .guide-tab-compact { display: none; }
-  .guide-tabs::before { height: calc((100% - 8px) / 3); }
-  .guide-tabs:has(#guide-tab-learning-goals[aria-selected="true"])::before { width: calc(100% - 8px); }
-  .guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"])::before { transform: translateY(100%); }
-  .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"])::before { transform: translate(var(--tab-width), 100%); }
-  .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"])::before { transform: translateY(200%); }
-  .guide-tabs:has(#guide-tab-english-verbs[aria-selected="true"])::before { transform: translate(var(--tab-width), 200%); }
-}
-@container guide-formats (max-width: 290px) {
+  /* Narrow segments would turn a full pill into an egg. */
+  .guide-tabs { --pill-radius: 19px; }
+  .guide-tab { flex-direction: column; min-height: 52px; padding-inline: 0; font-size: var(--type-caption); line-height: 1.25; }
   .guide-tab svg { display: none; }
+  .guide-tab-compact { display: grid; justify-items: center; }
+  .guide-tab-compact span + span::before { content: none; }
+}
+@container guide-formats (width < 300px) {
+  .guide-tab { font-size: 11px; letter-spacing: -.02em; }
 }
 
 .guide-panel {
@@ -457,9 +459,11 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   font: inherit;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .guide-tabs::before {
-    transition: transform var(--motion-settle) var(--motion-ease-out), width var(--motion-settle) var(--motion-ease-out);
-  }
+  .guide-tabs { transition: --from 380ms var(--glide), --to 290ms var(--glide), --pill-gap var(--motion-settle) var(--motion-spring); --glide: cubic-bezier(.3,.7,.2,1); }
+  .guide-tabs.is-leftward { transition-duration: 290ms, 380ms, var(--motion-settle); }
+  /* While held, the pill fills the track and its trailing end follows softly. */
+  .guide-tabs.is-sliding { --pill-gap: 1px; transition-duration: 150ms, 50ms, var(--motion-settle); }
+  .guide-tabs.is-sliding.is-leftward { transition-duration: 50ms, 150ms, var(--motion-settle); }
   .guide-card {
     --half-turn: calc(var(--study-flip-duration) / 2);
     transform: rotateY(0deg);
@@ -483,10 +487,12 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 }
 @media (hover: hover) {
   .guide-tab:not([aria-selected="true"]):hover { color: var(--text); }
+  .guide-tab[aria-selected="true"] { cursor: grab; }
+  .guide-tabs.is-sliding, .guide-tabs.is-sliding .guide-tab { cursor: grabbing; }
   .guide-disclosure summary:hover { color: var(--accent-text); }
 }
 @media (forced-colors: active) {
-  .guide-tabs::before, .guide-card-pair::before { display: none; }
+  .guide-pill, .guide-card-pair::before { display: none; }
   .guide-tab[aria-selected="true"] { box-shadow: none; border: 2px solid Highlight; }
   .guide-card { border: 1px solid ButtonText; }
 }

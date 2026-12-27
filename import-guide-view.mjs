@@ -114,23 +114,23 @@ function vocabularyExample(source, language) {
 export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learningGoalExample }) {
   const formats = [
     {
-      id: 'learning-goals', label: 'Lernziele & Stichpunkte', compact: 'Lernziele', symbol: 'goals',
+      id: 'learning-goals', label: 'Lernziele & Stichpunkte', compact: ['Lernziele'], symbol: 'goals',
       source: learningGoalExample.source, card: learningGoalExample, prompt: learningGoalPrompt,
     },
     {
-      id: 'vocabulary', label: 'Französische Vokabeln', compact: 'FR · Vokabeln', symbol: 'vocabulary',
+      id: 'vocabulary', label: 'Französische Vokabeln', compact: ['FR', 'Vokabeln'], symbol: 'vocabulary',
       ...vocabularyExample(importGuideExamples[3], 'fr'), prompt: frenchImportPrompt,
     },
     {
-      id: 'french-verbs', label: 'Französische Verben', compact: 'FR · Verben', symbol: 'verbs',
+      id: 'french-verbs', label: 'Französische Verben', compact: ['FR', 'Verben'], symbol: 'verbs',
       source: frenchVerbExample, card: parseFrenchVerbImport(frenchVerbExample).rows[0], prompt: frenchVerbPrompt,
     },
     {
-      id: 'english-vocabulary', label: 'Englische Vokabeln', compact: 'EN · Vokabeln', symbol: 'book',
+      id: 'english-vocabulary', label: 'Englische Vokabeln', compact: ['EN', 'Vokabeln'], symbol: 'book',
       ...vocabularyExample(englishImportExamples[0], 'en'), prompt: englishImportPrompt,
     },
     {
-      id: 'english-verbs', label: 'Englische Verben', compact: 'EN · Verben', symbol: 'verbs',
+      id: 'english-verbs', label: 'Englische Verben', compact: ['EN', 'Verben'], symbol: 'verbs',
       source: englishVerbExample, card: parseEnglishVerbImport(englishVerbExample).rows[0], prompt: englishVerbPrompt,
     },
   ];
@@ -146,8 +146,9 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
         <div class="guide-tabs" role="tablist" aria-label="Kartentyp wählen">
           ${formats.map(({ id, label, compact, symbol }, index) => `
             <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
-              ${icon(symbol)}<span class="guide-tab-full">${label}</span><span class="guide-tab-compact">${compact}</span>
+              ${tabFace(label, compact, symbol)}
             </button>`).join('')}
+          <div class="guide-pill" aria-hidden="true">${formats.map(({ label, compact, symbol }) => `<div class="guide-tab">${tabFace(label, compact, symbol)}</div>`).join('')}</div>
         </div>
       </div>
       ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}
@@ -234,11 +235,66 @@ function bindGuideVideos(root) {
   });
 }
 
+const tabFace = (label, compact, symbol) => `${icon(symbol)}<span class="guide-tab-full">${label}</span><span class="guide-tab-compact">${compact.map(part => `<span>${part}</span>`).join(' ')}</span>`;
+
+// The selection works like a slider: press anywhere on the track, move
+// sideways, and the thumb follows until it settles on the nearest format.
+// A press without movement stays an ordinary click on that tab.
+function bindGuideSlider(track, tabs, selectTab) {
+  let press = null, slid = false;
+  track.addEventListener('pointerdown', event => {
+    slid = false;
+    if (press || event.button !== 0 || !event.isPrimary) return;
+    const origin = tabs[0].getBoundingClientRect();
+    const current = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+    const at = event.clientX - origin.left, start = current * origin.width;
+    const onThumb = at >= start && at <= start + origin.width;
+    press = { id: event.pointerId, x: event.clientX, left: origin.left, width: origin.width, current,
+      grip: onThumb ? at - start : origin.width / 2 };
+  });
+  track.addEventListener('pointermove', event => {
+    if (press?.id !== event.pointerId) return;
+    if (!slid) {
+      if (Math.abs(event.clientX - press.x) < 5) return;
+      slid = true;
+      track.setPointerCapture(event.pointerId);
+      track.classList.add('is-sliding');
+    }
+    const end = press.width * (tabs.length - 1);
+    const left = Math.max(0, Math.min(end, event.clientX - press.left - press.grip));
+    track.style.setProperty('--from', left / press.width);
+    track.style.setProperty('--to', left / press.width + 1);
+    const nearest = Math.round(left / press.width);
+    if (nearest !== press.current) selectTab(press.current = nearest);
+  });
+  const release = event => {
+    if (press?.id !== event.pointerId) return;
+    // A finger first belongs to the pressed tab; handing it over is no release.
+    if (event.type === 'lostpointercapture' && event.target !== track) return;
+    if (slid && track.contains(document.activeElement)) tabs[press.current].focus({ preventScroll: true });
+    press = null;
+    track.classList.remove('is-sliding');
+    track.style.removeProperty('--from');
+    track.style.removeProperty('--to');
+  };
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) track.addEventListener(name, release);
+  // The click that ends a slide must not select the tab below the pointer.
+  track.addEventListener('click', event => {
+    if (!slid) return;
+    slid = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
   bindGuideVideos(root);
-  const tabs = [...root.querySelectorAll('.guide-tab')];
+  const tabs = [...root.querySelectorAll('.guide-tab[role="tab"]')];
   const panels = tabs.map(tab => root.querySelector(`#${tab.getAttribute('aria-controls')}`));
   function selectTab(index) {
+    // The leading end of the pill moves first, so it stretches on its way.
+    const from = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+    if (index !== from) tabs[0].parentElement.classList.toggle('is-leftward', index < from);
     tabs.forEach((tab, position) => {
       const selected = position === index;
       tab.tabIndex = selected ? 0 : -1;
@@ -248,6 +304,7 @@ export function bindImportGuide(root, { showCopyConfirmation, onImport }) {
     });
   }
 
+  bindGuideSlider(root.querySelector('.guide-tabs'), tabs, selectTab);
   tabs.forEach((tab, index) => {
     tab.addEventListener('click', () => selectTab(index));
     tab.addEventListener('keydown', event => {

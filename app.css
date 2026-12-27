@@ -2365,6 +2365,13 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
     /* No lift: moving the tile away from the pointer makes its lower edge flicker. */
     box-shadow: var(--shadow-soft);
   }
+  /* Subjects only brighten a little, in step with their softer shadow. */
+  body:not(.is-organising) #content:not(.is-sorting) .subject-card[data-open-subject] {
+    transition-duration: 240ms, 240ms, var(--interaction-duration), var(--motion-settle), var(--motion-settle), 240ms;
+  }
+  body:not(.is-organising) #content:not(.is-sorting) .subject-card[data-open-subject]:hover:not(:active) {
+    background-color: color-mix(in srgb, var(--subject-surface) 93%, white);
+  }
   body:not(.is-organising) #content:not(.is-sorting) .exam-card:has(.exam-card-open:hover):not(:active, :has(details[open])) {
     box-shadow: var(--shadow-soft);
   }

@@ -48,7 +48,7 @@
     .recovery-notice, .legal-notice, .consent-banner
   ),
   .flash-row::before, .appearance-choice-grid::before, .study-mode-switch::before,
-  .guide-tabs::before, .guide-card-pair::before, .auth-preview-stack::before, .auth-preview-stack::after {
+  .guide-card-pair::before, .auth-preview-stack::before, .auth-preview-stack::after {
     corner-shape: superellipse(1.65);
   }
   /* Keep the scroll cue and the circular overflow control round. */
