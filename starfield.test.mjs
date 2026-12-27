@@ -21,7 +21,7 @@ const text = [{ left: 0, right: 100, top: 0, bottom: 20 }];
 assert.equal(brightnessAt(50, 10, text), .14, 'Stars dim behind words.');
 assert.equal(brightnessAt(50, 200, text), 1);
 assert.ok(brightnessAt(50, 35, text) > .14 && brightnessAt(50, 35, text) < 1, 'The transition is soft.');
-assert.ok(stars.filter(star => star.card).length >= 12, 'Flashcards drift among the stars.');
+assert.ok(stars.filter(star => Math.abs(star.depth) < .055).length > stars.length * .5, 'A fine rim draws a clear arc.');
 const near = createStars(1)[0], away = createStars(1)[0];
 ripple(near, 100, 0, { x: 0, y: 0 }, 100, 1);
 ripple(away, 400, 0, { x: 0, y: 0 }, 100, 1);

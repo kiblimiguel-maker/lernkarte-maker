@@ -1,7 +1,6 @@
 /* Loading and sign-in share one night sky in both appearances. app.css gives
-   .auth-screen the dark tokens; starfield.mjs draws the stars and cards. */
+   .auth-screen the dark tokens; starfield.mjs draws the stars. */
 .sky {
-  --sky-x: 50%;
   --sky-apex: 38%;
   position: fixed;
   z-index: 0;
@@ -13,7 +12,7 @@
 .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The guiding star on top of the arc. Its box is a point at the apex. While
    the app loads it shines from behind the logo. */
-.sky-star { position: absolute; left: var(--sky-x); top: var(--sky-apex); width: 0; height: 0; }
+.sky-star { position: absolute; left: 50%; top: var(--sky-apex); width: 0; height: 0; }
 .sky-star::before, .sky-star::after { content: ""; position: absolute; translate: -50% -50%; }
 .sky-star::before {
   width: 150px;
@@ -74,18 +73,19 @@ body #boot-screen {
   #auth-screen .auth-preview-stack { width: min(100%, 380px); }
   #auth-screen .auth-preview-face { min-height: 236px; padding: 18px 20px; }
   #auth-screen .auth-preview-face strong { font-size: 34px; letter-spacing: -.025em; }
-  /* The arc rises off-centre, above the sample card. */
-  body:has(#auth-screen:not([hidden])) .sky { --sky-x: 68%; --sky-apex: 15%; }
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: 15%; }
 }
 /* One column or little height: the star stays clear of the wordmark. */
 @media (max-width: 760px), (max-height: 639px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-x: 78%; --sky-apex: max(5%, env(safe-area-inset-top)); }
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); }
   /* The privacy choice moves the wordmark up to where the star would be. */
   body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
+  /* Shorter rays stay clear of the name right below. */
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky-star::after { width: 72px; height: 72px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .sky-star { transition: top 1100ms cubic-bezier(.6, 0, .15, 1), left 1100ms cubic-bezier(.6, 0, .15, 1); }
+  .sky-star { transition: top 1100ms cubic-bezier(.6, 0, .15, 1); }
   .sky { transition: opacity 320ms ease-out, visibility 0s 320ms; }
 }
 @media (forced-colors: active) { .sky { display: none; } }
