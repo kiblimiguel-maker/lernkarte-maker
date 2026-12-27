@@ -65,7 +65,7 @@ export function frenchSpeechForms(verb) {
 export function englishSpeechForms(verb) {
   if (verb?.language !== 'en') return [];
   const examples = englishVerbTenses(verb).flatMap(tense => tense.forms.map(pair => pair.join(' ')));
-  return [verb.ing, verb.past, verb.participle, ...examples].map(label => ({ label, speech: label }));
+  return [verb.ing, verb.past, verb.participle, ...examples].filter(Boolean).map(label => ({ label, speech: label }));
 }
 
 function localVoice(voices, language) {

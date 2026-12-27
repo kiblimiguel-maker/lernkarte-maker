@@ -53,7 +53,7 @@ Bei mehrteiligen Verben prüfst du das Hauptverb und behältst die übrigen Best
 Schreibe pro passendem Verb genau eine Zeile mit sechs Feldern in dieser Reihenfolge.
 Deutsch | ${englishVerbFields.map(([, label]) => label).join(' | ')}
 
-Trenne die Felder mit je einem senkrechten Strich. Schreibe den Infinitiv ohne «to». Im letzten Feld steht die gemeinsame Form für he, she und it ohne Pronomen, etwa «studies». Die App ergänzt die Pronomen und das Present Perfect. Verwende die Schreibweise aus der Vorlage. Lass Einträge weg, wenn du die Formen nicht sicher bestimmen kannst.
+Trenne die Felder mit je einem senkrechten Strich. Schreibe den Infinitiv ohne «to». Im letzten Feld steht die gemeinsame Form für he, she und it ohne Pronomen, etwa «studies». Die App ergänzt die Pronomen und das Present Perfect. Verwende die Schreibweise aus der Vorlage. Gibt es eine Form nicht, setze in dieses Feld einen Strich, etwa «können | can | could | – | – | can». Lass Einträge weg, wenn du die Formen nicht sicher bestimmen kannst.
 
 Gib ausschliesslich die fertigen Zeilen aus, ohne Überschriften, Nummerierung, Erklärungen oder Markdown. Diese Beispiele zeigen nur das Format. Übernimm sie nur, wenn die Verben auch in meiner Vorlage vorkommen.
 

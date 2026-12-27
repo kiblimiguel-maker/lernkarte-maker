@@ -101,19 +101,20 @@ function englishVerbWritingFields(verb) {
     };
   }
   // Check the auxiliary before accepting any one of the saved participle variants.
+  // A missing form also removes the examples built from it.
   return [
-    field('ing', '-ing Form', verb.ing),
+    verb.ing && field('ing', '-ing Form', verb.ing),
     field('infinitive', 'Infinitive', verb.infinitive, text => matches(text.replace(/^to /u, ''), verb.infinitive)),
-    field('past', 'Simple Past', verb.past, text =>
+    verb.past && field('past', 'Simple Past', verb.past, text =>
       text.startsWith('i ') ? matches(text.slice(2), verb.pastI) : matches(text, verb.past)),
-    field('participle', 'Past Participle', verb.participle),
-    field('third-person', 'Present Simple · he/she/it', 'he ' + verb.thirdPerson, text =>
+    verb.participle && field('participle', 'Past Participle', verb.participle),
+    verb.thirdPerson && field('third-person', 'Present Simple · he/she/it', 'he ' + verb.thirdPerson, text =>
       matches(text.replace(/^(?:he|she|it) /u, ''), verb.thirdPerson)),
-    field('perfect-i', 'Present Perfect · I', 'I have ' + verb.participle, text =>
+    verb.participle && field('perfect-i', 'Present Perfect · I', 'I have ' + verb.participle, text =>
       matches(/^(?:i have|i've|have) (.+)$/u.exec(text)?.[1], verb.participle)),
-    field('perfect-he', 'Present Perfect · he', 'he has ' + verb.participle, text =>
+    verb.participle && field('perfect-he', 'Present Perfect · he', 'he has ' + verb.participle, text =>
       matches(/^(?:he has|he's|has) (.+)$/u.exec(text)?.[1], verb.participle))
-  ];
+  ].filter(Boolean);
 }
 
 // Only the subjects present in the saved row are valid (e.g. only «il» for «il faut»).

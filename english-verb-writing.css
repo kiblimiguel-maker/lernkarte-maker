@@ -24,6 +24,8 @@
       grid-template-columns: repeat(6, minmax(0, 1fr));
       > * { grid-column: span 2; }
       > #study-write-heading, > [data-form="ing"] { grid-column: span 3; }
+      /* Without an -ing form the meaning takes the whole first row. */
+      &:not(:has(> [data-form="ing"])) > #study-write-heading { grid-column: 1 / -1; }
     }
   }
   @media (max-height: 520px) {

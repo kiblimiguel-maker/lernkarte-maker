@@ -150,6 +150,11 @@ for (const field of driving) {
   assert.ok(field.matches(field.solution), field.solution);
   for (const blank of [null, '', ' ', '—']) assert.equal(field.matches(blank), false);
 }
+// Forms marked with a dash are not asked, including the tenses built from them.
+assert.deepEqual(englishExercise('können | can | could | – | – | can').map(field => field.key),
+  ['infinitive', 'past', 'third-person']);
+assert.deepEqual(englishExercise('müssen | must | - | - | - | must').map(field => field.key),
+  ['infinitive', 'third-person']);
 const [ing, infinitive, past, pastParticiple, third, perfectI, perfectHe] = driving;
 assert.ok(!ing.matches('driveing'));
 assert.ok(infinitive.matches(' to DRIVE '));

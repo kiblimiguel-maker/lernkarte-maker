@@ -174,6 +174,7 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
           <p>Für eine Liste wähle <b>Karten importieren</b> und dann <b>Englische Verben</b>. Schreibe ein Verb pro Zeile und trenne die sechs Felder mit <code>|</code>.</p>
           <p>Beginne mit der deutschen Bedeutung. Danach folgen der Infinitiv ohne <span lang="en">«to»</span>, <span lang="en">Simple Past</span>, <span lang="en">Past Participle</span>, die <span lang="en">-ing</span>-Form und die Präsensform für <span lang="en">«he / she / it»</span>. Lass die Pronomen weg.</p>
           <pre class="guide-example"><code>${escapeText(englishVerbExample)}</code></pre>
+          <p>Gibt es eine Form nicht, setze einen Strich, zum Beispiel <code>können | can | could | – | – | can</code>. Die App fragt diese Form dann nicht ab.</p>
           <p>Vorne steht «fahren». Hinten zeigt die Tabelle die Stammformen und Beispiele für drei Zeitformen. Die App bildet aus <span lang="en">«driven»</span> automatisch <span lang="en">«I have driven»</span> und <span lang="en">«he has driven»</span>.</p>
           <p>Im Modus <b>Schreiben</b> übst du die fünf englischen Formen und das <span lang="en">Present Perfect</span> für <span lang="en">«I»</span> und <span lang="en">«he»</span>. In den letzten beiden Feldern genügen <span lang="en">«have driven»</span> und <span lang="en">«has driven»</span>.</p>
         </details>

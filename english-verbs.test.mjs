@@ -33,7 +33,9 @@ for (const bad of [
   englishVerbExample + ' | extra',
   'Deutsch | Infinitive | Simple Past | Past Participle | -ing Form | Present Simple (he/she/it)',
   englishVerbExample.replace('driving', 'drives'),
-  ...englishVerbExample.split(' | ').map((_, i, fields) => fields.with(i, '—').join(' | ')),
+  // The meaning and infinitive are required. An empty field is a mistake, not a missing form.
+  ...[0, 1].map(i => englishVerbExample.split(' | ').with(i, '—').join(' | ')),
+  ...englishVerbExample.split(' | ').map((_, i, fields) => fields.with(i, '').join(' | ')),
 ]) {
   const result = parseEnglishVerbImport(bad);
   assert.equal(result.rows.length, 0);
@@ -47,6 +49,26 @@ assert.equal(be.past, 'was / were');
 const getUp = validateEnglishVerbSide('get up | got up | got up | getting up | gets up').verb;
 assert.equal(getUp.present, 'get up');
 assert.equal(getUp.pastI, 'got up');
+
+// A dash marks a form that does not exist, as with modal verbs.
+for (const dash of ['-', '–', '—']) {
+  const line = `können | can | could | ${dash} | ${dash} | can`;
+  assert.equal(detectImportFormat(line), 'english-verbs');
+  const result = parseEnglishVerbImport(line);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.rows[0].back, '@en-verb:1 can | could | — | — | can');
+}
+const can = parseEnglishVerbSide('@en-verb:1 can | could | — | — | can');
+assert.equal(can.participle, '');
+assert.equal(can.ing, '');
+assert.equal(formatEnglishVerbSide(can), '@en-verb:1 can | could | — | — | can');
+assert.deepEqual(englishSpeechForms(can).map(({ speech }) => speech), ['could', 'I could', 'I can', 'he can']);
+assert.doesNotMatch(englishVerbCardMarkup(can, 'können'), /have|has|<strong><\/strong>/);
+const must = validateEnglishVerbSide('must | - | - | - | must').verb;
+assert.deepEqual(englishSpeechForms(must).map(({ speech }) => speech), ['I must', 'he must']);
+assert.match(validateEnglishVerbSide('can | could | | – | can').reason, /«Past Participle».*Strich/);
+assert.equal(detectImportFormat('a | b | c | d | – | f\nHaus = house'), 'vocabulary');
+
 const table = englishVerbCardMarkup(drive, 'fahren <b> &');
 assert.match(table, /fahren &lt;b&gt; &amp;/);
 assert.match(table, /I <strong>have driven/);

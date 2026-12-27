@@ -178,8 +178,8 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       const {infinitive,stem,futureStem,auxiliary,participle,forms}=content.verb;
       const meaning=cardSideContent(card,side==='front'?'back':'front').term;
       const description=content.verb.language==='en'?[
-        meaning, ...englishVerbFields.map(([key,label])=>label+' '+content.verb[key]),
-        ...englishVerbTenses(content.verb).map(({label,forms})=>label+' '+forms.map(pair=>pair.join(' ')).join(', ')),
+        meaning, ...englishVerbFields.map(([key,label])=>content.verb[key]&&label+' '+content.verb[key]),
+        ...englishVerbTenses(content.verb).filter(({forms})=>forms.length).map(({label,forms})=>label+' '+forms.map(pair=>pair.join(' ')).join(', ')),
         content.exampleSentence,
       ]:[
         meaning,infinitive,stem&&`Imparfait-Stamm ${stem}`,side==='back'&&futureStem&&`Futur-simple-Stamm ${futureStem}`,
@@ -1855,7 +1855,7 @@ import { allowsMotion, play, celebrate, dismissToast, dissolveSearch, shake, sto
       <legend>${label} · Englisches Verb</legend>
       <div class="verb-edit-grid">${englishVerbFields.map(([name,caption])=>`
         <label class="verb-edit-field"><span>${caption}</span>
-          <input id="f-${side}-${name}" name="${side}-${name}" lang="en" value="${esc(verb?.[name]??'')}" required>
+          <input id="f-${side}-${name}" name="${side}-${name}" lang="en" value="${esc(verb?verb[name]||'—':'')}" required>
         </label>`).join('')}
       </div>
     </fieldset>`;

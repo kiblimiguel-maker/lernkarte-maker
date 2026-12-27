@@ -1,5 +1,5 @@
 import { importLineSeparator, verbImportFields, verbImportLines, isGap } from './verb-import.mjs';
-import { looksLikeEnglishVerb } from './english-verbs.mjs';
+import { looksLikeEnglishVerb, looksLikeEnglishVerbWithoutIng } from './english-verbs.mjs';
 import { inferFutureStem } from './french-future-stem.mjs';
 
 const fieldSeparator = ' | ';
@@ -57,6 +57,7 @@ function readAuxiliary(value) {
 export function detectImportFormat(text) {
   const lines = String(text ?? '').replace(/^\uFEFF/u, '').split(importLineSeparator);
   let vocabulary = false;
+  let englishVerb = false;
 
   for (const line of lines) {
     const hasEquals = line.includes('=');
@@ -71,6 +72,7 @@ export function detectImportFormat(text) {
     if (looksLikeEnglishVerb(fields)) return 'english-verbs';
     if (fields.length < 7) {
       if (fields[0] && fields[1] && fields.slice(3, 5).some(readAuxiliary)) return 'french-verbs';
+      englishVerb ||= looksLikeEnglishVerbWithoutIng(fields);
       continue;
     }
     const forms = fields.slice(-presentForms.length);
@@ -84,7 +86,7 @@ export function detectImportFormat(text) {
     }
   }
 
-  return vocabulary ? 'vocabulary' : null;
+  return vocabulary ? 'vocabulary' : englishVerb ? 'english-verbs' : null;
 }
 
 const explicitSubject = /^(?:(?:je|tu|il|elle|on|nous|vous|ils|elles)(?=$|[\s/])|j['’])/iu;
