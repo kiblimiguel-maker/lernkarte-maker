@@ -6,12 +6,7 @@
   z-index: 0;
   inset: 0;
   overflow: hidden;
-  /* Faint blue air below the arc, black towards every edge. */
-  background:
-    radial-gradient(62% 46% at 50% calc(var(--sky-apex) + 14%), #0d223b8c, transparent),
-    radial-gradient(46% 44% at 0 72%, #0b1f3799, transparent),
-    radial-gradient(46% 44% at 100% 72%, #0b1f3766, transparent),
-    #05070b;
+  background: #05070b;
   pointer-events: none;
 }
 .sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -20,17 +15,17 @@
 .sky-star { position: absolute; left: 50%; top: var(--sky-apex); width: 0; height: 0; }
 .sky-star::before, .sky-star::after { content: ""; position: absolute; translate: -50% -50%; }
 .sky-star::before {
-  width: var(--sky-glow, 440px);
-  height: var(--sky-glow, 440px);
+  width: var(--sky-glow, 300px);
+  height: var(--sky-glow, 300px);
   background:
-    radial-gradient(closest-side, #fff 0 3.2%, #e4f1ffd9 5%, #9dcbff70 11%, #4b93e83d 24%, #2563b01f 46%, transparent),
+    radial-gradient(closest-side, #fff 0 3.2%, #e4f1ffd9 5%, #9dcbff66 11%, #4b93e830 24%, #2563b012 46%, transparent),
     repeating-conic-gradient(from 7deg, #8fc4ff14 0 .4deg, transparent 2deg 21deg, #8fc4ff0d 22deg, transparent 23.5deg 37deg);
   -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 85%);
   mask: radial-gradient(closest-side, #000 20%, transparent 85%);
 }
 .sky-star::after {
-  width: var(--sky-rays, 260px);
-  height: var(--sky-rays, 260px);
+  width: var(--sky-rays, 240px);
+  height: var(--sky-rays, 240px);
   background:
     radial-gradient(closest-side, #fff, #a9d3ff80 38%, transparent) center / 3px 100% no-repeat,
     radial-gradient(closest-side, #fff, #a9d3ff80 38%, transparent) center / 100% 3px no-repeat;
@@ -87,11 +82,11 @@ body #boot-screen {
 }
 /* One column or little height: the star stays clear of the wordmark. */
 @media (max-width: 760px), (max-height: 639px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); --sky-glow: 320px; --sky-rays: 170px; }
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); --sky-glow: 230px; --sky-rays: 170px; }
   /* The privacy choice moves the wordmark up to where the star would be. */
   body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
   /* Shorter rays stay clear of the name right below. */
-  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-glow: 200px; --sky-rays: 72px; }
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-glow: 160px; --sky-rays: 72px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

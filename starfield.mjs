@@ -17,22 +17,19 @@ void main() {
 }`;
 const fragmentSource = `
 precision mediump float;
-uniform float streak;
 varying vec4 tint;
 varying float glow;
 void main() {
   float light = tint.a;
   vec3 hue = tint.rgb;
-  if (streak < 0.5) {
-    // Small stars are sharp points. Near ones have a white core that melts
-    // into a soft halo in their own colour.
-    float d = length(gl_PointCoord * 2.0 - 1.0);
-    float point = smoothstep(0.62, 0.12, d);
-    float core = exp(-d * d * 42.0);
-    float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.6;
-    light *= mix(point, min(1.0, core * 1.5 + halo), glow);
-    hue = mix(hue, vec3(1.0), core * mix(0.35, 0.85, glow));
-  }
+  // Small stars are sharp points. Near ones have a white core that melts
+  // into a soft halo in their own colour.
+  float d = length(gl_PointCoord * 2.0 - 1.0);
+  float point = smoothstep(0.62, 0.12, d);
+  float core = exp(-d * d * 34.0);
+  float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.6;
+  light *= mix(point, min(1.0, core * 1.9 + halo), glow);
+  hue = mix(hue, vec3(1.0), core * mix(0.35, 0.85, glow));
   gl_FragColor = vec4(hue * light, light);
 }`;
 
@@ -62,42 +59,44 @@ export function createStars(count, seed = 63) {
     // A bright rim draws the arc. Below it the stars cover the dome like a
     // sphere seen from the front: dense at the edge, open in the middle.
     const place = random();
-    const rim = place < .32;
-    const depth = rim ? (random() + random() + random() - 1.5) * .036
-      : place < .965 ? 1 - Math.sqrt(1 - (random() * .985) ** 2)
+    const rim = place < .3;
+    const depth = rim ? (random() + random() + random() - 1.4) * .062
+      : place < .965 ? 1 - Math.sqrt(1 - (random() * .9995) ** 2)
         : -(random() ** 1.6) * .26;
     // About one star in a hundred is close enough to glow.
     const near = index % 150 === 0;
     const magnitude = random() ** 5;
-    // Every star resists the pointer differently: glowing ones hardly give
-    // way, fine dust flies far. Heavy stars also take longer to swing back.
-    const mobility = near ? .1 + random() * .25 : (.3 + random() ** 1.6 * 1.5) * (1 - magnitude * .6);
+    // Every star resists the pointer differently. Fine stars hold their place
+    // firmly, a few brighter ones give way more, glowing ones are heavy.
+    const mobility = near ? .08 + random() * .2 : .07 + random() ** 1.6 * .2 + magnitude * .4;
     return {
       angle,
       depth: near ? random() * .62 - .16 : depth,
-      size: near ? 15 + random() ** 1.7 * 19 : 1.6 + random() * 1.3 + magnitude * 3.2,
+      size: near ? 15 + random() ** 1.7 * 19 : 1.7 + random() * 1.5 + magnitude * 3.8,
       light: near ? .75 + random() * .25
-        : Math.min(1, (rim ? .62 : .46) + random() * .45 + magnitude * .5) * (1 - Math.max(0, depth) * .55),
-      color: random() < (near ? .52 : .1) ? pick(warm) : pick(cool),
+        : Math.min(1, (rim ? .68 : .56) + random() * .45 + magnitude * .5) * (1 - Math.max(0, depth) * .45),
+      color: random() < (near ? .5 : .07) ? pick(warm) : pick(cool),
       phase: random() * 6.283,
       speed: .4 + random() * 1.2,
       mobility,
-      spring: .0014 + random() ** 1.5 * .0042,
-      drag: .895 + random() * .035,
+      spring: .0015 + random() * .0012,
+      drag: .885 + random() * .02,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
   });
 }
 
-// Drag nearby stars along with the pointer. The falloff keeps the edge soft.
+// Drag nearby stars along with the pointer, as if through something thick: the
+// further a star is from its place, the less it still gives way.
 export function smear(star, x, y, pointer, radius) {
   const ox = x - pointer.x, oy = y - pointer.y;
   const distance = Math.hypot(ox, oy);
   if (distance >= radius) return;
-  const pull = (1 - distance / radius) ** 2 * star.mobility;
+  const hold = 1 + Math.hypot(star.dx, star.dy) / 14;
+  const pull = (1 - distance / radius) ** 2 * star.mobility / hold;
   const away = 26 * (1 - distance / radius) ** 2 / (distance + 12);
-  star.vx += (pointer.vx * .34 + ox * away * .12) * pull;
-  star.vy += (pointer.vy * .34 + oy * away * .12) * pull;
+  star.vx += (pointer.vx * .16 + ox * away * .06) * pull;
+  star.vy += (pointer.vy * .16 + oy * away * .06) * pull;
 }
 
 // Turning the sample card sends one soft ring outwards through the sky.
@@ -109,7 +108,7 @@ export function ripple(star, x, y, wave, reach, step) {
   star.vy += oy / distance * push;
 }
 
-// step = 1 at 60 Hz. A soft spring lets the smear linger before it closes.
+// step = 1 at 60 Hz. The spring is too weak to swing: stars glide back slowly.
 export function settle(star, step) {
   if (!star.vx && !star.vy && !star.dx && !star.dy) return;
   const drag = star.drag ** step;
@@ -154,7 +153,7 @@ export function bindStarfield(sky, screens) {
 
   const stride = 7;
   const waves = [];
-  let program, uniforms, stars = [], points, streaks;
+  let program, uniforms, stars = [], points;
   let width = 0, height = 0, scale = 1, apex = 0, middle = 0;
   const words = screens.flatMap(screen => [...screen.querySelectorAll(
     '.auth-wordmark, .auth-copy h1, .auth-description, .boot-panel h1, .auth-loading, .auth-legal-links'
@@ -176,7 +175,7 @@ export function bindStarfield(sky, screens) {
       gl.vertexAttribPointer(location, length, gl.FLOAT, false, stride * 4, offset * 4);
       offset += length;
     }
-    uniforms = { resolution: gl.getUniformLocation(program, 'resolution'), streak: gl.getUniformLocation(program, 'streak'), density: gl.getUniformLocation(program, 'density') };
+    uniforms = { resolution: gl.getUniformLocation(program, 'resolution'), density: gl.getUniformLocation(program, 'density') };
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return true;
@@ -194,7 +193,6 @@ export function bindStarfield(sky, screens) {
     if (stars.length !== count) {
       stars = createStars(count);
       points = new Float32Array(count * stride);
-      streaks = new Float32Array(count * stride * 2);
     }
   }
 
@@ -212,7 +210,6 @@ export function bindStarfield(sky, screens) {
     const rx = Math.max(width * .62, 330), ry = Math.max(height * .74, rx * .62);
     const reveal = still ? 9 : (performance.now() - started) / 700;
     const radius = Math.min(150, 70 + width * .07);
-    let trails = 0;
     for (let i = 0; i < stars.length; i++) {
       const star = stars[i];
       let angle = star.angle + time * .012;
@@ -229,13 +226,7 @@ export function bindStarfield(sky, screens) {
       const shown = Math.min(1, Math.max(0, reveal - (angle + spread) / (spread * 2)));
       const twinkle = still ? 1 : .78 + .22 * Math.sin(time * star.speed + star.phase);
       const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts);
-      const speed = Math.hypot(star.vx, star.vy);
       write(points, i * stride, px, py, star.size * 1.7, star.color, alpha);
-      if (speed > .6 && alpha > .05) {
-        const length = Math.min(9, 34 / speed);
-        write(streaks, trails++ * stride, px, py, 1, star.color, alpha * .5);
-        write(streaks, trails++ * stride, px - star.vx * length, py - star.vy * length, 1, star.color, 0);
-      }
     }
     pointer.moved = false;
     while (waves.length && time - waves[0].start > 1.5) waves.shift();
@@ -243,12 +234,6 @@ export function bindStarfield(sky, screens) {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
     gl.uniform1f(uniforms.density, scale);
-    if (trails) {
-      gl.uniform1f(uniforms.streak, 1);
-      gl.bufferData(gl.ARRAY_BUFFER, streaks.subarray(0, trails * stride), gl.DYNAMIC_DRAW);
-      gl.drawArrays(gl.LINES, 0, trails);
-    }
-    gl.uniform1f(uniforms.streak, 0);
     gl.bufferData(gl.ARRAY_BUFFER, points, gl.DYNAMIC_DRAW);
     gl.drawArrays(gl.POINTS, 0, stars.length);
   }
