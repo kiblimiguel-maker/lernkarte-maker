@@ -1,9 +1,9 @@
 /* Final polish, loaded last. Desktop rules use the breakpoint of the
    permanent sidebar; phones keep mobile.css. */
 @media (min-width: 761px) and (min-height: 501px) {
-  .page-title { line-height: 1.15; }
+  .page-title { letter-spacing: -.03em; line-height: 1.12; }
   .subpage-heading { align-items: center; }
-  .subpage-heading .page-title { font-size: 32px; }
+  .subpage-heading .page-title { font-size: clamp(32px, 2.6vw, 38px); }
   .subject-heading { align-items: center; }
   .subject-heading .page-subtitle, .subpage-heading .page-subtitle { margin-top: 4px; }
   /* The breadcrumb directly above already names this place. */
@@ -100,6 +100,10 @@
 @keyframes header-line { from { opacity: 0; } to { opacity: 1; } }
 
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
-  .back-button svg { transition: translate var(--motion-settle) var(--motion-spring); }
+  .row-actions [data-delete-card] svg, #clear-cards svg { transform-origin: 50% 100%; }
+  .row-actions [data-delete-card]:hover svg { transform: rotate(-7deg); }
+  .back-button svg, #shuffle-toggle svg { transition: translate var(--motion-settle) var(--motion-spring), rotate var(--motion-settle) var(--motion-spring); }
   .back-button:hover svg { translate: -2px 0; }
+  #shuffle-toggle:enabled:hover svg { rotate: -8deg; }
+  #shuffle-toggle:enabled:active svg { rotate: 14deg; transition-duration: var(--motion-press); }
 }

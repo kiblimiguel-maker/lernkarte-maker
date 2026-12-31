@@ -154,7 +154,3 @@ body[data-consent-banner] .main-area { padding-bottom: calc(var(--consent-banner
   .consent-banner { animation: consent-appear var(--motion-menu,150ms) var(--motion-ease-out,ease-out); }
   @keyframes consent-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }
-/* The banner must never cover the page behind it on small screens. */
-@media (max-width: 760px), (max-height: 500px) {
-  .consent-banner { --type-detail: 13px; --type-caption: 12px; }
-}
