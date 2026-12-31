@@ -80,8 +80,8 @@ export function createStars(count, seed = 63) {
       speed: .55 + random() * 1.6,
       flicker: near ? .08 : .22,
       mobility,
-      spring: .0016 + random() * .0011,
-      drag: .86 + random() * .025,
+      spring: .0056 + random() * .0022,
+      drag: .8 + random() * .02,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
   });
@@ -96,8 +96,8 @@ export function smear(star, x, y, pointer, radius) {
   const hold = 1 + Math.hypot(star.dx, star.dy) / 70;
   const pull = (1 - distance / radius) ** 2 * star.mobility / hold;
   const away = 26 * (1 - distance / radius) ** 2 / (distance + 12);
-  star.vx += (pointer.vx * .3 + ox * away * .06) * pull;
-  star.vy += (pointer.vy * .3 + oy * away * .06) * pull;
+  star.vx += (pointer.vx * .52 + ox * away * .06) * pull;
+  star.vy += (pointer.vy * .52 + oy * away * .06) * pull;
 }
 
 // Turning the sample card sends one soft ring outwards through the sky.
@@ -109,7 +109,7 @@ export function ripple(star, x, y, wave, reach, step) {
   star.vy += oy / distance * push;
 }
 
-// step = 1 at 60 Hz. The spring is too weak to swing: stars glide back within a second or two.
+// step = 1 at 60 Hz. The spring is too weak to swing: stars glide back within a second.
 export function settle(star, step) {
   if (!star.vx && !star.vy && !star.dx && !star.dy) return;
   const drag = star.drag ** step;
