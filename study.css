@@ -60,9 +60,9 @@
   display: inline-grid;
   grid-auto-columns: minmax(0, 1fr);
   max-width: 100%;
-  padding: 3px;
+  padding: 4px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-segment);
   background: var(--segment-track);
 }
 .study-mode-switch button {
@@ -75,7 +75,7 @@
   min-height: 34px;
   padding: 5px 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-mode);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   font-size: 13px;
@@ -109,7 +109,7 @@
       grid-area: 1 / 1;
       box-sizing: border-box;
       border: 0;
-      border-radius: var(--radius-mode);
+      border-radius: var(--radius-control);
       background: var(--segment-thumb);
       box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 10%), 0 3px 8px -3px rgb(var(--shadow-ink) / 16%);
       pointer-events: none;
@@ -131,7 +131,7 @@
 .study-top .icon-button { width: 44px; min-height: 44px; background: var(--surface-control); }
 .study-top svg, .study-controls svg { width: 16px; height: 16px; flex: none; }
 .study-heading { min-width: 0; }
-.study-kicker { margin-bottom: 2px; color: var(--muted); font-size: 11px; }
+.study-kicker { margin-bottom: 2px; color: var(--muted); font-size: 12px; }
 .study-set-name {
   display: -webkit-box;
   margin: 0;
@@ -434,7 +434,6 @@
   background: none;
 }
 #study-write-verb:not([hidden]) ~ .study-write-feedback strong { position: relative; width: fit-content; margin: 0; }
-#study-write-verdict .completion-burst { top: 0; width: 180px; }
 @media (prefers-reduced-motion: no-preference) {
   .study-write-feedback:not([hidden]), .study-verb-feedback:not([hidden]) { animation: feedback-in var(--interaction-duration) var(--motion-ease-out); }
 }
@@ -971,7 +970,7 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
 .missed-ring { stroke: var(--missed-text); }
 .result-chart strong, .result-chart > span { position: relative; }
 .result-chart strong { font-size: 27px; letter-spacing: -1px; }
-.result-chart > span { margin-top: 1px; color: var(--muted); font-size: 10px; }
+.result-chart > span { margin-top: 1px; color: var(--muted); font-size: 12px; }
 .result-details { display: grid; min-width: 200px; }
 .result-details > div { display: grid; grid-template-columns: 9px 1fr auto; align-items: center; gap: 9px; padding-block: 8px; color: var(--soft); font-size: 13px; }
 .result-details > div + div { border-top: 1px solid var(--line); }
