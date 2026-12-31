@@ -1089,7 +1089,7 @@ button { touch-action: manipulation; }
   background: var(--surface-sidebar);
 }
 .wordmark { display: flex; align-items: center; gap: 11px; margin: 0 12px 30px; color: var(--text); text-decoration: none; font-size: 22px; font-weight: var(--weight-heading); letter-spacing: -.9px; }
-.wordmark img { width: 36px; height: 36px; object-fit: contain; border-radius: 9px; }
+.wordmark img { width: 36px; height: 36px; flex: none; object-fit: contain; }
 .wordmark small { display: block; margin-top: 3px; color: var(--muted); font-size: var(--type-micro); font-weight: 400; }
 .wordmark .brand-copy { min-width: 0; }
 .wordmark .brand-name { display: block; font-size: 18px; line-height: 1.18; font-weight: var(--weight-heading); letter-spacing: -.4px; }

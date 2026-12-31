@@ -42,7 +42,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Lernkarten Maker">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48.png">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/icons/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="french-verb-card.css">
@@ -68,7 +70,7 @@
   <main class="auth-screen" id="auth-screen" aria-labelledby="auth-title" hidden>
     <section class="auth-panel auth-login">
       <div class="auth-sign-in">
-        <div class="wordmark auth-wordmark"><img src="/icons/logo.png" alt="" width="40" height="40"><span class="brand-copy"><span class="brand-name">Lernkarten Maker</span></span></div>
+        <div class="wordmark auth-wordmark"><img src="/icons/logo.svg" alt="" width="40" height="40"><span class="brand-copy"><span class="brand-name">Lernkarten Maker</span></span></div>
         <div class="auth-copy">
           <h1 id="auth-title">Deine Lernkarten</h1>
           <p class="auth-description">Erstelle deinen ersten Stapel oder lerne dort weiter, wo du aufgehört hast.</p>
@@ -142,7 +144,7 @@
     <a class="skip-link" href="#content">Zum Inhalt</a>
     <button class="navigation-scrim" id="navigation-scrim" aria-label="Navigation schliessen" hidden></button>
     <aside class="app-sidebar" id="app-navigation" aria-label="Hauptnavigation"><button class="icon-button navigation-close" id="navigation-close" aria-label="Navigation schliessen">×</button>
-      <a class="wordmark" href="#" data-view="library" aria-label="Lernkarten Maker – Bibliothek"><img src="/icons/icon-192.png" alt="" width="40" height="40"><span class="brand-copy"><span class="brand-name">Lernkarten Maker</span><small>Dein Lernraum</small></span></a>
+      <a class="wordmark" href="#" data-view="library" aria-label="Lernkarten Maker – Bibliothek"><img src="/icons/logo.svg" alt="" width="40" height="40"><span class="brand-copy"><span class="brand-name">Lernkarten Maker</span><small>Dein Lernraum</small></span></a>
       <nav class="main-navigation" aria-label="Lernraum"><button data-view="library"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M12 8h4M12 12h4"/></svg>Bibliothek</button><button data-view="tests">Tests</button></nav>
       <div class="sidebar-section-label">Fächer <span id="sidebar-subject-count"></span></div>
       <nav class="sidebar-subjects" id="sidebar-subjects" aria-label="Fächer"></nav>
