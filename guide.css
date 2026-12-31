@@ -1,9 +1,8 @@
 /* Import guide */
-.content:has(> .guide-page) { max-width: 1080px; padding-inline: min(var(--workspace-gutter), 36px); }
 .guide-page { min-width: 0; container: guide / inline-size; font-size: 14px; line-height: 1.55; }
 .guide-page > .page-heading { margin-bottom: var(--space-6); }
 .guide-page svg { width: 18px; height: 18px; flex: none; }
-.guide-formats { container: guide-formats / inline-size; --pill-radius: 40px; }
+.guide-formats { container: guide-formats / inline-size; --pill-radius: calc(var(--corner-control) - 1px); }
 .guide-tabs {
   --columns: 5;
   display: grid;
@@ -11,8 +10,8 @@
   position: relative;
   isolation: isolate;
   padding: 4px;
-  border: 1px solid var(--line);
-  background: var(--surface-raised);
+  border: 1px solid transparent;
+  background: var(--segment-track);
   border-radius: calc(var(--pill-radius) + 4px);
   corner-shape: round;
   --from: var(--position, 0);
@@ -51,12 +50,12 @@
   inset: 0 4px;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  background: #FFFFFF;
+  background: var(--segment-thumb);
   pointer-events: none;
   clip-path: inset(var(--pill-gap) calc(100% - var(--to) * 100% / var(--columns)) var(--pill-gap) calc(var(--from) * 100% / var(--columns)) round var(--pill-radius));
 }
-.guide-pill .guide-tab { color: #14181F; }
-:root[data-appearance="dark"] .guide-pill { background: #E4E9F1; }
+.guide-pill .guide-tab { color: var(--text); }
+.guide-pill .guide-tab svg { color: var(--accent-text); }
 .guide-tabs:has(#guide-tab-vocabulary[aria-selected="true"]) { --position: 1; }
 .guide-tabs:has(#guide-tab-french-verbs[aria-selected="true"]) { --position: 2; }
 .guide-tabs:has(#guide-tab-english-vocabulary[aria-selected="true"]) { --position: 3; }
@@ -71,8 +70,6 @@
 }
 /* Phones keep one row: the language stands above the kind of card. */
 @container guide-formats (width < 480px) {
-  /* Narrow segments would turn a full pill into an egg. */
-  .guide-tabs { --pill-radius: 19px; }
   .guide-tab { flex-direction: column; min-height: 52px; padding-inline: 0; font-size: var(--type-caption); line-height: 1.25; }
   .guide-tab svg { display: none; }
   .guide-tab-compact { display: grid; justify-items: center; }
@@ -95,17 +92,16 @@
 .guide-panel { row-gap: clamp(16px, 2.5cqi, 26px); }
 .guide-video {
   grid-column: 1 / -1;
-  width: min(100%, 530px);
+  width: 100%;
   justify-self: center;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 2px clamp(12px, 2cqi, 20px);
   padding: 9px clamp(12px, 2cqi, 20px) 9px 9px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
-  background: color-mix(in srgb, var(--accent-subtle) 65%, var(--surface));
   color: var(--muted);
   text-align: start;
   font-size: var(--type-detail);
@@ -157,8 +153,7 @@
   font-weight: var(--weight-heading);
 }
 @media (hover: hover) {
-  .guide-video:hover { border-color: var(--accent); }
-  .guide-video:hover .guide-video-play { scale: 1.06; }
+  .guide-video:hover { border-color: var(--line-strong); }
   .guide-video:hover .guide-video-cta { background: var(--accent-hover); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -481,9 +476,6 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   .library-card-match[open] .library-card-preview {
     animation: feedback-in var(--motion-menu) var(--motion-ease-out);
   }
-  @media (hover: hover) and (pointer: fine) {
-    .guide-card-pair:hover { translate: 0 -2px; }
-  }
 }
 @media (hover: hover) {
   .guide-tab:not([aria-selected="true"]):hover { color: var(--text); }
@@ -502,7 +494,7 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 }
 @container guide (max-width: 710px) {
   .guide-panel { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .guide-result, .guide-steps { width: min(100%, 530px); margin-inline: auto; }
+  .guide-result { width: min(100%, 620px); margin-inline: auto; }
   .guide-card-inner { min-height: clamp(185px, 53cqi, 270px); }
   .guide-card-copy .card-content-main { font-size: clamp(19px, 5.2cqi, 24px); }
 }

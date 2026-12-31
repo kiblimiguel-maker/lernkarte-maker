@@ -1,6 +1,6 @@
 import { createPairGame, choosePairTile, advancePairRound } from './study-pairs.mjs';
 import './study-pairs.css';
-import { celebrate, play, shake, stopMotion, swapText, updateCount } from './motion.mjs';
+import { play, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 const roundDelay = 400;
 
@@ -223,7 +223,6 @@ export function bindStudyPairs(dialog, applyCardTheme) {
     markMatched(button);
     if (game.status === 'won') {
       showResult();
-      celebrate(resultTitle);
       return;
     }
     if (game.status === 'round-complete') {
