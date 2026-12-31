@@ -167,7 +167,7 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
           <p>Schreibe links den deutschen Begriff und rechts die englische Übersetzung. Auch ganze Wendungen passen auf eine Karte.</p>
           <pre class="guide-example"><code>${escapeText(englishImportExamples[1])}</code></pre>
           <p>Im Modus <b>Schreiben</b> genügt der englische Ausdruck ohne Beispielsatz. Stehen mehrere Übersetzungen mit <code> / </code> auf der Rückseite, reicht eine davon.</p>
-          <p>Du kannst <code>sb.</code> als <span lang="en">somebody</span> oder <span lang="en">someone</span> und <code>sth.</code> als <span lang="en">something</span> ausschreiben.</p>
+          <p>Du kannst <code>sb.</code> als <span lang="en">somebody</span> oder <span lang="en">someone</span> und <code>sth.</code> als <span lang="en">something</span> ausschreiben. Teile in Klammern wie bei <code>ring (sb)</code> kannst du mitschreiben oder weglassen.</p>
         </details>
         <details class="guide-disclosure">
           <summary>${icon('verbs')} Englische Verben lernen</summary>

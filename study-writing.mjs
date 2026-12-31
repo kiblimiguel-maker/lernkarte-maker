@@ -1,5 +1,6 @@
 import { comparableImparfaitStem, stemForComparison } from './french-verbs.mjs';
 import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
+import { loosen, optionalVariants, placeholderChoices, sameMeaning } from './answer-tolerance.mjs';
 
 function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
@@ -85,8 +86,34 @@ function normalizeEnglish(text) {
     .replace(/(?<=[\p{L}\p{M})])[ .!?…]+$/u, '');
 }
 
+// These placeholders only occur in English, also in decks without a language setting.
+const englishPlaceholder = /(?<![\p{L}\p{M}\p{N}_])(?:sb|sth|somebody|someone|something)(?![\p{L}\p{M}\p{N}_])/iu;
+
+function answerTerms(text) {
+  const terms = vocabularyAlternatives(text);
+  return terms.length > 1 && terms.every(term => /\p{L}/u.test(term)) ? terms : [text];
+}
+
 export function matchWrittenAnswer(input, expectedString, language) {
-  return matchAnswer(input, expectedString, language === 'en' ? normalizeEnglish : normalizeVocabulary, vocabularyAlternatives);
+  if (typeof input !== 'string' || typeof expectedString !== 'string') return false;
+  const english = language === 'en' || englishPlaceholder.test(expectedString);
+  const normalize = english ? normalizeEnglish : normalizeVocabulary;
+  if (matchAnswer(input, expectedString, normalize, vocabularyAlternatives)) return true;
+
+  const answer = normalize(input);
+  if (!/\p{L}/u.test(answer)) return false;
+  const comparable = text => loosen(normalize(text), english);
+  const solution = normalize(expectedString);
+  const solutions = [...new Set([solution, ...placeholderChoices(solution)].flatMap(text => [text, ...answerTerms(text)]))];
+  const accepted = solutions.flatMap(term => optionalVariants(term, vocabularyAlternatives)).map(comparable).filter(Boolean);
+  const matches = text => {
+    const plain = /^[^()]*(?:\([^()]*\)[^()]*)+$/u.test(text) ? text.replace(/[()]/gu, '') : text;
+    return [text, plain].some(version => accepted.some(term => sameMeaning(comparable(version), term, english)));
+  };
+  if (matches(answer)) return true;
+  // Several saved translations may be given in any order.
+  const given = answerTerms(answer);
+  return given.length > 1 && solutions.length > 1 && given.every(matches);
 }
 
 function englishVerbWritingFields(verb) {

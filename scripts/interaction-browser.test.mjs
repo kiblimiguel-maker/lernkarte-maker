@@ -746,7 +746,10 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     ['Wen ...?', 'Qui est-ce que … ?', 'Qui est-ce que', true],
     ['Wen ...?', 'Qui est-ce que ... ?', 'Qui est-ce qui...?', false],
     ['jemandem etwas geben', 'donner qch à qn', "donner quelque chose à quelqu'un", true],
-    ['jemandem etwas zeigen', 'montrer quelque chose à quelqu’un', 'montrer qch à qn', true]
+    ['jemandem etwas zeigen', 'montrer quelque chose à quelqu’un', 'montrer qch à qn', true],
+    ['jemanden anrufen', 'ring (sb)', 'ring somebody', true],
+    ['jemanden anrufen', 'ring (sb)', 'ring sb', true],
+    ['jemanden anrufen', 'ring (sb)', 'bring sb', false]
   ];
   const cards = [
     { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },

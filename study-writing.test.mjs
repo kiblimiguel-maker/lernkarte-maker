@@ -8,7 +8,6 @@ assert.ok(matchWrittenAnswer('to look forward to sth', 'to look forward to somet
 assert.ok(matchWrittenAnswer("to catch somebody’s eye", "to catch sb.'s eye", 'en'));
 assert.ok(matchWrittenAnswer('colour', 'color / colour', 'en'));
 assert.ok(!matchWrittenAnswer('loose', 'lose', 'en'));
-assert.ok(!matchWrittenAnswer('something', 'sth'));
 assert.ok(!matchWrittenAnswer('to tell someone', 'to tell sb. sth.', 'en'));
 
 for (const [input, expected] of [
@@ -107,7 +106,6 @@ for (const [input, expected] of [
   ['parler qn', 'parler à quelqu’un'],
   ['xquelqu’un', 'xqn'],
   ['qch2', 'quelque chose2'],
-  ['chercher', 'chercher (un livre; une clé)'],
   ['une clé)', 'chercher (un livre; une clé)'],
   ['1', '1; 2'],
   ['vetir', 'vêtir'],
@@ -126,16 +124,60 @@ for (const [input, expected] of [
   ['s', 'm/s'],
   ['5 kg', '5 kg/m³'],
   ['km', 'km/h, Kilometer pro Stunde'],
-  ['Paris', 'Paris (Frankreich, Europa), dort'],
   ['clé)', 'chercher (un livre/une clé)'],
   ['1', '1 / 2'],
   ['km', 'km/h'],
-  ['Paris', 'Paris (France, Europe)'],
-  ['Paris', 'Paris (France)'],
   ['   ', ''],
   [null, 'null'],
   ['undefined', undefined],
 ]) assert.equal(matchWrittenAnswer(input, expected), false, String(input));
+
+// Basically right answers count. Every row is checked as [answer, solution].
+const tolerant = {
+  en: [
+    ['ring', 'ring (sb)'], ['ring sb', 'ring (sb)'], ['ring somebody', 'ring (sb)'], ['ring someone', 'ring (sb.)'],
+    ['ring (somebody)', 'ring (sb)'], ['ring (sb)', 'ring sb'], ['to ring sb', 'ring (sb)'], ['call', 'ring (sb) / call (sb)'],
+    ['ring s.o.', 'ring (sb)'], ['tell smb smth', 'tell sb sth'],
+    ['remind somebody', 'remind (sb/sth)'], ['help sb with it', 'help sb/sth with it'],
+    ['color', 'colo(u)r'], ['colour', 'colo(u)r'], ['go', '(to) go'],
+    ['go', 'to go'], ['dog', 'a dog'], ['the sun', 'sun'],
+    ['well known', 'well-known'], ['yes please', 'yes, please'],
+    ['I do not know', "I don't know"], ["I can't", 'I cannot'], ["it's late", 'it is late'],
+    ['neighbor', 'neighbour'], ['to organize', 'organise'], ['traveling', 'travelling'],
+    ['take your time', "take one's time"], ['enjoy yourself', 'enjoy oneself'],
+  ],
+  other: [
+    ['ring somebody', 'ring (sb)'], ['something', 'sth'],
+    ['Paris', 'Paris (France)'], ['Paris France', 'Paris (France)'],
+    ['chercher', 'chercher (un livre; une clé)'], ['chercher une clé', 'chercher (un livre; une clé)'],
+    ['anrufen', '(jdn.) anrufen'], ['jemanden anrufen', '(jdn.) anrufen'],
+    ['jemanden sehen wollen', 'jdn./etw. sehen wollen'],
+    ['im Freien, draussen', 'draussen / im Freien'], ['dehors; draussen', 'draussen, im Freien, dehors'],
+    ['est ce que', 'est-ce que'],
+  ],
+};
+const stillWrong = {
+  en: [
+    ['bring sb', 'ring (sb)'], ['ring sth', 'ring (sb)'], ['sb', 'ring (sb)'], ['(sb)', 'ring (sb)'], ['rang', 'ring (sb)'],
+    ['colr', 'colo(u)r'], ['few', 'a few'], ['him', 'to him'], ['a', 'a dog'], ['the', 'the sun'], ['to', 'to go'],
+    ['the dog', 'a dog'], ['I do know', "I don't know"], ['prise', 'prize'], ['your house', 'my house'],
+    ['for', 'four'], ['ring sb up', 'ring (sb)'],
+  ],
+  other: [
+    ['France', 'Paris (France)'], ['Paris Europe', 'Paris (France)'], ['jemandem anrufen', '(jdn.) anrufen'],
+    ['Fe3', 'Fe(OH)3'], ['f', 'f(x)'], ['m', 'm (Meter), 1'], ['H', 'H(2)'],
+    ['draussen, falsch', 'draussen / im Freien'], ['route', 'une route (f)'], ['le route', 'la route'],
+    ['-', 'a-b'], ['(', 'ring (sb)'], ['ring (sb', 'ring (sb)'],
+  ],
+};
+for (const [table, expected] of [[tolerant, true], [stillWrong, false]]) {
+  for (const [language, pairs] of Object.entries(table)) {
+    for (const [input, solution] of pairs) {
+      assert.equal(matchWrittenAnswer(input, solution, language === 'en' ? 'en' : undefined), expected, `«${input}» für «${solution}» (${language})`);
+    }
+  }
+}
+assert.equal(matchWrittenAnswer('x', 'x ' + '(a) '.repeat(40)), true, 'Viele Klammern bleiben schnell prüfbar');
 
 function englishExercise(line) {
   const { rows, errors } = parseEnglishVerbImport(line);
