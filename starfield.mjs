@@ -93,11 +93,11 @@ export function smear(star, x, y, pointer, radius) {
   const ox = x - pointer.x, oy = y - pointer.y;
   const distance = Math.hypot(ox, oy);
   if (distance >= radius) return;
-  const hold = 1 + Math.hypot(star.dx, star.dy) / 30;
+  const hold = 1 + Math.hypot(star.dx, star.dy) / 70;
   const pull = (1 - distance / radius) ** 2 * star.mobility / hold;
   const away = 26 * (1 - distance / radius) ** 2 / (distance + 12);
-  star.vx += (pointer.vx * .16 + ox * away * .06) * pull;
-  star.vy += (pointer.vy * .16 + oy * away * .06) * pull;
+  star.vx += (pointer.vx * .3 + ox * away * .06) * pull;
+  star.vy += (pointer.vy * .3 + oy * away * .06) * pull;
 }
 
 // Turning the sample card sends one soft ring outwards through the sky.
@@ -176,7 +176,7 @@ export function bindStarfield(sky, screens) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const count = Math.round(Math.min(24000, Math.max(8000, width * height / 58)));
+    const count = Math.round(Math.min(14500, Math.max(5600, width * height / 92)));
     if (stars.length !== count) {
       stars = createStars(count);
       points = new Float32Array(count * stride);
