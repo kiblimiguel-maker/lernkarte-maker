@@ -56,8 +56,7 @@ body #boot-screen {
 #auth-screen .auth-preview { border: 0; background: none; }
 #auth-screen .auth-wordmark { gap: 10px; }
 #auth-screen .auth-wordmark .brand-name { font-size: 16px; font-weight: 550; letter-spacing: -.01em; }
-/* The icon has its own black ground. Fading its edge lets it stand in the sky. */
-#auth-screen .auth-wordmark img { width: 32px; height: 32px; -webkit-mask: radial-gradient(closest-side, #000 78%, transparent); mask: radial-gradient(closest-side, #000 78%, transparent); }
+#auth-screen .auth-wordmark img { width: 32px; height: 32px; }
 #auth-screen .auth-copy h1 { font-weight: 600; letter-spacing: -.03em; }
 #auth-screen .auth-description { color: #b4bbc5; }
 #auth-screen .google-button { border-color: transparent; background: #fff; font-size: 15px; font-weight: 550; }

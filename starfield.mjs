@@ -26,9 +26,9 @@ void main() {
   // into a soft halo in their own colour.
   float d = length(gl_PointCoord * 2.0 - 1.0);
   float point = smoothstep(0.62, 0.12, d);
-  float core = exp(-d * d * 34.0);
+  float core = exp(-d * d * 30.0);
   float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.6;
-  light *= mix(point, min(1.0, core * 1.9 + halo), glow);
+  light *= mix(point, min(1.0, core * 1.8 + halo), glow);
   hue = mix(hue, vec3(1.0), core * mix(0.35, 0.85, glow));
   gl_FragColor = vec4(hue * light, light);
 }`;
@@ -65,22 +65,23 @@ export function createStars(count, seed = 63) {
         : -(random() ** 1.6) * .26;
     // About one star in a hundred is close enough to glow.
     const near = index % 150 === 0;
-    const magnitude = random() ** 5;
-    // Every star resists the pointer differently. Fine stars hold their place
-    // firmly, a few brighter ones give way more, glowing ones are heavy.
-    const mobility = near ? .08 + random() * .2 : .07 + random() ** 1.6 * .2 + magnitude * .4;
+    const magnitude = random() ** 4.4;
+    // Every star resists the pointer differently. Fine stars follow it
+    // softly and each to its own degree, glowing ones are heavy.
+    const mobility = near ? .22 + random() * .2 : .42 + random() ** 1.4 * .6 + magnitude * .2;
     return {
       angle,
       depth: near ? random() * .62 - .16 : depth,
       size: near ? 15 + random() ** 1.7 * 19 : 1.7 + random() * 1.5 + magnitude * 3.8,
-      light: near ? .75 + random() * .25
+      light: near ? .86 + random() * .14
         : Math.min(1, (rim ? .68 : .56) + random() * .45 + magnitude * .5) * (1 - Math.max(0, depth) * .45),
       color: random() < (near ? .5 : .07) ? pick(warm) : pick(cool),
       phase: random() * 6.283,
       speed: .4 + random() * 1.2,
+      flicker: near ? .08 : .22,
       mobility,
-      spring: .0015 + random() * .0012,
-      drag: .885 + random() * .02,
+      spring: .0006 + random() * .0005,
+      drag: .86 + random() * .025,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
   });
@@ -92,7 +93,7 @@ export function smear(star, x, y, pointer, radius) {
   const ox = x - pointer.x, oy = y - pointer.y;
   const distance = Math.hypot(ox, oy);
   if (distance >= radius) return;
-  const hold = 1 + Math.hypot(star.dx, star.dy) / 14;
+  const hold = 1 + Math.hypot(star.dx, star.dy) / 30;
   const pull = (1 - distance / radius) ** 2 * star.mobility / hold;
   const away = 26 * (1 - distance / radius) ** 2 / (distance + 12);
   star.vx += (pointer.vx * .16 + ox * away * .06) * pull;
@@ -121,14 +122,17 @@ export function settle(star, step) {
   }
 }
 
-// Stars dim softly behind words: 1 in the open sky, .14 on the text itself.
-export function brightnessAt(x, y, texts, margin = 30) {
+// Stars fade towards words so gradually that no edge shows: 1 in the open sky,
+// .06 on the text itself. Neighbouring words share one calm, dark patch.
+export function brightnessAt(x, y, texts, margin = 110) {
   let light = 1;
   for (const box of texts) {
     const dx = Math.max(box.left - x, 0, x - box.right), dy = Math.max(box.top - y, 0, y - box.bottom);
-    if (dx < margin && dy < margin) light = Math.min(light, .14 + .86 * Math.min(1, Math.hypot(dx, dy) / margin));
+    if (dx >= margin || dy >= margin) continue;
+    const away = Math.min(1, Math.hypot(dx, dy) / margin);
+    light *= away * away * (3 - 2 * away);
   }
-  return light;
+  return .06 + .94 * light;
 }
 
 function createProgram(gl) {
@@ -201,15 +205,23 @@ export function bindStarfield(sky, screens) {
     target[at + 3] = color[0]; target[at + 4] = color[1]; target[at + 5] = color[2]; target[at + 6] = alpha;
   }
 
+  // The lines themselves, not the wider column they stand in.
+  function textBox(word) {
+    const range = document.createRange();
+    range.selectNodeContents(word);
+    return range.getBoundingClientRect();
+  }
+
   function draw(step) {
     const still = reduced.matches;
     // CSS moves the guiding star between the screens. The arc travels with it.
     apex = guide.offsetTop;
     middle = guide.offsetLeft;
-    if (frames++ % 20 === 0) texts = words.map(word => word.getBoundingClientRect()).filter(box => box.width);
+    if (frames++ % 20 === 0) texts = words.map(textBox).filter(box => box.width);
     const rx = Math.max(width * .62, 330), ry = Math.max(height * .74, rx * .62);
     const reveal = still ? 9 : (performance.now() - started) / 700;
     const radius = Math.min(150, 70 + width * .07);
+    const calm = Math.min(120, 34 + width * .06);
     for (let i = 0; i < stars.length; i++) {
       const star = stars[i];
       let angle = star.angle + time * .012;
@@ -224,8 +236,8 @@ export function bindStarfield(sky, screens) {
       const edge = Math.min(1, (spread - Math.abs(angle)) * 5);
       const floor = Math.min(1, Math.max(0, (height * .98 - py) / (height * .45)));
       const shown = Math.min(1, Math.max(0, reveal - (angle + spread) / (spread * 2)));
-      const twinkle = still ? 1 : .78 + .22 * Math.sin(time * star.speed + star.phase);
-      const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts);
+      const twinkle = still ? 1 : 1 - star.flicker * (1 - Math.sin(time * star.speed + star.phase));
+      const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts, calm);
       write(points, i * stride, px, py, star.size * 1.7, star.color, alpha);
     }
     pointer.moved = false;
