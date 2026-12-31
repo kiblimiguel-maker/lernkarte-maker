@@ -15,16 +15,20 @@
 .sky-star { position: absolute; left: 50%; top: var(--sky-apex); width: 0; height: 0; }
 .sky-star::before, .sky-star::after { content: ""; position: absolute; translate: -50% -50%; }
 .sky-star::before {
-  width: 150px;
-  height: 150px;
-  background: radial-gradient(closest-side, #fff 0 4%, #e9f1fa99 8%, #b9cbe033 20%, #9fb4cc12 48%, transparent);
+  width: var(--sky-glow, 300px);
+  height: var(--sky-glow, 300px);
+  background:
+    radial-gradient(closest-side, #fff 0 3.2%, #e4f1ffd9 5%, #9dcbff66 11%, #4b93e830 24%, #2563b012 46%, transparent),
+    repeating-conic-gradient(from 7deg, #8fc4ff14 0 .4deg, transparent 2deg 21deg, #8fc4ff0d 22deg, transparent 23.5deg 37deg);
+  -webkit-mask: radial-gradient(closest-side, #000 20%, transparent 85%);
+  mask: radial-gradient(closest-side, #000 20%, transparent 85%);
 }
 .sky-star::after {
-  width: 190px;
-  height: 190px;
+  width: var(--sky-rays, 240px);
+  height: var(--sky-rays, 240px);
   background:
-    radial-gradient(closest-side, #fff, #dfe9f540 40%, transparent) center / 1px 100% no-repeat,
-    radial-gradient(closest-side, #fff, #dfe9f540 40%, transparent) center / 100% 1px no-repeat;
+    radial-gradient(closest-side, #fff, #a9d3ff80 38%, transparent) center / 3px 100% no-repeat,
+    radial-gradient(closest-side, #fff, #a9d3ff80 38%, transparent) center / 100% 3px no-repeat;
 }
 body .auth-screen { z-index: 1; background: transparent; color: var(--text); }
 html:has(.auth-screen:not([hidden])), html:has(.auth-screen:not([hidden])) body { background: #05070b; }
@@ -54,7 +58,7 @@ body #boot-screen {
 #auth-screen .auth-wordmark .brand-name { font-size: 16px; font-weight: 550; letter-spacing: -.01em; }
 #auth-screen .auth-wordmark img { width: 32px; height: 32px; }
 #auth-screen .auth-copy h1 { font-weight: 600; letter-spacing: -.03em; }
-#auth-screen .auth-description { color: #b4bbc5; }
+#auth-screen .auth-description { color: #dde2e9; }
 #auth-screen .google-button { border-color: transparent; background: #fff; font-size: 15px; font-weight: 550; }
 #auth-screen .auth-legal-links a { color: #969eaa; }
 #auth-screen .auth-login > .consent-banner { border: 1px solid #ffffff1a; border-radius: var(--radius-card); background: #0d1015; }
@@ -77,11 +81,11 @@ body #boot-screen {
 }
 /* One column or little height: the star stays clear of the wordmark. */
 @media (max-width: 760px), (max-height: 639px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); }
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); --sky-glow: 230px; --sky-rays: 170px; }
   /* The privacy choice moves the wordmark up to where the star would be. */
   body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
   /* Shorter rays stay clear of the name right below. */
-  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky-star::after { width: 72px; height: 72px; }
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-glow: 160px; --sky-rays: 72px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
