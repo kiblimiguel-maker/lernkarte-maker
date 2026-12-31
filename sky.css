@@ -58,7 +58,7 @@ body #boot-screen {
 #auth-screen .auth-wordmark .brand-name { font-size: 16px; font-weight: 550; letter-spacing: -.01em; }
 #auth-screen .auth-wordmark img { width: 32px; height: 32px; }
 #auth-screen .auth-copy h1 { font-weight: 600; letter-spacing: -.03em; }
-#auth-screen .auth-description { color: #b4bbc5; }
+#auth-screen .auth-description { color: #dde2e9; }
 #auth-screen .google-button { border-color: transparent; background: #fff; font-size: 15px; font-weight: 550; }
 #auth-screen .auth-legal-links a { color: #969eaa; }
 #auth-screen .auth-login > .consent-banner { border: 1px solid #ffffff1a; border-radius: var(--radius-card); background: #0d1015; }

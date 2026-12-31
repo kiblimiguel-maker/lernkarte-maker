@@ -77,10 +77,10 @@ export function createStars(count, seed = 63) {
         : Math.min(1, (rim ? .68 : .56) + random() * .45 + magnitude * .5) * (1 - Math.max(0, depth) * .45),
       color: random() < (near ? .5 : .07) ? pick(warm) : pick(cool),
       phase: random() * 6.283,
-      speed: .4 + random() * 1.2,
+      speed: .55 + random() * 1.6,
       flicker: near ? .08 : .22,
       mobility,
-      spring: .0006 + random() * .0005,
+      spring: .0016 + random() * .0011,
       drag: .86 + random() * .025,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
@@ -109,7 +109,7 @@ export function ripple(star, x, y, wave, reach, step) {
   star.vy += oy / distance * push;
 }
 
-// step = 1 at 60 Hz. The spring is too weak to swing: stars glide back slowly.
+// step = 1 at 60 Hz. The spring is too weak to swing: stars glide back within a second or two.
 export function settle(star, step) {
   if (!star.vx && !star.vy && !star.dx && !star.dy) return;
   const drag = star.drag ** step;
@@ -120,19 +120,6 @@ export function settle(star, step) {
   if (Math.abs(star.dx) + Math.abs(star.dy) < .05 && Math.abs(star.vx) + Math.abs(star.vy) < .01) {
     star.dx = star.dy = star.vx = star.vy = 0;
   }
-}
-
-// Stars fade towards words so gradually that no edge shows: 1 in the open sky,
-// .06 on the text itself. Neighbouring words share one calm, dark patch.
-export function brightnessAt(x, y, texts, margin = 110) {
-  let light = 1;
-  for (const box of texts) {
-    const dx = Math.max(box.left - x, 0, x - box.right), dy = Math.max(box.top - y, 0, y - box.bottom);
-    if (dx >= margin || dy >= margin) continue;
-    const away = Math.min(1, Math.hypot(dx, dy) / margin);
-    light *= away * away * (3 - 2 * away);
-  }
-  return .06 + .94 * light;
 }
 
 function createProgram(gl) {
@@ -159,11 +146,7 @@ export function bindStarfield(sky, screens) {
   const waves = [];
   let program, uniforms, stars = [], points;
   let width = 0, height = 0, scale = 1, apex = 0, middle = 0;
-  const words = screens.flatMap(screen => [...screen.querySelectorAll(
-    '.auth-wordmark, .auth-copy h1, .auth-description, .boot-panel h1, .auth-loading, .auth-legal-links'
-  )]);
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  let texts = [], frames = 0;
   let frame = 0, last = 0, time = 0, started = 0, stopTimer = 0;
   const pointer = { x: 0, y: 0, vx: 0, vy: 0, moved: false, known: false };
 
@@ -205,26 +188,17 @@ export function bindStarfield(sky, screens) {
     target[at + 3] = color[0]; target[at + 4] = color[1]; target[at + 5] = color[2]; target[at + 6] = alpha;
   }
 
-  // The lines themselves, not the wider column they stand in.
-  function textBox(word) {
-    const range = document.createRange();
-    range.selectNodeContents(word);
-    return range.getBoundingClientRect();
-  }
-
   function draw(step) {
     const still = reduced.matches;
     // CSS moves the guiding star between the screens. The arc travels with it.
     apex = guide.offsetTop;
     middle = guide.offsetLeft;
-    if (frames++ % 20 === 0) texts = words.map(textBox).filter(box => box.width);
     const rx = Math.max(width * .62, 330), ry = Math.max(height * .74, rx * .62);
-    const reveal = still ? 9 : (performance.now() - started) / 700;
+    const reveal = still ? 9 : (performance.now() - started) / 550;
     const radius = Math.min(150, 70 + width * .07);
-    const calm = Math.min(120, 34 + width * .06);
     for (let i = 0; i < stars.length; i++) {
       const star = stars[i];
-      let angle = star.angle + time * .012;
+      let angle = star.angle + time * .018;
       angle = ((angle + spread) % (spread * 2) + spread * 2) % (spread * 2) - spread;
       const reach = 1 - star.depth;
       const x = middle + rx * reach * Math.sin(angle);
@@ -237,7 +211,7 @@ export function bindStarfield(sky, screens) {
       const floor = Math.min(1, Math.max(0, (height * .98 - py) / (height * .45)));
       const shown = Math.min(1, Math.max(0, reveal - (angle + spread) / (spread * 2)));
       const twinkle = still ? 1 : 1 - star.flicker * (1 - Math.sin(time * star.speed + star.phase));
-      const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts, calm);
+      const alpha = star.light * edge * floor * shown * twinkle;
       write(points, i * stride, px, py, star.size * 1.7, star.color, alpha);
     }
     pointer.moved = false;
@@ -265,7 +239,6 @@ export function bindStarfield(sky, screens) {
     // Reading the size also restores the buffer released by stop().
     resize();
     started ||= performance.now();
-    frames = 0;
     last = 0;
     frame = requestAnimationFrame(tick);
   }
