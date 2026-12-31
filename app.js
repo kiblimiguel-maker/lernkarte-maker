@@ -40,7 +40,7 @@ import './workspace.css';
 import './mobile.css';
 import './desktop.css';
 import { fillMeter, revealPage, switchPanel, toggleBranch } from './transitions.mjs';
-import { allowsMotion, motion, play, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
+import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, shake, stopMotion, swapText, updateCount } from './motion.mjs';
 
 (() => {
   'use strict';
@@ -2803,7 +2803,9 @@ import { allowsMotion, motion, play, dismissToast, dissolveSearch, shake, stopMo
     $('#result-missed').textContent=String(missed);
     $('#result-unrated').textContent=String(unrated);
     $('#retry-missed').hidden=missed===0;
+    $('.complete-icon .completion-burst')?.remove();
     $('#study-complete').hidden=false;
+    if(known>0&&!missed&&!unrated)celebrate($('.complete-icon'));
     updateMissedSetActions();
     $('#complete-title').focus({preventScroll:true});
   }

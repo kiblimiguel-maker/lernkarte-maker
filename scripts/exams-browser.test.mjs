@@ -585,7 +585,7 @@ async function verifyGuide(page,viewport,noOverflow){
     const content=node.closest('#content').getBoundingClientRect(), box=node.getBoundingClientRect();
     return [box.left-content.left,content.right-box.right];
   });
-  assert.ok(margins.every(value=>value>=0&&value<=56)&&Math.abs(margins[0]-margins[1])<=1,'The guide shares the gutters of every other page.');
+  assert.ok(margins.every(value=>value>=0&&value<=36)&&Math.abs(margins[0]-margins[1])<=1,'The guide is centred in the workspace.');
   const tabs=await guide.getByRole('tab').all();
   assert.equal(tabs.length,5);
   assert.equal(await tabs[3].getAttribute('id'),'guide-tab-english-vocabulary');

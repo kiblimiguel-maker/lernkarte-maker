@@ -981,7 +981,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.deepEqual(await bursts.evaluate(({ seen, observer }) => {
       observer.disconnect();
       return seen;
-    }), [], 'Auch bei voller Punktzahl fliegen keine Teile durchs Bild');
+    }), reduced ? [] : [['true', 'none']], 'Nur bei voller Punktzahl und erlaubter Bewegung erscheint einmal nicht interaktives Konfetti');
     await bursts.dispose();
 
     for (const [question, storedSolution, answer, correct] of vocabularyAnswers) {
@@ -1485,15 +1485,16 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(quick.next.front, 'Deutsch 1');
     assert.equal(quick.next.pressed, 'false');
     assert.equal(quick.back.front, 'Deutsch 0');
-    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 520]);
+    assert.deepEqual([quick.forwardDuration, quick.backDuration, quick.ratingDuration], reduced ? [0, 0, 0] : [160, 160, 700]);
     for (const [tilt, direction] of [[quick.rightTilt, 1], [quick.leftTilt, -1]]) {
       if (reduced) { assert.equal(tilt, null); continue; }
       const palette = direction === 1
         ? ['rgb(205, 246, 227)', 'rgb(5, 103, 73)']
         : ['rgb(255, 224, 228)', 'rgb(170, 35, 62)'];
       assert.deepEqual(tilt.colors, palette, 'Bewertungskarten behalten in beiden Modi die hellen Farben');
-      assert.equal(tilt.roll, 0, 'Die bewertete Karte kippt nicht');
-      assert.equal(tilt.slide, 0, 'Das Ergebnis bleibt ruhig stehen, solange es gelesen wird');
+      assert.ok(tilt.roll * direction > 1 && tilt.roll * direction < 2, 'Die Bewertung kippt sanft in Wischrichtung');
+      assert.ok(tilt.depth * direction > .02 && tilt.slide * direction > 0 && tilt.slide * direction < .2,
+        'Die Karte neigt sich räumlich, solange sie noch fast vollständig sichtbar ist');
       assert.equal(tilt.opacity, 1);
     }
     assert.equal(quick.current.front, 'Deutsch 3');

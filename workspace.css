@@ -51,8 +51,8 @@
 }
 .learning-progress-copy strong {
   color: var(--text);
-  font-size: clamp(28px, 3vw, 34px);
-  letter-spacing: -.03em;
+  font-size: clamp(28px, 3vw, 38px);
+  letter-spacing: -.04em;
   line-height: 1.15;
   font-weight: var(--weight-heading);
 }
@@ -136,12 +136,17 @@
   .theme-picker > summary, .card-side-fields > .field-label, #reset-progress { transition: var(--motion-colors); }
   .flash-row::before { transition: opacity 155ms var(--motion-ease-out); }
   .theme-picker[open] .theme-choice-group { animation: gallery-in 220ms var(--motion-ease-out); }
-  #start-study svg {
+  .theme-picker .set-cover span:last-child, #reset-progress svg, .row-actions svg, #start-study svg {
     transition: transform var(--motion-settle) var(--motion-spring);
   }
+  .theme-picker[open] .set-cover span:last-child { transform: translateX(3px) rotate(8deg); }
   @keyframes gallery-in { from { opacity: 0; transform: translateY(-5px); } }
   @media (hover: hover) and (pointer: fine) {
+    #reset-progress:hover svg { transform: rotate(-38deg); }
     #start-study:hover svg { transform: translateX(2px); }
+    .row-actions [data-direction="-1"]:enabled:hover svg { transform: translateY(-2px); }
+    .row-actions [data-direction="1"]:enabled:hover svg { transform: translateY(2px); }
+    .row-actions [data-edit-card]:hover svg { transform: rotate(-9deg); }
   }
 }
 /* The workspace can be much narrower than the viewport with the sidebar open. */
@@ -180,7 +185,7 @@
   #content:not(.is-sorting) .subject-card[data-open-subject], .library-drag-ghost > .subject-card {
     --subject-symbol-size: 32px;
     --subject-title-size: clamp(16px, 4.4vw, 19px);
-    --subject-detail-size: 13px;
+    --subject-detail-size: 12px;
     min-height: 140px;
     padding: 12px;
     gap: 14px;
@@ -199,12 +204,12 @@
   .subject-card[data-open-subject] { min-height: 170px; padding: 18px; --subject-symbol-size: 38px; --subject-title-size: 20px; }
   .set-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,244px),1fr)); gap: 12px; }
 }
-@container workspace (width < 540px) {
+@container workspace (width < 576px) {
   .flash-row, .card-list-columns { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
   .card-list-columns > :last-child { display: none; }
   .row-actions { grid-column: 1 / -1; }
 }
-@container workspace (min-width: 540px) and (max-width: 740px) {
+@container workspace (min-width: 576px) and (max-width: 740px) {
   .flash-row, .card-list-columns { gap: 14px; }
 }
 @container workspace (max-width: 540px) {
@@ -306,10 +311,13 @@ form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm)::befo
     animation: gallery-in 195ms var(--motion-ease-out);
   }
   .set-theme-selected-label:not(:empty) { animation: icon-arrive var(--motion-settle) var(--motion-spring); }
+  .empty-stack span + span { animation: fan-in var(--motion-dialog) var(--motion-spring); }
+  @keyframes fan-in { from { transform: translate(-8px,-2px) rotate(-8deg); opacity: .55; } }
   .library-search-result > span:last-child, .preview-index, .folder-card > .folder-icon {
     transition: var(--motion-colors), translate var(--motion-settle) var(--motion-spring);
   }
   @media (hover: hover) and (pointer: fine) {
     .library-search-result:not(summary):hover > span:last-child { translate: 2px 0; }
+    body:not(.is-organising) #content:not(.is-sorting) .folder-card:hover:not(:active,:has(details[open],summary:hover)) > .folder-icon { translate: 0 -2px; }
   }
 }
