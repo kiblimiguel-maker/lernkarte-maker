@@ -67,8 +67,11 @@ export function createStars(count, seed = 63) {
       : place < .965 ? 1 - Math.sqrt(1 - (random() * .985) ** 2)
         : -(random() ** 1.6) * .26;
     // About one star in a hundred is close enough to glow.
-    const near = index % 110 === 0;
+    const near = index % 150 === 0;
     const magnitude = random() ** 5;
+    // Every star resists the pointer differently: glowing ones hardly give
+    // way, fine dust flies far. Heavy stars also take longer to swing back.
+    const mobility = near ? .1 + random() * .25 : (.3 + random() ** 1.6 * 1.5) * (1 - magnitude * .6);
     return {
       angle,
       depth: near ? random() * .62 - .16 : depth,
@@ -78,6 +81,9 @@ export function createStars(count, seed = 63) {
       color: random() < (near ? .52 : .1) ? pick(warm) : pick(cool),
       phase: random() * 6.283,
       speed: .4 + random() * 1.2,
+      mobility,
+      spring: .0014 + random() ** 1.5 * .0042,
+      drag: .895 + random() * .035,
       dx: 0, dy: 0, vx: 0, vy: 0
     };
   });
@@ -88,8 +94,8 @@ export function smear(star, x, y, pointer, radius) {
   const ox = x - pointer.x, oy = y - pointer.y;
   const distance = Math.hypot(ox, oy);
   if (distance >= radius) return;
-  const pull = (1 - distance / radius) ** 2;
-  const away = 26 * pull / (distance + 12);
+  const pull = (1 - distance / radius) ** 2 * star.mobility;
+  const away = 26 * (1 - distance / radius) ** 2 / (distance + 12);
   star.vx += (pointer.vx * .34 + ox * away * .12) * pull;
   star.vy += (pointer.vy * .34 + oy * away * .12) * pull;
 }
@@ -98,7 +104,7 @@ export function smear(star, x, y, pointer, radius) {
 export function ripple(star, x, y, wave, reach, step) {
   const ox = x - wave.x, oy = y - wave.y;
   const distance = Math.hypot(ox, oy) || 1;
-  const push = Math.max(0, 1 - Math.abs(distance - reach) / 70) * Math.max(0, 1 - reach / 900) * 1.1 * step;
+  const push = Math.max(0, 1 - Math.abs(distance - reach) / 70) * Math.max(0, 1 - reach / 900) * 1.1 * star.mobility * step;
   star.vx += ox / distance * push;
   star.vy += oy / distance * push;
 }
@@ -106,9 +112,9 @@ export function ripple(star, x, y, wave, reach, step) {
 // step = 1 at 60 Hz. A soft spring lets the smear linger before it closes.
 export function settle(star, step) {
   if (!star.vx && !star.vy && !star.dx && !star.dy) return;
-  const drag = .915 ** step;
-  star.vx = (star.vx - star.dx * .0026 * step) * drag;
-  star.vy = (star.vy - star.dy * .0026 * step) * drag;
+  const drag = star.drag ** step;
+  star.vx = (star.vx - star.dx * star.spring * step) * drag;
+  star.vy = (star.vy - star.dy * star.spring * step) * drag;
   star.dx += star.vx * step;
   star.dy += star.vy * step;
   if (Math.abs(star.dx) + Math.abs(star.dy) < .05 && Math.abs(star.vx) + Math.abs(star.vy) < .01) {
@@ -184,7 +190,7 @@ export function bindStarfield(sky, screens) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const count = Math.round(Math.min(14000, Math.max(5600, width * height / 92)));
+    const count = Math.round(Math.min(24000, Math.max(8000, width * height / 58)));
     if (stars.length !== count) {
       stars = createStars(count);
       points = new Float32Array(count * stride);

@@ -95,7 +95,7 @@ async function verify(browser,origin,engine,viewport,colorScheme,reduced){
     assert.ok(signIn.y + signIn.height <= loginPanel.y + 1, 'The banner has its own space below sign-in.');
     assert.ok(loginPanel.x >= 0 && loginPanel.x + loginPanel.width <= viewport.width + 1);
     const preview = await login.locator('.auth-preview').boundingBox();
-    if (viewport.height > 600 || viewport.width < 552 || (viewport.width <= 680 && viewport.height > 480)) {
+    if (viewport.width < 552 || (viewport.width <= 680 && viewport.height > 480)) {
       assert.ok(loginPanel.y + loginPanel.height <= preview.y + 1, 'In a single column the card preview follows the banner.');
     } else {
       assert.ok(preview.y + preview.height <= loginPanel.y + 1, 'In two columns the banner is below both panels.');

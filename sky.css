@@ -59,52 +59,39 @@ body #boot-screen {
 #auth-screen .auth-login { border-color: transparent; background: none; box-shadow: none; }
 #auth-screen .auth-login::before, #auth-screen .auth-login::after { display: none; }
 #auth-screen .auth-preview { border: 0; background: none; }
-#auth-screen .auth-wordmark { gap: 6px; }
+#auth-screen .auth-wordmark { gap: 10px; }
 #auth-screen .auth-wordmark .brand-name { font-size: 16px; font-weight: 550; letter-spacing: -.01em; }
 /* The icon has its own black ground. Fading its edge lets it stand in the sky. */
-#auth-screen .auth-wordmark img { width: 40px; height: 40px; margin-block: -4px; -webkit-mask: radial-gradient(closest-side, #000 72%, transparent); mask: radial-gradient(closest-side, #000 72%, transparent); }
+#auth-screen .auth-wordmark img { width: 32px; height: 32px; -webkit-mask: radial-gradient(closest-side, #000 78%, transparent); mask: radial-gradient(closest-side, #000 78%, transparent); }
 #auth-screen .auth-copy h1 { font-weight: 600; letter-spacing: -.03em; }
 #auth-screen .auth-description { color: #b4bbc5; }
 #auth-screen .google-button { border-color: transparent; background: #fff; font-size: 15px; font-weight: 550; }
 #auth-screen .auth-legal-links a { color: #969eaa; }
 #auth-screen .auth-login > .consent-banner { border: 1px solid #ffffff1a; border-radius: var(--radius-card); background: #0d1015; }
 
-/* The sample lies on a straight stack: two edges show below it. */
+/* The sample is a plain card on the two others of the logo. */
 #auth-screen .auth-preview-face { background-image: none; box-shadow: none; border-color: transparent; }
-#auth-screen .auth-preview-stack::before, #auth-screen .auth-preview-stack::after { border: 0; }
-#auth-screen .auth-preview-stack::before { inset: 20px 12px -8px; background: #dfe7ee; transform: none; }
-#auth-screen .auth-preview-stack::after { z-index: -2; inset: 20px 24px -16px; background: #34434f; transform: none; }
-#auth-screen .auth-preview-stack:has(.auth-preview-toggle:hover)::before { translate: 0 2px; }
-#auth-screen .auth-preview-stack:has(.auth-preview-toggle:hover)::after { translate: 0 4px; }
+#auth-screen .auth-preview-stack::before { inset: 0; border: 0; background: #e8eef3; transform: translate(-9px, 4px) rotate(-5deg); }
+#auth-screen .auth-preview-stack::after { inset: 0; border: 0; background: #1d2831; transform: translate(9px, 5px) rotate(3.5deg); }
 
-/* One centred column: name, star, title, sign-in, sample. */
-@media (min-height: 601px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: 17svh; }
-  #auth-screen { padding-block-start: max(22px, env(safe-area-inset-top)); row-gap: 20px; }
-  #auth-screen .auth-login { width: 100%; max-width: 760px; align-self: start; grid-template-columns: minmax(0, 1fr); }
-  #auth-screen .auth-sign-in { display: grid; justify-items: center; padding: 0; text-align: center; }
-  #auth-screen .auth-wordmark { height: 32px; }
-  #auth-screen .auth-copy { margin: calc(30svh - 54px) 0 clamp(20px, 3.4svh, 32px); }
-  #auth-screen .auth-copy h1 { max-width: none; font-size: clamp(40px, min(8.4vw, 10svh), 92px); line-height: 1; letter-spacing: -.045em; }
-  #auth-screen .auth-description { margin-top: clamp(12px, 2svh, 20px); font-size: clamp(16px, 1.3vw, 18px); line-height: 1.5; text-wrap: balance; }
-  #auth-screen .google-button { width: auto; min-width: 272px; min-height: 50px; padding-inline: 26px; }
-  #auth-screen .auth-error { max-width: 440px; }
-  #auth-screen .auth-preview { padding: clamp(24px, 5svh, 52px) 0 20px; }
-  #auth-screen .auth-preview-stack { width: min(100%, 336px); }
-  #auth-screen .auth-preview-face { min-height: clamp(144px, 22svh, 204px); padding: 14px 18px; }
-  #auth-screen .auth-preview-face strong { font-size: 28px; letter-spacing: -.025em; }
-  #auth-screen .auth-login > .consent-banner { max-width: 700px; margin: 28px auto 0; border-radius: var(--radius-card); text-align: start; }
+@media (min-width: 761px) and (min-height: 640px) {
+  #auth-screen .auth-login { width: min(100%, 1040px); grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  #auth-screen .auth-copy { margin: 44px 0 32px; }
+  #auth-screen .auth-copy h1 { max-width: none; font-size: clamp(40px, 4.4vw, 58px); line-height: 1.04; }
+  #auth-screen .auth-description { max-width: 38ch; margin-top: 16px; font-size: 17px; }
+  #auth-screen .google-button { width: auto; min-width: 264px; padding-inline: 24px; }
+  #auth-screen .auth-preview-stack { width: min(100%, 380px); }
+  #auth-screen .auth-preview-face { min-height: 236px; padding: 18px 20px; }
+  #auth-screen .auth-preview-face strong { font-size: 34px; letter-spacing: -.025em; }
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: 15%; }
 }
-@media (max-width: 680px) and (min-height: 601px) {
-  .sky { --sky-glow: 320px; --sky-rays: 180px; }
-  #auth-screen .google-button { width: min(100%, 336px); }
-}
-/* Short windows keep two columns. The star stays clear of the name. */
-@media (max-height: 600px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); --sky-glow: 260px; --sky-rays: 120px; }
-}
-@media (max-width: 680px) and (max-height: 600px) {
-  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: 0px; --sky-glow: 180px; --sky-rays: 48px; }
+/* One column or little height: the star stays clear of the wordmark. */
+@media (max-width: 760px), (max-height: 639px) {
+  body:has(#auth-screen:not([hidden])) .sky { --sky-apex: max(5%, env(safe-area-inset-top)); --sky-glow: 320px; --sky-rays: 170px; }
+  /* The privacy choice moves the wordmark up to where the star would be. */
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-apex: 0px; }
+  /* Shorter rays stay clear of the name right below. */
+  body:has(#auth-screen:not([hidden]) .consent-banner:not([hidden])) .sky { --sky-glow: 200px; --sky-rays: 72px; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
