@@ -4,7 +4,7 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
-  margin-bottom: 26px;
+  margin-bottom: 36px;
 }
 .exam-heading > button { grid-column: -2; grid-row: 1; }
 .exam-filter { position: relative; width: clamp(176px, 19vw, 218px); color: var(--muted); }
@@ -15,9 +15,9 @@
   min-width: 0;
   min-height: var(--control-size);
   padding: 9px 36px 9px 40px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
-  background: var(--surface-input);
+  background: var(--surface-control);
   color: var(--text);
   font: inherit;
   font-size: var(--type-detail);
@@ -48,7 +48,7 @@
   align-items: stretch;
   width: 100%;
   min-width: 0;
-  padding: 18px 20px 0;
+  padding: 22px 24px 0;
   border: 0;
   border-radius: inherit;
   background: transparent;
@@ -97,7 +97,7 @@
   font-weight: var(--weight-heading);
   letter-spacing: -.025em;
   line-height: 1.3;
-  margin: 13px 0 7px;
+  margin: 16px 0 8px;
 }
 .exam-card-title:has(+ .exam-card-footer) { margin-bottom: 17px; }
 .exam-card-date, .exam-card-summary {
@@ -115,8 +115,7 @@
   align-items: center;
   min-height: 48px;
   margin-top: auto;
-  padding: 8px 40px 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 8px 40px 10px 0;
 }
 .exam-card-summary { font-size: var(--type-caption); }
 .exam-card > .item-menu { position: absolute; bottom: 2px; right: 6px; }
@@ -242,7 +241,7 @@ p.exam-notes { max-width: 80ch; }
 .exam-links small { color: var(--muted); font-size: var(--type-caption); line-height: 1.4; }
 .exam-links a:is(:active, :focus-visible) { background: var(--surface-hover); }
 @media (hover: hover) {
-  .exam-card:has(.exam-card-open:hover), .exam-filter select:hover { border-color: var(--control-border); }
+  .exam-card:has(.exam-card-open:hover), .exam-filter select:hover { border-color: var(--line-strong); }
   .exam-card-open:hover { background: color-mix(in srgb, var(--surface-hover) 38%, transparent); }
   .exam-links a:hover { background: var(--surface-hover); }
   .exam-date-calendar:hover { color: var(--accent-text); background: var(--accent-subtle); }

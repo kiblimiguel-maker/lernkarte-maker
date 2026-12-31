@@ -58,8 +58,7 @@
 /* Resting surfaces keep a small contact shadow; menus, floating cards
    and dialogs use the two higher elevations in the component styles. */
 :where(.subject-card, .set-card, .folder-card, .exam-card, .study-banner, .study-write-panel,
-       .donation-panel, .exam-material-panel, .donation-welcome, .primary-button:enabled,
-       .guide-tabs, .appearance-choice-grid, .study-mode-switch) {
+       .donation-panel, .exam-material-panel, .donation-welcome) {
   box-shadow: var(--shadow-rest);
 }
 

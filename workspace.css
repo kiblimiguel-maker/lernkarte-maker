@@ -5,16 +5,16 @@
 .library-search:focus-within, .card-search:focus-within {
   outline-offset: 0;
   border-color: transparent;
-  background: var(--surface-input);
+  background: var(--surface-control);
 }
 .card-list-count:empty { display: none; }
 #clear-cards {
   margin-inline-start: auto;
   color: var(--danger);
-  border-color: var(--danger-border);
+  background: var(--danger-surface);
   flex: none;
 }
-#clear-cards:is(:hover,:focus-visible) { background: var(--danger-surface); border-color: var(--danger); }
+#clear-cards:is(:hover,:focus-visible) { background: var(--danger-hover); }
 #clear-cards:active { background: var(--danger-hover); }
 #clear-cards-copy { margin: 0; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
 #clear-cards-hint { margin: 8px 0 0; font-size: var(--type-detail); }
@@ -35,9 +35,9 @@
 /* One visual reading order for the latest result, cumulative state and next action. */
 .study-banner {
   gap: 18px 32px;
-  padding: clamp(16px, 2vw, 24px);
+  padding: clamp(18px, 2.4vw, 30px);
   background: var(--surface);
-  margin-bottom: 24px;
+  margin-bottom: 40px;
 }
 .study-banner h2 { font-size: var(--type-detail); font-weight: var(--weight-medium); letter-spacing: 0; }
 .learning-progress-copy { max-width: 580px; }
@@ -51,7 +51,7 @@
 }
 .learning-progress-copy strong {
   color: var(--text);
-  font-size: clamp(26px, 3vw, 32px);
+  font-size: clamp(28px, 3vw, 38px);
   letter-spacing: -.04em;
   line-height: 1.15;
   font-weight: var(--weight-heading);
@@ -62,8 +62,8 @@
 .study-progress-caption b { font-weight: var(--weight-medium); color: var(--text); }
 #start-study { display: inline-flex; align-items: center; justify-content: center; gap: 9px; padding-inline: 20px; }
 #start-study svg { fill: currentColor; width: 15px; }
-#reset-progress { flex: none; color: var(--muted); border: 1px solid var(--line); }
-#reset-progress:is(:hover,:focus-visible) { color: var(--text); border-color: var(--line-strong); }
+#reset-progress { flex: none; color: var(--muted); }
+#reset-progress:is(:hover,:focus-visible) { color: var(--text); }
 .card-list-columns { font-size: var(--type-caption); }
 .row-actions button { display: inline-grid; place-items: center; padding: 0; scroll-margin-block: 84px 12px; }
 .flash-row { position: relative; isolation: isolate; }
@@ -181,7 +181,7 @@
   .card-list-toolbar { margin-bottom: 14px; }
 }
 @media (min-width: 354px) and (max-width: 680px) {
-  #content:not(.is-sorting) .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #content:not(.is-sorting) .subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 12px; }
   #content:not(.is-sorting) .subject-card[data-open-subject], .library-drag-ghost > .subject-card {
     --subject-symbol-size: 32px;
     --subject-title-size: clamp(16px, 4.4vw, 19px);
@@ -200,7 +200,7 @@
 .library-heading ~ .library-section .section-head { align-items: center; }
 
 @container workspace (min-width: 480px) and (max-width: 890px) {
-  .subject-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 240px),1fr)); gap: 12px; }
+  .subject-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%, 240px),1fr)); gap: 26px 16px; }
   .subject-card[data-open-subject] { min-height: 170px; padding: 18px; --subject-symbol-size: 38px; --subject-title-size: 20px; }
   .set-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,244px),1fr)); gap: 12px; }
 }
@@ -250,12 +250,12 @@
   .set-card-stats { font-size: var(--type-micro); }
   .set-actions button { padding-inline: 8px; }
 }
-.empty-stack { display: block; position: relative; width: 46px; height: 42px; margin: 0 0 12px; }
+.empty-stack { display: block; position: relative; width: 46px; height: 42px; margin: 6px 0 30px; scale: 1.5; }
 .empty-stack span { position: absolute; inset: 2px auto auto 3px; width: 28px; height: 34px; border-radius: 5px; border: 1px solid var(--accent-border); background: var(--surface-subtle); transform: rotate(-10deg); }
 .empty-stack span + span { inset: 5px auto auto 13px; background: var(--accent-subtle); transform: rotate(6deg); }
 .empty-stack span + span::before { content: ""; position: absolute; inset: 8px 5px auto; height: 2px; border-radius: 1px; background: var(--accent-text); box-shadow: 0 5px var(--accent-text); }
 #content .empty-state { border: 1px solid var(--line); }
-#content .empty-state h2 { font-size: 18px; font-weight: var(--weight-heading); }
+#content .empty-state h2 { font-size: var(--type-section); font-weight: var(--weight-heading); }
 #share-explanation { font-size: 14px; line-height: 1.6; }
 #share-status:empty { margin: 0; }
 #share-url { text-overflow: ellipsis; }

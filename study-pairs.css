@@ -18,9 +18,9 @@
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--line);
+  height: 6px;
+  border-radius: 6px;
+  background: var(--surface-control);
 }
 .pairs-header::after {
   background: var(--success);
@@ -132,7 +132,7 @@
   padding: var(--space-6) var(--space-4);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
-  background: var(--surface-subtle);
+  background: var(--surface);
   text-align: center;
 }
 .pairs-result h4 { font-size: clamp(21px, 3vw, 28px); }
