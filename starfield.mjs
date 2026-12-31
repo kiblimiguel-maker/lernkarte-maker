@@ -1,33 +1,44 @@
-// The night sky behind the loading and sign-in screens. A band of stars turns
-// slowly around an arc. Moving the pointer smears it, then it flows back.
+// The night sky behind the loading and sign-in screens. A dome of stars turns
+// slowly below its bright rim. Moving the pointer smears it, then it flows back.
 const vertexSource = `
 attribute vec2 position;
 attribute float size;
 attribute vec4 color;
 uniform vec2 resolution;
+uniform float density;
 varying vec4 tint;
+varying float glow;
 void main() {
   vec2 clip = position / resolution * 2.0 - 1.0;
   gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
   gl_PointSize = size;
   tint = color;
+  glow = smoothstep(9.0, 20.0, size / density);
 }`;
 const fragmentSource = `
 precision mediump float;
 uniform float streak;
 varying vec4 tint;
+varying float glow;
 void main() {
   float light = tint.a;
+  vec3 hue = tint.rgb;
   if (streak < 0.5) {
-    // A sharp point with very little bloom, like a photographed star.
+    // Small stars are sharp points. Near ones have a white core that melts
+    // into a soft halo in their own colour.
     float d = length(gl_PointCoord * 2.0 - 1.0);
-    light *= min(1.0, smoothstep(0.5, 0.08, d) + pow(max(0.0, 1.0 - d), 3.0) * 0.22);
+    float point = smoothstep(0.62, 0.12, d);
+    float core = exp(-d * d * 42.0);
+    float halo = pow(max(0.0, 1.0 - d), 3.0) * 0.6;
+    light *= mix(point, min(1.0, core * 1.5 + halo), glow);
+    hue = mix(hue, vec3(1.0), core * mix(0.35, 0.85, glow));
   }
-  gl_FragColor = vec4(tint.rgb * light, light);
+  gl_FragColor = vec4(hue * light, light);
 }`;
 
-// Real stars are mostly white; only a few lean blue or warm.
-const starColors = [[1, 1, 1], [.93, .96, 1], [.86, .92, 1], [.74, .85, 1], [1, .95, .88], [1, .86, .7]];
+// Cool light carries the sky, a few warm stars give it depth.
+const cool = [[.42, .66, 1], [.55, .76, 1], [.7, .85, 1], [.86, .93, 1], [1, 1, 1]];
+const warm = [[1, .72, .48], [1, .82, .64]];
 export const spread = 1.5;
 
 // Repeatable positions: the sky looks the same on every visit.
@@ -42,24 +53,29 @@ function randomSource(seed) {
 
 export function createStars(count, seed = 63) {
   const random = randomSource(seed);
-  // Slightly uneven drifts keep the band from looking like an even pattern.
+  const pick = colors => colors[Math.floor(random() * colors.length)];
+  // Slightly uneven drifts keep the dome from looking like an even pattern.
   const drift = angle => .5 + .28 * Math.sin(angle * 5.1 + 1.3) + .22 * Math.sin(angle * 11.7 + 4);
-  return Array.from({ length: count }, () => {
+  return Array.from({ length: count }, (_, index) => {
     let angle = (random() * 2 - 1) * spread;
-    if (random() > .7 + drift(angle) * .6) angle = (random() * 2 - 1) * spread;
-    // A fine bright rim draws the arc, a wider veil falls away below it.
+    if (random() > .75 + drift(angle) * .5) angle = (random() * 2 - 1) * spread;
+    // A bright rim draws the arc. Below it the stars cover the dome like a
+    // sphere seen from the front: dense at the edge, open in the middle.
     const place = random();
-    const rim = place < .42;
-    const depth = rim ? (random() + random() + random() - 1.5) * .034
-      : place < .95 ? Math.min(.95, -Math.log(1 - random() * .985) * (.1 + .06 * drift(angle + 2)))
-        : -random() * .3;
-    // Many faint stars, very few bright ones.
-    const magnitude = random() ** 7;
+    const rim = place < .32;
+    const depth = rim ? (random() + random() + random() - 1.5) * .036
+      : place < .965 ? 1 - Math.sqrt(1 - (random() * .985) ** 2)
+        : -(random() ** 1.6) * .26;
+    // About one star in a hundred is close enough to glow.
+    const near = index % 110 === 0;
+    const magnitude = random() ** 5;
     return {
-      angle, depth,
-      size: 1.7 + random() * 1.3 + magnitude * 5,
-      light: Math.min(1, (rim ? .5 : .26) + random() * .5 + magnitude) * (1 - Math.max(0, depth) * .8),
-      color: starColors[Math.floor(random() ** 1.5 * starColors.length)],
+      angle,
+      depth: near ? random() * .62 - .16 : depth,
+      size: near ? 15 + random() ** 1.7 * 19 : 1.6 + random() * 1.3 + magnitude * 3.2,
+      light: near ? .75 + random() * .25
+        : Math.min(1, (rim ? .62 : .46) + random() * .45 + magnitude * .5) * (1 - Math.max(0, depth) * .55),
+      color: random() < (near ? .52 : .1) ? pick(warm) : pick(cool),
       phase: random() * 6.283,
       speed: .4 + random() * 1.2,
       dx: 0, dy: 0, vx: 0, vy: 0
@@ -135,7 +151,7 @@ export function bindStarfield(sky, screens) {
   let program, uniforms, stars = [], points, streaks;
   let width = 0, height = 0, scale = 1, apex = 0, middle = 0;
   const words = screens.flatMap(screen => [...screen.querySelectorAll(
-    '.brand-copy, .auth-copy, .boot-panel h1, .auth-loading, .auth-legal-links'
+    '.auth-wordmark, .auth-copy h1, .auth-description, .boot-panel h1, .auth-loading, .auth-legal-links'
   )]);
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let texts = [], frames = 0;
@@ -154,7 +170,7 @@ export function bindStarfield(sky, screens) {
       gl.vertexAttribPointer(location, length, gl.FLOAT, false, stride * 4, offset * 4);
       offset += length;
     }
-    uniforms = { resolution: gl.getUniformLocation(program, 'resolution'), streak: gl.getUniformLocation(program, 'streak') };
+    uniforms = { resolution: gl.getUniformLocation(program, 'resolution'), streak: gl.getUniformLocation(program, 'streak'), density: gl.getUniformLocation(program, 'density') };
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     return true;
@@ -168,7 +184,7 @@ export function bindStarfield(sky, screens) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const count = Math.round(Math.min(10500, Math.max(5200, width * height / 115)));
+    const count = Math.round(Math.min(14000, Math.max(5600, width * height / 92)));
     if (stars.length !== count) {
       stars = createStars(count);
       points = new Float32Array(count * stride);
@@ -187,7 +203,7 @@ export function bindStarfield(sky, screens) {
     apex = guide.offsetTop;
     middle = guide.offsetLeft;
     if (frames++ % 20 === 0) texts = words.map(word => word.getBoundingClientRect()).filter(box => box.width);
-    const rx = Math.max(width * .62, 330), ry = Math.max(height * .8, rx * .7);
+    const rx = Math.max(width * .62, 330), ry = Math.max(height * .74, rx * .62);
     const reveal = still ? 9 : (performance.now() - started) / 700;
     const radius = Math.min(150, 70 + width * .07);
     let trails = 0;
@@ -203,7 +219,7 @@ export function bindStarfield(sky, screens) {
       settle(star, step);
       const px = x + star.dx, py = y + star.dy;
       const edge = Math.min(1, (spread - Math.abs(angle)) * 5);
-      const floor = Math.min(1, Math.max(0, (height * 1.02 - py) / (height * .35)));
+      const floor = Math.min(1, Math.max(0, (height * .98 - py) / (height * .45)));
       const shown = Math.min(1, Math.max(0, reveal - (angle + spread) / (spread * 2)));
       const twinkle = still ? 1 : .78 + .22 * Math.sin(time * star.speed + star.phase);
       const alpha = star.light * edge * floor * shown * twinkle * brightnessAt(px, py, texts);
@@ -220,6 +236,7 @@ export function bindStarfield(sky, screens) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(uniforms.resolution, canvas.width, canvas.height);
+    gl.uniform1f(uniforms.density, scale);
     if (trails) {
       gl.uniform1f(uniforms.streak, 1);
       gl.bufferData(gl.ARRAY_BUFFER, streaks.subarray(0, trails * stride), gl.DYNAMIC_DRAW);
