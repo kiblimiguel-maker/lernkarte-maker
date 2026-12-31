@@ -1,7 +1,5 @@
 import { allowsMotion } from './motion.mjs';
 
-const shortViewport = matchMedia('(max-height: 460px)');
-
 function studyTiming() {
   const styles = getComputedStyle(document.documentElement);
   function duration(name, fallback) {
@@ -12,24 +10,19 @@ function studyTiming() {
   }
   return {
     step: duration('step', 160),
-    swipe: duration('swipe', 700),
+    swipe: duration('swipe', 520),
     flip: duration('flip', 230),
     easing: styles.getPropertyValue('--motion-ease-out').trim() || 'ease-out'
   };
 }
 
-// Start the tilt while the verdict is still centred, then let the slide
-// take over. The trailing edge recedes as the next card comes forward.
+// Keep the verdict still long enough to read, then give way to the next card
+// with a short fade. The card never travels across the screen.
 function ratingExit(direction) {
-  // Leave room above the controls in landscape on phones.
-  const tilt = direction * (shortViewport.matches ? .6 : 1);
-  const pose = (x, y, roll, yaw, scale) =>
-    `translate3d(${direction * x}%, ${y}%, 0) perspective(2000px) rotateZ(${tilt * roll}deg) rotateY(${-tilt * yaw}deg) scale(${scale})`;
   return [
-    { transform: pose(0, 0, 0, 0, 1), opacity: 1 },
-    { offset: .18, transform: pose(13, -.6, 1.4, 3, .978) },
-    { offset: .58, transform: pose(55, -1, 2.2, 4.5, .955), opacity: 1 },
-    { transform: pose(105, -1, 2.5, 5, .94), opacity: 0 }
+    { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+    { offset: .5, transform: 'translate3d(0, 0, 0)', opacity: 1 },
+    { transform: `translate3d(${direction * 3}%, 0, 0)`, opacity: 0 }
   ];
 }
 
@@ -102,16 +95,16 @@ export function bindStudyMotion(prepareStack) {
     }
     const options = {
       duration: scored ? timing.swipe : timing.step,
-      easing: scored ? 'cubic-bezier(.55,.04,.32,1)' : timing.easing,
+      easing: scored ? 'ease-in-out' : timing.easing,
       fill: 'both'
     };
     const exit = outgoing.swipeLayer.animate(scored ? ratingExit(direction) : [
-      { transform: 'translate3d(0, 0, 0) rotate(0deg)', opacity: 1 },
+      { transform: 'translate3d(0, 0, 0)', opacity: 1 },
       { offset: .55, opacity: 0 },
-      { transform: `translate3d(${direction * 6}%, 0, 0) rotate(${direction * .5}deg)`, opacity: 0 }
+      { transform: `translate3d(${direction * 3}%, 0, 0)`, opacity: 0 }
     ], options);
     const enter = active.slot.animate([
-      { transform: `translate3d(${scored ? 0 : -direction * 2}%, 8px, 0) scale(.965)`, opacity: .86 },
+      { transform: `translate3d(${scored ? 0 : -direction}%, 0, 0) scale(.99)`, opacity: .86 },
       { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
     ], options);
     const effects = [exit, enter];

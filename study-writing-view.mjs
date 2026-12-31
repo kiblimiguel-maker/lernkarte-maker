@@ -1,5 +1,5 @@
 import { matchWrittenAnswer, verbWritingFields } from './study-writing.mjs';
-import { celebrate, shake, stopMotion, swapText } from './motion.mjs';
+import { shake, stopMotion, swapText } from './motion.mjs';
 import { vocabularyPair } from './study-pairs.mjs';
 
 function writingExercise(front, back, english) {
@@ -146,7 +146,6 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     dialog.dataset.studyMode = mode;
     panel.hidden = mode !== 'write';
     if (panel.hidden) {
-      verdict.querySelector('.completion-burst')?.remove();
       return mode;
     }
 
@@ -270,7 +269,6 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     // Keep the next action and its verdict together, also with an onscreen keyboard.
     submit.scrollIntoView({ block: 'nearest' });
     feedback.scrollIntoView({ block: 'nearest' });
-    if (correct && rows.length) celebrate(verdict, { compact: true });
   });
 
   return { show, reset: () => show(null, 'cards') };

@@ -3,19 +3,18 @@
    Derive nested corners *before* scaling, including the 1px outer stroke. */
 :root {
   --corner-scale: 1;
-  --corner-compact: 11px;
-  --corner-control: 14px;
-  --corner-card: clamp(20px, 2vw, 23px);
-  --corner-sheet: clamp(26px, 3vw, 32px);
+  --corner-compact: 9px;
+  --corner-control: 11px;
+  --corner-card: 17px;
+  --corner-sheet: 22px;
   --radius-compact: calc(var(--corner-compact) * var(--corner-scale));
   --radius-control: calc(var(--corner-control) * var(--corner-scale));
   --radius-card: calc(var(--corner-card) * var(--corner-scale));
   --radius-dialog: calc(var(--corner-sheet) * var(--corner-scale));
   --radius-dialog-inner: calc((var(--corner-sheet) - 1px) * var(--corner-scale));
-  --radius-flash: calc(clamp(21px, 2.5vw, 28px) * var(--corner-scale));
+  --radius-flash: calc(clamp(19px, 2vw, 24px) * var(--corner-scale));
   --radius-menu: calc((var(--corner-compact) + var(--space-1) + 1px) * var(--corner-scale));
   --radius-segment: calc((var(--corner-control) + var(--space-1) + 1px) * var(--corner-scale));
-  --radius-mode: calc((var(--corner-control) - 4px) * var(--corner-scale));
   --radius-theme: calc((var(--corner-compact) + var(--space-3) + 1px) * var(--corner-scale));
   --radius-small: calc(7px * var(--corner-scale));
 }
