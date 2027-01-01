@@ -14,7 +14,7 @@ function writingExercise(front, back, english) {
       : { prompt: verb.infinitive, hint: meaning, fields, verbLanguage: 'fr' };
   }
   const pair = vocabularyPair(front, back);
-  return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back, english };
+  return pair && { prompt: pair.front, hint: front.exampleSentence, answer: pair.back, answerExample: back.exampleSentence, english };
 }
 
 function makeVerbField(field, last, language) {
@@ -94,6 +94,8 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
   const verbFields = find('write-verb-fields');
   const solutionRow = find('write-solution-row');
   const solutionLabel = find('write-solution-label');
+  const solutionExample = find('write-solution-example');
+  const solutionExampleRow = find('write-solution-example-row');
   let currentCard = null;
   let exercise = null;
   let rows = [];
@@ -121,6 +123,8 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     feedback.hidden = true;
     verdict.textContent = '';
     solution.textContent = '';
+    solutionExample.textContent = '';
+    solutionExampleRow.hidden = true;
     prompt.textContent = '';
     example.textContent = '';
     example.hidden = true;
@@ -132,7 +136,7 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
       clearAnswer();
       currentCard = card;
       exercise = card && writingExercise(cardSideContent(card, 'front'), cardSideContent(card, 'back'), englishSide(card));
-      for (const [side, nodes] of [['front', [prompt, example]], ['back', [input, solution]]]) {
+      for (const [side, nodes] of [['front', [prompt, example]], ['back', [input, solution, solutionExample]]]) {
         for (const node of nodes) {
           if (exercise?.english === side) node.lang = 'en';
           else node.removeAttribute('lang');
@@ -272,6 +276,8 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
       input.setAttribute('aria-describedby', feedback.id);
       verdict.textContent = correct ? 'Richtig' : 'Falsch';
       solution.textContent = exercise.answer;
+      solutionExample.textContent = exercise.answerExample || '';
+      solutionExampleRow.hidden = !exercise.answerExample;
     }
     panel.dataset.result = correct ? 'correct' : 'incorrect';
     const copied = copying;

@@ -199,7 +199,7 @@
   box-shadow: var(--shadow-soft);
 }
 .study-write-content { width: min(100%, 39rem); min-width: 0; }
-#study-write-prompt { margin: 0; font-size: clamp(23px, 4vw, 36px); line-height: 1.18; letter-spacing: -.025em; overflow-wrap: anywhere; white-space: pre-line; }
+#study-write-prompt { margin: 0; font-size: clamp(22px, 3.2vw, 30px); line-height: 1.22; letter-spacing: -.02em; overflow-wrap: anywhere; white-space: pre-line; text-wrap: balance; }
 #study-write-example { margin: var(--space-2) 0 0; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
 #study-write-form {
   display: grid;
@@ -208,8 +208,8 @@
   gap: var(--space-3) var(--space-2);
   margin-top: clamp(16px, 4vh, 32px);
 }
-/* Keep a line of correction and its label below the same input, even before grading. */
-#study-write-form:has(#study-write-single:not([hidden])) { grid-template-rows: auto minmax(76px, auto); }
+/* Keep room for the verdict, solution and example below the input, so that it stays in place. */
+#study-write-form:has(#study-write-single:not([hidden])) { grid-template-rows: auto minmax(122px, auto); }
 #study-write-single { min-width: 0; }
 #study-write-form label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 #study-write-form input {
@@ -447,7 +447,20 @@
 }
 #study-write-verdict { display: block; margin-bottom: 5px; color: var(--write-result, var(--text)); font-size: 14px; }
 .study-write-solution-label { margin-inline-end: var(--space-2); color: var(--muted); font-size: 13px; }
-#study-write-solution { white-space: pre-line; line-height: 1.45; }
+#study-write-solution { white-space: pre-line; line-height: 1.35; font-size: 18px; font-weight: 600; }
+#study-write-solution-example { line-height: 1.5; }
+/* Labels share one column, so that the solution and its sentence line up. */
+#study-write-single:not([hidden]) ~ .study-write-feedback {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  &[hidden] { display: none; }
+  #study-write-verdict { grid-column: 1 / -1; margin: 0; }
+  #study-write-verdict::before { content: '✓' / ''; margin-inline-end: 6px; }
+  .study-write-solution-label { margin: 0; }
+}
+.study-write-panel[data-result="incorrect"] #study-write-single:not([hidden]) ~ .study-write-feedback #study-write-verdict::before { content: '✕' / ''; }
+.study-write-result-row:not([hidden]) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
 
 .study-deck-base, .study-card-slot {
   position: absolute;
@@ -1012,7 +1025,11 @@ span.card-bullet-list > span { display: list-item; list-style-type: disc; }
   .study-dialog { --study-gutter: var(--space-3); --study-gap: 12px; }
   .study-kicker { display: none; }
   .study-progress { margin-top: var(--space-3); }
-  #study-write-form:has(#study-write-single:not([hidden])) { grid-template-rows: auto auto minmax(76px, auto); }
+  #study-write-form:has(#study-write-single:not([hidden])) { grid-template-rows: auto auto minmax(140px, auto); }
+  /* Labels sit above the text here, so that long solutions get the full width. */
+  #study-write-single:not([hidden]) ~ .study-write-feedback { grid-template-columns: minmax(0, 1fr); }
+  #study-write-solution-example-row { color: var(--muted); }
+  #study-write-solution-example-row .study-write-solution-label { display: none; }
   #study-write-form:has(#study-write-single:not([hidden])) > :is(#study-write-single, #study-write-submit) { grid-column: 1 / -1; }
   .study-face { padding-block: 36px 30px; }
   .study-face .card-side-label { top: 12px; }

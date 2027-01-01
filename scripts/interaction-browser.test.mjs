@@ -286,9 +286,14 @@ async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduce
     const answer = page.locator('#study-write-input');
     assert.equal(await answer.getAttribute('lang'), 'en');
     assert.equal(await page.locator('#study-write-prompt').textContent(), 'das Buch');
+    const sentence = page.locator('#study-write-solution-example');
+    assert.equal(await sentence.isVisible(), false, 'Der übersetzte Satz verrät die Lösung nicht vorab');
+    assert.equal(await sentence.textContent(), '');
     await answer.fill('the book');
     await click('#study-write-submit');
     assert.equal(await page.locator('#study-write-verdict').innerText(), 'Richtig');
+    assert.equal(await sentence.innerText(), 'I am reading a book.');
+    assert.equal(await sentence.getAttribute('lang'), 'en');
     await click('#study-close');
     await saved();
     await click('#content .management-menu > summary');
@@ -853,6 +858,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await verdict.waitFor({ state: 'visible' });
     assert.match(await verdict.textContent(), /falsch|nicht richtig|noch üben/i);
     assert.match(await solution.innerText(), /la maison/);
+    assert.equal(await page.locator('#study-write-solution-example-row').isVisible(), false, 'Ohne Beispielsatz bleibt keine leere Zeile');
     assert.equal(await page.locator('#missed-count').textContent(), '1');
     assert.ok(await focused(input), 'Nach einem Fehler lässt sich die Lösung sofort abschreiben');
     assert.equal(await input.evaluate(el => !el.readOnly && el.value.slice(el.selectionStart, el.selectionEnd)), 'm n',
