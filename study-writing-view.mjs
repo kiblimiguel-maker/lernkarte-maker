@@ -276,7 +276,7 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     panel.dataset.result = correct ? 'correct' : 'incorrect';
     const copied = copying;
     if (copied) {
-      verdict.textContent = correct ? 'Jetzt richtig · nur der erste Versuch zählt' : 'Noch nicht richtig';
+      verdict.textContent = correct ? 'Jetzt richtig' : 'Noch nicht richtig';
     } else {
       finished = onGrade(correct);
     }

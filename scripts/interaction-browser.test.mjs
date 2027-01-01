@@ -876,7 +876,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.equal(await submit.innerText(), 'Prüfen', 'Ein leeres Feld beendet das Abschreiben nicht');
     await input.fill('la maison');
     await input.press('Enter');
-    assert.match(await verdict.innerText(), /^Jetzt richtig/);
+    assert.match(await verdict.innerText(), /^Jetzt richtig$/);
     assert.equal(await submit.innerText(), 'Ergebnis anzeigen');
     assert.ok(await focused(submit));
     assert.equal(await page.locator('#known-count').textContent(), '1', 'Die abgeschriebene Karte gilt nicht als gewusst');
@@ -990,7 +990,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await participle.fill('pris');
     await participle.press('Enter');
     assert.equal(await missedField.count(), 0);
-    assert.match(await verdict.innerText(), /^Jetzt richtig/);
+    assert.match(await verdict.innerText(), /^Jetzt richtig$/);
     await checkVerbFieldPositions(page, 'Weiter');
     assert.equal(await page.locator('#known-count').innerText(), '4');
     assert.equal(await page.locator('#missed-count').innerText(), '1', 'Der erste Versuch zählt auch bei Verben');
@@ -1029,7 +1029,7 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
       if (!correct) {
         await input.fill(storedSolution);
         await input.press('Enter');
-        assert.match(await verdict.innerText(), /^Jetzt richtig/, `Die Lösung «${storedSolution}» lässt sich abschreiben`);
+        assert.match(await verdict.innerText(), /^Jetzt richtig$/, `Die Lösung «${storedSolution}» lässt sich abschreiben`);
       }
       if (!correct && !revisited) {
         revisited = true;
