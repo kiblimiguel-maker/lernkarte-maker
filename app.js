@@ -495,10 +495,10 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
   }
   const examDialog=document.createElement('dialog');
   examDialog.id='exam-dialog';examDialog.className='dialog wide';examDialog.setAttribute('aria-labelledby','exam-form-title');
-  examDialog.innerHTML='<span class="sr-only save-announcement" role="status"></span><form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen">×</button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
+  examDialog.innerHTML='<span class="sr-only save-announcement" role="status"></span><form id="exam-form"><div class="dialog-head"><div><h2 id="exam-form-title">Test anlegen</h2></div><button type="button" class="icon-button" data-exam-cancel aria-label="Schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div class="dialog-body" id="exam-form-fields"></div><div class="dialog-actions"><p class="exam-form-error" id="exam-error" role="alert" hidden></p><button type="button" class="quiet-button" data-exam-cancel>Abbrechen</button><button type="submit" class="primary-button" id="exam-save">Test speichern</button></div></form>';
   document.body.append(examDialog);
   function examLinkFields(link={id:id(),title:'',url:''}){
-    return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label><span>Titel <span class="optional-label">(optional)</span></span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen">×</button></div>`;
+    return `<div class="exam-link-editor" data-exam-link="${esc(link.id)}"><label><span>Titel <span class="optional-label">(optional)</span></span><input type="text" data-exam-link-title maxlength="100" value="${esc(link.title)}" placeholder="z. B. Unterrichtsunterlagen"></label><label>Webadresse<input type="url" data-exam-link-url maxlength="2048" value="${esc(link.url)}" placeholder="https://…"></label><button type="button" class="icon-button" data-exam-link-remove aria-label="Link entfernen" title="Link entfernen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>`;
   }
   function renderExamSetChoices(subjectId,selected=[]){
     const ids=new Set(selected),current=folder(examContext?.id);
@@ -805,7 +805,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     markDonationWelcomeShown();
     const welcome=document.createElement('section');
     welcome.className='donation-welcome';welcome.setAttribute('aria-labelledby','donation-welcome-title');
-    welcome.innerHTML=`<div class="donation-welcome-copy"><h2 id="donation-welcome-title">Lernkarten Maker unterstützen</h2><p>Lernkarten Maker bleibt kostenlos. Mit einer freiwilligen Spende hilfst du bei der Weiterentwicklung.</p></div><div class="donation-welcome-actions"><button type="button" class="quiet-button" data-donation-welcome="donate">Jetzt spenden</button><button type="button" class="text-button" data-donation-welcome="continue">Nicht jetzt</button></div><button type="button" class="icon-button donation-welcome-close" data-donation-welcome="continue" aria-label="Begrüssung schliessen" title="Schliessen">×</button>`;
+    welcome.innerHTML=`<div class="donation-welcome-copy"><h2 id="donation-welcome-title">Lernkarten Maker unterstützen</h2><p>Lernkarten Maker bleibt kostenlos. Mit einer freiwilligen Spende hilfst du bei der Weiterentwicklung.</p></div><div class="donation-welcome-actions"><button type="button" class="quiet-button" data-donation-welcome="donate">Jetzt spenden</button><button type="button" class="text-button" data-donation-welcome="continue">Nicht jetzt</button></div><button type="button" class="icon-button donation-welcome-close" data-donation-welcome="continue" aria-label="Begrüssung schliessen" title="Schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>`;
     const heading=$('#content .page-heading');if(heading)heading.after(welcome);else $('#content').prepend(welcome);
     welcome.querySelectorAll('[data-donation-welcome]').forEach(button=>button.addEventListener('click',()=>{
       donationGreetingDismissed=true;
@@ -2304,7 +2304,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
       <span class="preview-index">${row.line}</span>
       <div class="preview-front"><span class="muted">Vorderseite</span> <strong>${esc(row.front)}</strong></div>
       <div class="preview-back"><span class="sr-only">Rückseite</span>${cardSideMarkup(row,'back')}</div>
-      <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
+      <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
     </div>`;
   }
   function focusImportLine(error){
@@ -2358,7 +2358,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
           ${feedback('back')}
           ${goal?'':`<input${english?' lang="en"':''} aria-label="Beispielsatz auf der Rückseite Zeile ${row.line} (optional)" placeholder="Beispielsatz hinten" data-import-back-example="${index}" value="${esc(row.backExampleSentence||'')}">`}
         </div>
-        <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen">×</button>
+        <button type="button" class="row-remove" data-import-remove="${index}" aria-label="Karte aus Vorschau entfernen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
       </div>`;
     }).join('');
   }

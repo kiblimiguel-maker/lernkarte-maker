@@ -60,7 +60,7 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
   dialog.className = 'dialog wide legal-dialog';
   dialog.id = 'legal-dialog';
   dialog.setAttribute('aria-labelledby','legal-dialog-title');
-  dialog.innerHTML = '<form><div class="dialog-head"><div><h2 id="legal-dialog-title" tabindex="-1"></h2><div class="legal-cookie-status" role="status" aria-atomic="true"></div></div><button type="button" class="icon-button" data-legal-close aria-label="Schliessen">×</button></div><div class="dialog-body legal-body" tabindex="0"></div><div class="dialog-actions legal-actions"></div></form>';
+  dialog.innerHTML = '<form><div class="dialog-head"><div><h2 id="legal-dialog-title" tabindex="-1"></h2><div class="legal-cookie-status" role="status" aria-atomic="true"></div></div><button type="button" class="icon-button" data-legal-close aria-label="Schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><div class="dialog-body legal-body" tabindex="0"></div><div class="dialog-actions legal-actions"></div></form>';
   doc.body.append(dialog);
   const body = dialog.querySelector('.legal-body'), footer = dialog.querySelector('.legal-actions'), title = dialog.querySelector('h2');
   const cookieStatus = dialog.querySelector('.legal-cookie-status');
@@ -90,7 +90,7 @@ export function createLegalUI({ analytics = null, statisticsProvider = 'google',
     <div class="consent-notice" hidden>
       <p id="consent-notice-title">Nur notwendige Technologien sind aktiv.</p>
       <button type="button" class="text-button" data-cookie-settings>Auswahl ändern</button>
-      <button type="button" class="icon-button" data-dismiss-cookie-notice aria-label="Hinweis schliessen">×</button>
+      <button type="button" class="icon-button" data-dismiss-cookie-notice aria-label="Hinweis schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
     </div>
     <p class="legal-error" data-legal-error data-banner-error role="alert" hidden></p>`;
   const authScreen = doc.getElementById('auth-screen');

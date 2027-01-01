@@ -18,6 +18,10 @@
   --radius-mode: calc((var(--corner-control) - 4px) * var(--corner-scale));
   --radius-theme: calc((var(--corner-compact) + var(--space-3) + 1px) * var(--corner-scale));
   --radius-small: calc(7px * var(--corner-scale));
+  /* Inline marks and key caps. */
+  --radius-mark: calc(5px * var(--corner-scale));
+  /* Media inside a card: card radius minus its 9px inset and 1px stroke. */
+  --radius-card-media: calc((var(--corner-card) - 10px) * var(--corner-scale));
 }
 
 /* 65% of the way from round (1) to squircle (2) in CSS superellipse
@@ -45,7 +49,9 @@
     .import-app-update, .import-format-options label > span, .import-preview, .preview-index,
     .donation-panel, .donation-custom-input, .donation-result, .donation-error, .donation-welcome,
     .settings-reminder-label, .settings-link-list, .card-conflict-versions label,
-    .recovery-notice, .legal-notice, .consent-banner
+    .recovery-notice, .legal-notice, .consent-banner,
+    .library-search-result, .subject-icon, .folder-icon, .guide-video, .guide-video-cta, .guide-video img,
+    mark, code, kbd, .study-shortcut
   ),
   .flash-row::before, .appearance-choice-grid::before, .study-mode-switch::before,
   .guide-card-pair::before, .auth-preview-stack::before, .auth-preview-stack::after {

@@ -89,7 +89,7 @@
   color: #fff;
   background: #dc2038;
   font-weight: var(--weight-heading);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%), 0 0 12px rgb(255 48 68 / 28%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
 }
 .exam-card-top .exam-date-badge:not([data-state="today"]) { padding: 0; background: none; }
 .exam-card-title {

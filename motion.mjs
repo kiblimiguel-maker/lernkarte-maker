@@ -108,24 +108,13 @@ export function dissolveSearch(input, previous) {
   ], 155, easeOut, () => ghost.remove());
 }
 
-// One bounded, non-interactive burst. Its container also owns cleanup on cancel.
+// A quiet wash behind the finished result. It fades in place and removes itself.
 export function celebrate(anchor, { compact = false } = {}) {
   if (reduced.matches || !anchor.animate || matchMedia('(forced-colors: active)').matches) return;
   const burst = document.createElement('span');
   burst.className = 'completion-burst';
   burst.setAttribute('aria-hidden', 'true');
-  const duration = compact ? 480 : 740;
-  burst.style.setProperty('--burst-duration', duration + 'ms');
-  for (let i = 0; i < (compact ? 10 : 14); i++) {
-    const piece = document.createElement('i');
-    const side = i % 2 ? 1 : -1;
-    const distance = side * (32 + Math.floor(i / 2) * 12);
-    piece.style.setProperty('--drift', distance + 'px');
-    piece.style.setProperty('--rise', -(25 + (i * 17) % 35) + 'px');
-    piece.style.setProperty('--spin', side * (90 + 23 * i) + 'deg');
-    burst.append(piece);
-  }
   anchor.append(burst);
-  play(burst, [{ opacity: 1 }, { opacity: 1, offset: .58 }, { opacity: 0 }],
-    duration, 'linear', () => burst.remove());
+  play(burst, [{ opacity: 0 }, { opacity: .16, offset: .3 }, { opacity: 0 }],
+    compact ? 480 : 740, 'ease-in-out', () => burst.remove());
 }

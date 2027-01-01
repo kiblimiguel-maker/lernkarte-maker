@@ -124,8 +124,7 @@
   grid-area: 1 / 1;
   width: clamp(80px, 17cqi, 128px);
   height: auto;
-  border-radius: var(--radius-compact);
-  corner-shape: inherit;
+  border-radius: var(--radius-card-media);
 }
 .guide-video strong {
   grid-area: 1 / 2;
@@ -150,8 +149,7 @@
 .guide-video-cta {
   grid-area: 1 / 3 / 3 / 4;
   padding: 11px 17px;
-  border-radius: var(--radius-control);
-  corner-shape: inherit;
+  border-radius: var(--radius-compact);
   background: var(--accent);
   color: var(--ink-on-accent);
   font-weight: var(--weight-heading);

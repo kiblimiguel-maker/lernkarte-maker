@@ -22,7 +22,8 @@
 
   /* Study surfaces: one step larger than the phone sizes in study.css. */
   .study-mode-switch button, .study-step, .answer-button, .study-foot .text-button { font-size: var(--type-detail); }
-  .study-kicker, .study-face .flip-hint, .study-shortcut { font-size: var(--type-micro); }
+  .study-kicker, .study-face .flip-hint { font-size: var(--type-caption); }
+  .study-shortcut { font-size: var(--type-micro); }
   .study-progress, .study-foot, .study-speech-button { font-size: var(--type-caption); }
   .study-write-solution-label, #study-write-progress { font-size: var(--type-detail); }
   #study-write-verdict { font-size: 15px; }

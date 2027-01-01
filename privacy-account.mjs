@@ -50,7 +50,7 @@ export function createPrivacyActions({
     <form>
       <div class="dialog-head">
         <h2 id="privacy-account-title"></h2>
-        <button type="button" class="icon-button" data-privacy-close aria-label="Schliessen">×</button>
+        <button type="button" class="icon-button" data-privacy-close aria-label="Schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
       </div>
       <div class="dialog-body">
         <p id="privacy-account-description"></p>
