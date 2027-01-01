@@ -151,6 +151,8 @@ Die Veröffentlichung erfolgt über den bestehenden Git-Workflow auf `origin/mai
 
 ## Ergänzung: vollständiges Mischen der Lernsession
 
+Überholt seit 1. Januar 2027: «Karten mischen» betrifft nur noch die aktuelle und die kommenden Karten. Beantwortete Karten kommen in derselben Runde nicht nochmals.
+
 „Karten mischen“ bezieht jetzt sämtliche Karten der aktuellen Session ein, auch die sichtbare und bereits bewertete Karten. Fisher-Yates erzeugt eine neue Reihenfolge; bei mindestens zwei Karten erscheint eine andere Karte an erster Stelle. Der gespeicherte Kartenbestand und seine Positionen bleiben unverändert. Der bisherige Rückweg bleibt erreichbar; ab dem Mischpunkt beginnt ein neuer vollständiger Durchlauf.
 
 Bewertungen bleiben an Karten-IDs gebunden. Eine erneute Bewertung derselben Karte korrigiert den bestehenden Sessionstatus und wird nicht als zusätzlicher Versuch gezählt. Der noch ausstehende Mischdurchlauf wird mit der Session gespeichert und beim Fortsetzen wiederhergestellt. Ein vollständiger Bewertungsstand allein beendet den Mischdurchlauf nicht vorzeitig: Das Ergebnis wird erst beim tatsächlichen Abschluss geschrieben, inklusive einer Korrektur auf der letzten Karte.

@@ -2763,7 +2763,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     return card;
   }
   function nextAfterRating(){
-    const remaining=session.shuffleRemainingCardIds.length>0||session.knownCount+session.missedCount<session.cards.length;
+    const remaining=session.knownCount+session.missedCount<session.cards.length;
     return remaining?window.WortwerkModel.getNextStudyCardId(session):null;
   }
   function scoreCard(known){
@@ -3032,7 +3032,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     if(!session||!$('#study-complete').hidden)return;
     if(session.completionRecorded){finishStudy();return}
     if(!window.WortwerkModel.shuffleStudyCards(session)){
-      toast('Zum Mischen brauchst du mindestens zwei Karten.');
+      toast('Zum Mischen müssen noch mindestens zwei Karten vor dir liegen.');
       return;
     }
     stopStudyTransition();
@@ -3041,7 +3041,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     activeSlotIndex=1-activeSlotIndex;
     renderStudyCard({restoreCardFocus});
     saveSessionProgress();
-    toast('Alle Karten neu gemischt. Bewertungen bleiben erhalten.');
+    toast('Die Karten vor dir sind neu gemischt.');
   };
   // A shortcut shows the same press as a click on its button.
   function pressControl(selector){

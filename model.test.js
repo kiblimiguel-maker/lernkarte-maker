@@ -267,16 +267,13 @@ updateCardAnswer(navigationCards[2], previous, true, '2026-10-12T13:02:00.000Z')
 assert.deepEqual([navigationCards[2].correctCount, navigationCards[2].incorrectCount, navigationCards[2].attemptCount], [1, 0, 1], 'changing an answer updates counts without double-counting');
 assert.deepEqual(getStudyResults(navigationSession), [null, null, true, null, null]);
 
-const beforeShuffleCurrent = navigationSession.currentCardId;
-assert.equal(shuffleStudyCards(navigationSession, () => 0), true, 'all cards can be shuffled, including the current and rated cards');
-assert.notEqual(navigationSession.currentCardId, beforeShuffleCurrent, 'mixing replaces the current card too');
-assert.equal(new Set(navigationSession.cards.map(card => card.id)).size, 5, 'shuffling never duplicates or removes cards');
+// nav-3 is answered and open. nav-1 and nav-2 were skipped.
+assert.equal(shuffleStudyCards(navigationSession, () => 0), true, 'the cards ahead can be shuffled');
+assert.equal(navigationSession.currentCardId, 'nav-3', 'an answered card stays open');
+assert.deepEqual(navigationSession.cards.map(card => card.id), ['nav-1', 'nav-2', 'nav-3', 'nav-5', 'nav-4'], 'only the cards ahead change places');
 assert.equal(getStudyResult(navigationSession, 'nav-3'), true, 'the rating remains bound to its card ID after reorder');
-assert.deepEqual(navigationSession.shuffleRemainingCardIds, navigationSession.cards.slice(1).map(card=>card.id));
-assert.equal(navigateStudySession(navigationSession, -1), true);
-assert.equal(navigationSession.currentCardId, beforeShuffleCurrent, 'back returns to the card displayed before mixing');
 assert.equal(navigateStudySession(navigationSession, 1), true);
-assert.equal(navigationSession.currentCardId, navigationSession.cards[0].id, 'forward returns to the new mixed sequence');
+assert.equal(navigationSession.currentCardId, 'nav-5', 'forward follows the mixed order');
 for (let index = 0; index < 4; index++) shuffleStudyCards(navigationSession, () => 0);
 assert.equal(navigationSession.cards.length, 5);
 assert.equal(navigateStudySession(navigationSession, -1), true, 'back remains valid after repeated mixes');
@@ -322,8 +319,7 @@ assert.deepEqual(getStudyResults(legacyResume), [true, false, null, null, null],
 const subsetResume = createStudySession(navigationCards, {
   cardIds: ['nav-1'], results: [false], index: 0,
   resultsByCardId: { 'nav-1': false, 'nav-2': true },
-  historyCardIds: ['nav-1', 'nav-2'], historyIndex: 1, currentCardId: 'nav-2',
-  shuffleRemainingCardIds: ['nav-2']
+  historyCardIds: ['nav-1', 'nav-2'], historyIndex: 1, currentCardId: 'nav-2'
 });
 assert.deepEqual(subsetResume.cards.map(card => card.id), ['nav-1'], 'a resumed retry remains limited to its saved subset');
 assert.equal(getStudyCard(subsetResume)?.id, 'nav-1', 'stale history outside the retry subset cannot restore an invisible active card');

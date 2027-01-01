@@ -483,14 +483,6 @@
       }
     }
     const currentCardId = historyCardIds[historyIndex];
-    const shuffleRemainingCardIds = Array.isArray(saved?.shuffleRemainingCardIds)
-      ? [...new Set(saved.shuffleRemainingCardIds.filter(id => indexByCardId.has(id)))]
-      : [];
-    // Deleting a card can make the last history entry and the next mixed card
-    // adjacent duplicates. A later occurrence still belongs to the mixed round.
-    if (shuffleRemainingCardIds.length && shuffleRemainingCardIds[0] === historyCardIds.at(-1)) {
-      shuffleRemainingCardIds.shift();
-    }
     return {
       id: saved?.id,
       setId: saved?.setId,
@@ -505,8 +497,7 @@
       resultsByCardId,
       historyCardIds,
       historyIndex,
-      currentCardId: currentCardId || cardIds[0] || null,
-      shuffleRemainingCardIds
+      currentCardId: currentCardId || cardIds[0] || null
     };
   }
 
@@ -521,7 +512,6 @@
       cardIds: session.cards.map(card => card.id), results: getStudyResults(session),
       historyCardIds: session.historyCardIds.slice(), historyIndex: session.historyIndex,
       currentCardId: session.currentCardId, index: Math.max(0, getStudyCurrentIndex(session)),
-      shuffleRemainingCardIds: session.shuffleRemainingCardIds.slice(),
       missedCardIdsCopied: [...(session.missedCardIdsCopied || [])],
       writtenCardIds: [...session.writtenCardIds]
     };
@@ -542,7 +532,6 @@
   function getNextStudyCardId(session) {
     if (!session?.cards.length) return null;
     if (session.historyIndex < session.historyCardIds.length - 1) return session.historyCardIds[session.historyIndex + 1];
-    if (session.shuffleRemainingCardIds?.length) return session.shuffleRemainingCardIds[0];
     if (session.knownCount + session.missedCount === session.cards.length) return null;
     const currentIndex = getStudyCurrentIndex(session);
     const allVisited = session.visitedCardIds.size === session.cards.length;
@@ -575,8 +564,6 @@
       session.currentCardId = cardId;
       return true;
     }
-    const scheduled = session.shuffleRemainingCardIds.indexOf(cardId);
-    if (scheduled !== -1) session.shuffleRemainingCardIds.splice(scheduled, 1);
     appendStudyVisit(session, cardId);
     return true;
   }
@@ -593,25 +580,45 @@
     return nextCardId ? visitStudyCard(session, nextCardId) : false;
   }
 
+  // Mixes only what still lies ahead: the current card, unless it is already
+  // answered, and the unanswered cards after it. Past cards keep their place.
   function shuffleStudyCards(session, random = Math.random) {
-    if (!session || session.cards.length < 2) return false;
-    const shuffled = session.cards.slice();
-    for (let index = shuffled.length - 1; index > 0; index--) {
+    if (!session) return false;
+    const currentId = session.currentCardId;
+    const answered = id => getStudyResult(session, id) !== null;
+    const past = new Set(session.historyCardIds.slice(0, session.historyIndex));
+    const unanswered = session.cards.filter(card => !answered(card.id));
+    let ahead = unanswered.filter(card => card.id === currentId || !past.has(card.id));
+    // Once every card was shown, the skipped ones are what comes next.
+    if (!ahead.some(card => card.id !== currentId)) ahead = unanswered;
+    if (ahead.length < 2) return false;
+
+    // Fisher-Yates: every order is equally likely.
+    for (let index = ahead.length - 1; index > 0; index--) {
       const target = Math.floor(random() * (index + 1));
-      [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+      [ahead[index], ahead[target]] = [ahead[target], ahead[index]];
     }
-    // A mix deliberately replaces the visible card too. Keep the remaining
-    // permutation random while avoiding a seemingly inactive mix button.
-    if (shuffled[0].id === session.currentCardId) {
-      const target = 1 + Math.floor(random() * (shuffled.length - 1));
-      [shuffled[0], shuffled[target]] = [shuffled[target], shuffled[0]];
+    // Show another card, so that the button visibly does something. All orders
+    // that start with another card stay equally likely.
+    if (ahead[0].id === currentId) {
+      const target = 1 + Math.floor(random() * (ahead.length - 1));
+      [ahead[0], ahead[target]] = [ahead[target], ahead[0]];
     }
-    session.cards = shuffled;
-    shuffled.forEach((card, index) => session.indexByCardId.set(card.id, index));
-    session.shuffleRemainingCardIds = shuffled.slice(1).map(card => card.id);
-    // Start a new forward branch, retaining the path back to the current card.
-    // Every card in the replaced branch also belongs to the new full schedule.
-    appendStudyVisit(session, shuffled[0].id);
+
+    const aheadIds = new Set(ahead.map(card => card.id));
+    session.cards = session.cards.filter(card => !aheadIds.has(card.id)).concat(ahead);
+    session.cards.forEach((card, index) => session.indexByCardId.set(card.id, index));
+    // An answered card stays open with its feedback. The mix starts after it.
+    const openId = answered(currentId) ? currentId : ahead[0].id;
+    const history = [];
+    for (const id of session.historyCardIds) {
+      if (id !== openId && !aheadIds.has(id) && history.at(-1) !== id) history.push(id);
+    }
+    history.push(openId);
+    session.historyCardIds = history;
+    session.historyIndex = history.length - 1;
+    session.visitedCardIds = new Set(history);
+    session.currentCardId = openId;
     return true;
   }
 

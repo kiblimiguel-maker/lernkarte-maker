@@ -1608,15 +1608,25 @@ async function verifyStudy(browser, origin, engine, viewport, reduced) {
     await page.waitForFunction(color => getComputedStyle(document.querySelector('#shuffle-toggle')).backgroundColor === color, restingBackground);
     assert.equal(await page.locator('#known-count').textContent(), '2');
     assert.equal(await page.locator('#missed-count').textContent(), '1');
+    const mixedPosition = async () => [
+      await page.locator('#study-progress-label').textContent(),
+      await page.locator('#study-progress-track').getAttribute('aria-valuenow')
+    ];
+    assert.deepEqual(await mixedPosition(), ['Karte 4 von 20', '3'], 'Beim Mischen bleibt die Position in der Runde');
+    await page.locator('#study-mode-write').click();
+    await shuffle.click();
+    assert.deepEqual(await mixedPosition(), ['Karte 4 von 20', '3'], 'Auch beim Schreiben bleibt die Position');
+    await page.locator('#study-mode-cards').click();
     await page.evaluate(() => { for (let index = 0; index < 30 && document.querySelector('#study-complete').hidden; index++) document.querySelector('#answer-yes').click(); });
     assert.equal(await page.locator('#study-complete').getAttribute('hidden'), null);
     assert.equal(await page.locator('#result-unrated').textContent(), '0');
-    assert.equal(await page.locator('#result-known').textContent(), '20');
+    assert.equal(await page.locator('#result-known').textContent(), '19', 'Die schon beantworteten Karten kommen nach dem Mischen nicht nochmals');
+    assert.equal(await page.locator('#result-missed').textContent(), '1');
     await checkStudyViewport(page);
     await page.locator('#finish-study').click();
     assert.equal(await page.locator('#study-dialog').evaluate(dialog => dialog.open), false);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'start-study');
-    assert.equal(await page.locator('.learning-progress-copy').getByRole('meter').getAttribute('aria-valuenow'), '100');
+    assert.equal(await page.locator('.learning-progress-copy').getByRole('meter').getAttribute('aria-valuenow'), '95');
     await page.locator('#start-study').click();
     await page.evaluate(() => { document.querySelector('#answer-no').click(); for (let index = 0; index < 30 && document.querySelector('#study-complete').hidden; index++) document.querySelector('#answer-yes').click(); });
     assert.equal(await page.locator('#result-missed').textContent(), '1');
