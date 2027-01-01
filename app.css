@@ -547,6 +547,14 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   .dialog-body { padding-block-end: var(--space-3); }
   .dialog-actions { padding-block: var(--space-2); }
 }
+.settings-name { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); margin-bottom: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.settings-name .account-avatar { width: 56px; height: 56px; margin-top: 20px; font-size: 21px; }
+.settings-name .field-label { margin-top: 0; }
+.settings-name input { width: 100%; max-width: 380px; }
+.settings-name p { margin-bottom: 0; }
+.account-name-status { margin: 4px 0 0; color: var(--muted); font-size: var(--type-caption); line-height: 1.6; }
+.account-name-status:empty { display: none; }
+.account-name-status.is-error { color: var(--danger); }
 .settings-description { max-width: 64ch; margin: 0 0 var(--space-4); }
 .theme-choice-group { min-width: 0; margin: 0; padding: 0; border: 0; }
 .theme-choice-group legend { margin-bottom: 5px; color: var(--text); font-size: 14px; font-weight: var(--weight-heading); }
@@ -1299,7 +1307,9 @@ summary::-webkit-details-marker { display: none; }
 .account-menu-panel > * { flex-shrink: 0; }
 .account-identity { display: grid; gap: 3px; padding: 8px 10px 11px; border-bottom: 1px solid var(--line); }
 .account-identity .field-hint { margin: 0; color: var(--quiet-text); font-size: var(--type-micro); }
-.account-email { color: var(--text); font-size: var(--type-detail); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.account-name, .account-email { color: var(--text); font-size: var(--type-detail); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.account-name:empty { display: none; }
+.account-name:not(:empty) + .account-email { color: var(--muted); font-size: var(--type-caption); font-weight: inherit; }
 .account-menu-panel .account-action-button { justify-content: flex-start; gap: var(--space-2); width: 100%; min-height: var(--control-size); padding: 9px 10px; border-color: transparent; border-radius: var(--radius-compact); background: transparent; color: var(--text); font-size: var(--type-detail); text-align: left; overflow-wrap: anywhere; touch-action: manipulation; }
 .account-menu-panel .account-action-button svg { flex: none; }
 .account-menu-panel .account-action-button:focus-visible { outline-offset: -2px; }

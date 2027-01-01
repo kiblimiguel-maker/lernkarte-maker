@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { accountInitials, createAuthLifecycle } from './auth-lifecycle.mjs';
+import { accountInitials, accountName, createAuthLifecycle } from './auth-lifecycle.mjs';
 
 const session = (id, email = `${id}@example.test`) => ({ user: { id, email } });
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
@@ -106,4 +106,9 @@ for (const [full_name, email, expected] of [
 ]) assert.equal(accountInitials({ email, user_metadata: { full_name } }), expected);
 assert.equal(accountInitials({ email: 'x@example.test', user_metadata: { name: 'Anna Beispiel' } }), 'AB');
 assert.equal(accountInitials({ email: 'anna@example.test' }), 'AN');
+const chosen = display_name => ({ email: 'anna.beispiel@example.test', user_metadata: { display_name, full_name: 'Anna Beispiel' } });
+assert.deepEqual([accountName(chosen('Mia Muster')), accountInitials(chosen('Mia Muster'))], ['Mia Muster', 'MM']);
+assert.equal(accountInitials(chosen('Mia')), 'M', 'a chosen single name does not fall back to the email address');
+assert.deepEqual([accountName(chosen('')), accountInitials(chosen(''))], ['Anna Beispiel', 'AB'], 'clearing the name returns to the Google name');
+assert.equal(accountName({}), '');
 console.log('Auth lifecycle checks passed: account initials, session refresh, duplicate events, logout, account switches, stale loads and recovery.');

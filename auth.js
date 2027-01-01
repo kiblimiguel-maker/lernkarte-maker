@@ -1,7 +1,7 @@
 import './touch-input.mjs';
 import './starfield.mjs';
 import { isSupabaseConfigured, supabase, supabaseAuthStorageKey } from './supabaseClient.js';
-import { accountInitials, createAuthLifecycle } from './auth-lifecycle.mjs';
+import { accountInitials, accountName, createAuthLifecycle } from './auth-lifecycle.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShareReceiver } from './library-share-receiver.js';
 import { forgetShareForSignIn, rememberShareForSignIn } from './library-sharing.mjs';
@@ -29,6 +29,11 @@ const authRetry = document.querySelector('#auth-retry');
 const signInStatus = document.querySelector('#auth-sign-in-status');
 const accountEmail = document.querySelector('#account-email');
 const accountInitial = document.querySelector('#account-initial');
+const accountDisplayName = document.querySelector('#account-display-name');
+const settingsDialog = document.querySelector('#settings-dialog');
+const nameInput = document.querySelector('#account-name');
+const nameInitial = document.querySelector('#account-name-initial');
+const nameStatus = document.querySelector('#account-name-status');
 const signOutButton = document.querySelector('#sign-out');
 const switchAccountButton = document.querySelector('#account-switch');
 const accountMenu = document.querySelector('.account-menu');
@@ -51,6 +56,8 @@ let signingOut = false;
 let switchingAccount = false;
 let reloadingApp = false;
 let accountUserId = null;
+let accountUser = null;
+let savingName = false;
 const analytics = getAnalytics();
 const statisticsProvider = analyticsConfig.enabled ? 'google' : 'vercel';
 const statistics = statisticsProvider === 'google' ? analytics : createVercelAnalytics();
@@ -221,6 +228,70 @@ function setAccountError(message = '') {
   if (message) accountMenu.open = true;
 }
 
+function showNameStatus(message = '', failed = false) {
+  nameStatus.textContent = message;
+  nameStatus.classList.toggle('is-error', failed);
+}
+
+const typedName = () => nameInput.value.trim().replace(/\s+/gu, ' ');
+
+function showAccountName(user) {
+  const sameUser = accountUser?.id === user.id;
+  const unsaved = sameUser && typedName() !== accountName(accountUser);
+  accountUser = user;
+  accountDisplayName.textContent = accountName(user);
+  accountInitial.textContent = accountInitials(user);
+  // A session refresh must not replace a name that is being typed.
+  if (unsaved || (sameUser && document.activeElement === nameInput)) return;
+  nameInput.value = accountName(user);
+  nameInitial.textContent = accountInitials(user);
+  if (!sameUser) showNameStatus();
+}
+
+async function saveName() {
+  if (savingName || !supabase || !accountUser) return;
+  const owner = accountUser.id, name = typedName();
+  if (name === accountName(accountUser)) {
+    nameInput.value = name;
+    if (nameStatus.classList.contains('is-error')) showNameStatus();
+    return;
+  }
+  savingName = true;
+  showNameStatus('Wird gespeichert …');
+  let user = null;
+  try {
+    const { data, error } = await supabase.auth.updateUser({ data: { display_name: name } });
+    if (!error) user = data.user;
+  } catch { /* The message below covers every failed attempt. */ }
+  savingName = false;
+  if (accountUserId !== owner) return;
+  if (!user) {
+    const message = 'Der Name konnte nicht gespeichert werden. Prüfe deine Internetverbindung und versuche es erneut.';
+    showNameStatus(message, true);
+    if (!settingsDialog.open) setAccountError(message);
+    return;
+  }
+  const changedMeanwhile = typedName() !== name;
+  if (!changedMeanwhile) nameInput.value = accountName(user);
+  showAccountName(user);
+  if (!changedMeanwhile) nameInitial.textContent = accountInitials(user);
+  showNameStatus('Name gespeichert');
+  if (changedMeanwhile && document.activeElement !== nameInput) void saveName();
+}
+
+nameInput.addEventListener('input', () => {
+  showNameStatus();
+  const metadata = { ...accountUser?.user_metadata, display_name: typedName() };
+  nameInitial.textContent = accountInitials({ ...accountUser, user_metadata: metadata });
+});
+nameInput.addEventListener('blur', saveName);
+// Closing with Escape or «Fertig» keeps the name as well.
+settingsDialog.addEventListener('close', saveName);
+document.querySelector('#account-name-form').addEventListener('submit', event => {
+  event.preventDefault();
+  void saveName();
+});
+
 window.addEventListener('online', () => {
   if (authError.textContent === offlineSignIn) setError('');
   if (accountError.textContent === offlineSwitch) setAccountError('');
@@ -271,6 +342,9 @@ function showSignedOut(message = '') {
   appShell.classList.remove('auth-arrival');
   accountEmail.textContent = '';
   accountInitial.textContent = '';
+  accountUser = null;
+  accountDisplayName.textContent = nameInput.value = nameInitial.textContent = '';
+  showNameStatus();
   void analytics.updateAudience(null);
   analytics.suspend();
   accountMenu.open = false;
@@ -298,7 +372,7 @@ const lifecycle = createAuthLifecycle({
     void analytics.updateAudience(user, async () => (await supabase.auth.getUser()).data.user);
     accountUserId = user.id;
     accountEmail.textContent = user.email || 'Angemeldet';
-    accountInitial.textContent = accountInitials(user);
+    showAccountName(user);
     updateAccountActions();
   },
   showLoading() {

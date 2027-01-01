@@ -165,7 +165,7 @@
           </summary>
           <div class="account-menu-body">
             <div class="account-menu-panel">
-              <div class="account-identity"><span class="field-hint">Angemeldet als</span><span class="account-email" id="account-email"></span></div>
+              <div class="account-identity"><span class="field-hint">Angemeldet als</span><span class="account-name" id="account-display-name"></span><span class="account-email" id="account-email"></span></div>
               <button type="button" class="quiet-button account-action-button" id="account-switch"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg><span>Konto wechseln</span></button>
               <button type="button" class="quiet-button account-action-button privacy-danger" hidden data-account-deletion-entry data-privacy-action="delete"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg><span>Konto und Daten löschen</span></button>
               <button type="button" class="quiet-button account-action-button sign-out-button" id="sign-out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5H5v14h6m-2-7h11m-4-4 4 4-4 4"/></svg><span>Abmelden</span></button>
@@ -318,11 +318,21 @@
       </div>
     </form>
   </dialog>
+  <form id="account-name-form" hidden></form>
   <dialog id="settings-dialog" class="dialog settings-dialog" aria-labelledby="settings-title">
     <form method="dialog">
       <div class="dialog-head"><div><h2 id="settings-title">Einstellungen</h2></div><button type="button" class="icon-button" id="settings-close" aria-label="Einstellungen schliessen" title="Schliessen"><svg class="close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
       <div class="dialog-body" tabindex="0">
-        <p class="settings-description">Deine Auswahl wird direkt in diesem Browser gespeichert.</p>
+        <section class="settings-name">
+          <span class="account-avatar" id="account-name-initial" aria-hidden="true"></span>
+          <div>
+            <label class="field-label" for="account-name">Dein Name</label>
+            <input id="account-name" form="account-name-form" type="text" maxlength="60" autocomplete="name" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="account-name-hint account-name-status">
+            <p class="field-hint" id="account-name-hint">Daraus entstehen deine Initialen oben rechts. Der Name gilt auf allen deinen Geräten.</p>
+            <p class="account-name-status" id="account-name-status" role="status"></p>
+          </div>
+        </section>
+        <p class="settings-description">Die folgenden Einstellungen gelten nur in diesem Browser.</p>
         <section class="appearance-settings">
           <fieldset class="appearance-options" id="appearance-options" aria-describedby="appearance-hint">
             <legend>Darstellung</legend>

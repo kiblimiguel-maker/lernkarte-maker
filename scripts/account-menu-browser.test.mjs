@@ -70,6 +70,7 @@ async function setup(browser, origin, viewport, reduced, colorScheme, sharedData
   });
   const db = sharedDatabase ?? Object.fromEntries(Object.entries(fixture).map(([table, records]) => [table, new Map(records.map(data => [data.id, toRow(structuredClone(data))]))]));
   const errors = [], unexpected = [];
+  let account = user;
   await context.addInitScript(session => {
     if (session && !sessionStorage.getItem('test-bootstrap-complete')) {
       localStorage.setItem('sb-interaction-fixture-auth-token', JSON.stringify(session));
@@ -83,7 +84,10 @@ async function setup(browser, origin, viewport, reduced, colorScheme, sharedData
     if (url.origin === origin) return route.continue();
     if (url.origin !== backend) { unexpected.push(`${url.origin}${url.pathname}`); return route.abort(); }
     if (request.method() === 'OPTIONS') return route.fulfill(json(null));
-    if (url.pathname === '/auth/v1/user') return route.fulfill(json(user));
+    if (url.pathname === '/auth/v1/user') {
+      if (request.method() === 'PUT') account = { ...account, user_metadata: { ...account.user_metadata, ...request.postDataJSON().data } };
+      return route.fulfill(json(account));
+    }
     if (url.pathname === '/auth/v1/authorize') return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Isolated account chooser</title><p>OAuth fixture</p>' });
     if (url.pathname === '/rest/v1/rpc/save_card_changes') {
       const error = applyFixtureCardChanges(db.cards, user.id, request.postDataJSON());
@@ -501,6 +505,55 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
 }
 
 
+async function verifyAccountName(browser, origin, engine, viewport, colorScheme) {
+  const { page, context, errors, unexpected } = await setup(browser, origin, viewport, true, colorScheme);
+  const initial = page.locator('#account-initial'), field = page.locator('#account-name');
+  const status = page.locator('#account-name-status'), dialog = page.locator('#settings-dialog');
+  const open = async () => {
+    await page.locator('#home-create-set').waitFor();
+    if (viewport.width <= 760) await page.locator('#navigation-toggle').click();
+    await page.locator('#card-theme-open').click();
+  };
+  try {
+    await open();
+    await field.fill('  Mia   Muster ');
+    assert.equal(await page.locator('#account-name-initial').textContent(), 'MM', 'Die Vorschau folgt beim Tippen.');
+    assert.equal(await initial.textContent(), 'VC', 'Der Knopf wechselt erst nach dem Speichern.');
+    await field.press('Enter');
+    await status.getByText('Name gespeichert').waitFor();
+    assert.equal(await dialog.evaluate(element => element.open), true, 'Enter speichert, ohne die Einstellungen zu schliessen.');
+    assert.equal(await field.inputValue(), 'Mia Muster');
+    assert.equal(await initial.textContent(), 'MM');
+    assert.ok(await field.evaluate(element => element.getBoundingClientRect().right <= element.closest('.settings-name').getBoundingClientRect().right + 1), 'Das Namensfeld passt in den Dialog.');
+
+    await field.fill('Lena Berg');
+    await page.locator('#settings-done').click();
+    await page.waitForFunction(() => document.querySelector('#account-initial').textContent === 'LB');
+    assert.equal(await page.locator('#account-display-name').textContent(), 'Lena Berg', '«Fertig» speichert den Namen auch.');
+
+    await page.reload();
+    await open();
+    assert.equal(await field.inputValue(), 'Lena Berg', 'Der Name bleibt nach dem Neuladen.');
+    const refuse = route => route.request().method() === 'PUT' ? route.abort() : route.fallback();
+    await page.route('**/auth/v1/user', refuse);
+    await field.fill('Ohne Netz');
+    await field.press('Enter');
+    await status.getByText(/konnte nicht gespeichert werden/).waitFor();
+    assert.equal(await field.inputValue(), 'Ohne Netz');
+    assert.equal(await initial.textContent(), 'LB');
+    await page.unroute('**/auth/v1/user', refuse);
+    await field.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#account-initial').textContent === 'ON');
+
+    await field.fill('');
+    await field.press('Enter');
+    await page.waitForFunction(() => document.querySelector('#account-initial').textContent === 'VC');
+    assert.deepEqual(errors.filter(error => !/ERR_FAILED|Failed to fetch|Load failed|access control|Blocked by/i.test(String(error))), []);
+    assert.deepEqual(unexpected, []);
+    console.log(`PASS account name ${engine} ${viewport.width} ${colorScheme}`);
+  } finally { await context.close(); }
+}
+
 async function verifyAccountRights(browser, origin, engine, viewport, colorScheme) {
   const { page, context, errors, unexpected } = await setup(browser, origin, viewport, false, colorScheme);
   page.setDefaultTimeout(10_000);
@@ -698,6 +751,11 @@ try {
         await verifySignIn(browser, server.origin, engine, false);
         await verifySignIn(browser, server.origin, engine, true);
         if (process.env.QA_ACCOUNT_SCENARIOS === 'signin') continue;
+      }
+      if (!process.env.QA_ACCOUNT_SCENARIOS || process.env.QA_ACCOUNT_SCENARIOS === 'name') {
+        await verifyAccountName(browser, server.origin, engine, { width: 1366, height: 768 }, 'dark');
+        await verifyAccountName(browser, server.origin, engine, { width: 320, height: 568 }, 'light');
+        if (process.env.QA_ACCOUNT_SCENARIOS === 'name') continue;
       }
       await verifyTabRecovery(browser, server.origin, engine);
       await verifyConcurrentEditing(browser, server.origin, engine);

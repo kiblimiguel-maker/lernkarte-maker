@@ -1,9 +1,16 @@
 const words = text => String(text ?? '').match(/\p{L}+(?:['’]\p{L}+)*/gu) || [];
 
+// Google sign-in refreshes its own name fields, so the chosen name has its own.
+export function accountName(user) {
+  const { display_name, full_name, name } = user.user_metadata || {};
+  return String(display_name || full_name || name || '').trim().replace(/\s+/gu, ' ');
+}
+
 // First and last name give two initials. Without them the email address helps,
-// and a single word gives its first two letters.
+// and a single word gives its first two letters. A chosen name always counts.
 export function accountInitials(user) {
-  const name = words(user.user_metadata?.full_name || user.user_metadata?.name);
+  const name = words(accountName(user));
+  if (user.user_metadata?.display_name && name.length === 1) return Array.from(name[0])[0].toLocaleUpperCase('de-CH');
   const address = words(user.email?.split('@')[0]);
   const source = name.length > 1 || address.length < 2 ? (name.length ? name : address) : address;
   const initials = source.length > 1
