@@ -28,6 +28,7 @@ const authError = document.querySelector('#auth-error');
 const authRetry = document.querySelector('#auth-retry');
 const signInStatus = document.querySelector('#auth-sign-in-status');
 const accountEmail = document.querySelector('#account-email');
+const accountInitial = document.querySelector('#account-initial');
 const signOutButton = document.querySelector('#sign-out');
 const switchAccountButton = document.querySelector('#account-switch');
 const accountMenu = document.querySelector('.account-menu');
@@ -269,6 +270,7 @@ function showSignedOut(message = '') {
   welcomeUserId = null;
   appShell.classList.remove('auth-arrival');
   accountEmail.textContent = '';
+  accountInitial.textContent = '';
   void analytics.updateAudience(null);
   analytics.suspend();
   accountMenu.open = false;
@@ -296,6 +298,8 @@ const lifecycle = createAuthLifecycle({
     void analytics.updateAudience(user, async () => (await supabase.auth.getUser()).data.user);
     accountUserId = user.id;
     accountEmail.textContent = user.email || 'Angemeldet';
+    const accountName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Konto';
+    accountInitial.textContent = (Array.from(String(accountName).trim())[0] || 'K').toLocaleUpperCase('de-CH');
     updateAccountActions();
   },
   showLoading() {

@@ -80,7 +80,7 @@
     :where(.subject-card, .set-card, .folder-card, .exam-card, .study-banner, .auth-panel, .dialog,
            .donation-panel, .exam-material-panel, .auth-preview-face, .guide-card, .pairs-result,
            .study-write-panel, .study-face, .study-feedback, .study-deck-base, .library-search,
-           .card-search, .back-button, .account-menu summary, .management-menu summary,
+           .card-search, .back-button, .management-menu summary,
            .legal-notice, .donation-amount-option, .answer-button:enabled,
            :is(.primary-button, .google-button):not([aria-busy="true"], form[aria-busy="true"] *)) {
       --curve: var(--radius-card);

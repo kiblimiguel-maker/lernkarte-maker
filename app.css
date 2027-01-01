@@ -1225,21 +1225,29 @@ summary::-webkit-details-marker { display: none; }
 }
 :is(.account-menu, .management-menu, .item-menu)[open] summary { border-color: var(--accent-border); background: var(--accent-subtle); color: var(--accent-text); }
 :is(.account-menu, .management-menu, .item-menu) summary:active { background: var(--surface-raised); }
+/* A full pill follows the round avatar with the same gap on three sides. */
 .account-menu summary {
-  gap: 8px;
-  padding: 6px 10px 6px 6px;
+  gap: 9px;
+  padding: 5px 13px 5px 5px;
+  border-color: var(--line-strong);
+  border-radius: 999px;
+  corner-shape: round;
+  background: transparent;
   touch-action: manipulation;
 }
 .account-avatar {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   flex: none;
   border-radius: 50%;
   corner-shape: round;
-  background: var(--accent-subtle);
-  color: var(--accent-text);
+  background: var(--accent);
+  color: var(--ink-on-accent);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1;
 }
 .account-chevron { color: var(--muted); flex: none; }
 .account-menu[open] .account-chevron { transform: rotate(180deg); color: inherit; }
@@ -1482,7 +1490,7 @@ summary::-webkit-details-marker { display: none; }
   .navigation-scrim { position: fixed; z-index: 19; inset: 0; width: 100%; height: 100%; border: 0; background: var(--backdrop); opacity: 0; pointer-events: none; }
   .navigation-open .navigation-scrim { display: block; opacity: 1; pointer-events: auto; }
   .sidebar-toggle { display: grid; flex: none; } .navigation-close { display: grid; position: absolute; top: 15px; right: 9px; } .topbar { min-height: 60px; padding: 8px var(--workspace-gutter); gap: 8px; } .breadcrumbs { font-size: var(--type-micro); }
-  .account-menu summary { gap: 3px; padding-right: 7px; } .account-label { display: none; }
+  .account-menu summary { gap: 5px; padding-right: 9px; } .account-label { display: none; }
   .skip-link { left: 70px; }
 }
 @media (max-width:760px) {
@@ -2297,10 +2305,9 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   .study-complete:not([hidden]) .result-ring { animation: score-fill 480ms var(--motion-ease-out); }
   .study-complete:not([hidden]) #score-value { animation: icon-arrive 320ms var(--motion-spring); }
   .auth-preview-stack::before, .auth-preview-stack::after, .library-search-result > span:last-child,
-  .study-scroll-more svg, .guide-disclosure summary::after, .account-avatar svg {
+  .study-scroll-more svg, .guide-disclosure summary::after {
     transition: translate var(--motion-settle) var(--motion-spring), transform var(--motion-menu) var(--motion-ease-out);
   }
-  .account-menu[open] .account-avatar svg { translate: 0 -1px; }
   .sidebar-footer [data-view="donations"] svg { transition: fill var(--interaction-duration) ease; fill: transparent; }
   .sidebar-footer [data-view="donations"][aria-current] svg {
     fill: color-mix(in srgb, currentColor 22%, transparent);

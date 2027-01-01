@@ -340,6 +340,7 @@ async function verifyAccountMenu(browser, origin, engine, viewport, reduced, col
   try {
     await page.locator('#account-switch').waitFor({ state: 'attached' });
     await page.locator('#account-switch').evaluate(button => button.setAttribute('data-qa-account-switch', ''));
+    assert.equal(await page.locator('#account-initial').textContent(), 'V', 'Der Konto-Knopf zeigt den Anfangsbuchstaben.');
     const closed = await geometry();
     await trigger.click();
     assert.equal(await isOpen(), true);
