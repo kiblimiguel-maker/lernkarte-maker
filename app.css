@@ -1245,7 +1245,7 @@ summary::-webkit-details-marker { display: none; }
   corner-shape: round;
   background: var(--accent);
   color: var(--ink-on-accent);
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1;
 }
@@ -2035,31 +2035,29 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   .app-sidebar { transition: transform var(--motion-switch) var(--motion-ease-out), visibility 0s; }
   .sidebar-collapsed .app-sidebar { transition-delay: 0s, var(--motion-switch); }
 }
-.save-status-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: 310px; color: var(--muted); font-size: var(--type-micro); line-height: 1.4; }
+.save-status-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; max-width: 310px; color: var(--muted); font-size: var(--type-caption); font-weight: var(--weight-medium); line-height: 1.4; }
 .save-status-wrap:has(.save-status:empty):has(.save-retry[hidden]) { display: none; }
 .save-status-wrap.is-error { color: var(--danger); }
-.save-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.save-status { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+/* Every state uses a round mark of the same size, so the text never jumps. */
 .save-status:is([data-state="pending"], [data-state="saved"], [data-state="error"])::before {
-  width: 6px;
-  height: 6px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
   flex: none;
   border-radius: 50%;
-  background: var(--muted);
   content: "";
 }
 .save-status[data-state="saved"]::before {
-  width: 9px;
-  height: 5px;
-  margin-inline-end: -3px;
-  border: solid var(--success);
-  border-width: 0 0 2px 2px;
-  border-radius: 0;
-  background: transparent;
-  transform: translateY(-1px) rotate(-45deg);
+  background: var(--success);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cmask id='m'%3E%3Cpath fill='%23fff' d='M0 0h18v18H0z'/%3E%3Cpath d='m5.4 9.3 2.5 2.5 4.8-5.3' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/mask%3E%3Ccircle cx='9' cy='9' r='9' mask='url(%23m)'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.save-status[data-state="error"]::before { background: var(--danger); }
+.save-status[data-state="error"]::before {
+  background: var(--danger);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cmask id='m'%3E%3Cpath fill='%23fff' d='M0 0h18v18H0z'/%3E%3Cpath d='M9 4.9v4.6M9 12.8v.1' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round'/%3E%3C/mask%3E%3Ccircle cx='9' cy='9' r='9' mask='url(%23m)'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .save-status:is([data-state="saved"], [data-state="error"])::before { animation: feedback-in var(--interaction-duration) var(--motion-ease-out); }
+  .save-status:is([data-state="saved"], [data-state="error"])::before { animation: icon-arrive var(--motion-settle) var(--motion-spring); }
 }
 .save-retry { flex: none; min-height: 44px; padding: 7px 10px; border: 1px solid currentColor; border-radius: var(--radius-compact); background: transparent; color: inherit; font-size: var(--type-micro); font-weight: var(--weight-medium); }
 .save-retry:hover:not(:disabled) { background: var(--surface-hover); }

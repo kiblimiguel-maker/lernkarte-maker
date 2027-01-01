@@ -1,3 +1,17 @@
+const words = text => String(text ?? '').match(/\p{L}+(?:['’]\p{L}+)*/gu) || [];
+
+// First and last name give two initials. Without them the email address helps,
+// and a single word gives its first two letters.
+export function accountInitials(user) {
+  const name = words(user.user_metadata?.full_name || user.user_metadata?.name);
+  const address = words(user.email?.split('@')[0]);
+  const source = name.length > 1 || address.length < 2 ? (name.length ? name : address) : address;
+  const initials = source.length > 1
+    ? Array.from(source[0])[0] + Array.from(source.at(-1))[0]
+    : Array.from(source[0] || 'Konto').slice(0, 2).join('');
+  return initials.toLocaleUpperCase('de-CH');
+}
+
 /** Keep asynchronous workspace loading tied to the current authenticated user. */
 export function createAuthLifecycle({ loadApp, loadLibrary, updateAccount, showLoading, showSignedIn, showSignedOut, resetWorkspace, onError }) {
   let userId = null;

@@ -1,7 +1,7 @@
 import './touch-input.mjs';
 import './starfield.mjs';
 import { isSupabaseConfigured, supabase, supabaseAuthStorageKey } from './supabaseClient.js';
-import { createAuthLifecycle } from './auth-lifecycle.mjs';
+import { accountInitials, createAuthLifecycle } from './auth-lifecycle.mjs';
 import { getAppAppearance } from './appearance.mjs';
 import { createLibraryShareReceiver } from './library-share-receiver.js';
 import { forgetShareForSignIn, rememberShareForSignIn } from './library-sharing.mjs';
@@ -298,8 +298,7 @@ const lifecycle = createAuthLifecycle({
     void analytics.updateAudience(user, async () => (await supabase.auth.getUser()).data.user);
     accountUserId = user.id;
     accountEmail.textContent = user.email || 'Angemeldet';
-    const accountName = user.user_metadata?.full_name || user.user_metadata?.name || user.email || 'Konto';
-    accountInitial.textContent = (Array.from(String(accountName).trim())[0] || 'K').toLocaleUpperCase('de-CH');
+    accountInitial.textContent = accountInitials(user);
     updateAccountActions();
   },
   showLoading() {

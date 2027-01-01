@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createAuthLifecycle } from './auth-lifecycle.mjs';
+import { accountInitials, createAuthLifecycle } from './auth-lifecycle.mjs';
 
 const session = (id, email = `${id}@example.test`) => ({ user: { id, email } });
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
@@ -94,4 +94,16 @@ fail = false;
 await retry.apply(session('a'));
 assert.equal(retry.events.at(-1), 'signed-in');
 assert.equal(retry.calls.load, 2);
-console.log('Auth lifecycle checks passed: session refresh, duplicate events, logout, account switches, stale loads and recovery.');
+for (const [full_name, email, expected] of [
+  ['Anna Beispiel', 'x@example.test', 'AB'],
+  ['  Anna Maria von Beispiel ', 'x@example.test', 'AB'],
+  ['Élodie Ünal', undefined, 'ÉÜ'],
+  ['annabeispiel', 'anna.beispiel7@example.test', 'AB'],
+  ['Anna', 'anna77@example.test', 'AN'],
+  [undefined, 'anna_beispiel@example.test', 'AB'],
+  ['   ', '123@example.test', 'KO'],
+  [undefined, undefined, 'KO']
+]) assert.equal(accountInitials({ email, user_metadata: { full_name } }), expected);
+assert.equal(accountInitials({ email: 'x@example.test', user_metadata: { name: 'Anna Beispiel' } }), 'AB');
+assert.equal(accountInitials({ email: 'anna@example.test' }), 'AN');
+console.log('Auth lifecycle checks passed: account initials, session refresh, duplicate events, logout, account switches, stale loads and recovery.');
