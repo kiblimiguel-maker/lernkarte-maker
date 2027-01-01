@@ -345,6 +345,13 @@
   background: transparent;
   line-height: 1.25;
 }
+/* The correction shares the control, so the focus ring surrounds both. */
+#study-write-verb [data-result="incorrect"] input:focus:not([readonly]) { outline: none; }
+[data-result="incorrect"] > .study-verb-answer:focus-within {
+  border-color: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
 @container verb-form (min-width: 500px) {
   .study-verb-present .study-verb-field {
     display: grid;

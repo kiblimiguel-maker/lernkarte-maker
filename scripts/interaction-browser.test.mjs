@@ -852,6 +852,16 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.match(await verdict.textContent(), /falsch|nicht richtig|noch üben/i);
     assert.match(await solution.innerText(), /la maison/);
     assert.equal(await page.locator('#missed-count').textContent(), '1');
+    assert.ok(await focused(input), 'Nach einem Fehler lässt sich die Lösung sofort abschreiben');
+    assert.equal(await input.evaluate(el => !el.readOnly && el.value.slice(el.selectionStart, el.selectionEnd)), 'm n',
+      'Die falsche Antwort ist markiert und wird beim Tippen ersetzt');
+    assert.equal(await submit.innerText(), 'Prüfen');
+    await input.pressSequentially('la maizon');
+    await input.press('Enter');
+    assert.equal(await verdict.innerText(), 'Noch nicht richtig');
+    assert.ok(await focused(input), 'Abschreiben geht weiter, bis die Antwort stimmt');
+    assert.match(await solution.innerText(), /la maison/);
+    assert.equal(await page.locator('#missed-count').textContent(), '1', 'Weitere Versuche zählen nicht');
     assert.equal(await page.locator('#study-complete').isVisible(), false, 'Auch die letzte Lösung ist vor dem Abschluss lesbar');
     assert.equal(await track.getAttribute('aria-valuetext'), '2 von 2 bewertet, 1 gewusst, 1 noch üben');
     await checkProgress(1);
@@ -860,8 +870,19 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     await page.locator('#study-pairs-board').waitFor();
     await checkModeIndicator(page, reduced);
     await writing.click();
-    assert.match(await verdict.textContent(), /falsch/i, 'Die letzte Schreibantwort bleibt nach dem Spielen erhalten');
-    await submit.click();
+    assert.match(await verdict.textContent(), /noch nicht richtig/i, 'Die letzte Schreibantwort bleibt nach dem Spielen erhalten');
+    await input.fill('');
+    await input.press('Enter');
+    assert.equal(await submit.innerText(), 'Prüfen', 'Ein leeres Feld beendet das Abschreiben nicht');
+    await input.fill('la maison');
+    await input.press('Enter');
+    assert.match(await verdict.innerText(), /^Jetzt richtig/);
+    assert.equal(await submit.innerText(), 'Ergebnis anzeigen');
+    assert.ok(await focused(submit));
+    assert.equal(await page.locator('#known-count').textContent(), '1', 'Die abgeschriebene Karte gilt nicht als gewusst');
+    assert.equal(await page.locator('#missed-count').textContent(), '1');
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('#create-missed-set-complete').innerText(), /\(1 Karte\)/);
     assert.equal(await page.locator('#result-known').textContent(), '1');
     assert.equal(await page.locator('#result-missed').textContent(), '1');
     await page.locator('#finish-study').click();
@@ -941,12 +962,12 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     });
     await participle.fill('prendu');
     await participle.press('Enter');
-    assert.equal(await verdict.innerText(), '9 von 10 Formen richtig');
-    await checkVerbFieldPositions(page, 'Weiter');
+    assert.match(await verdict.innerText(), /^9 von 10 Formen richtig/);
+    await checkVerbFieldPositions(page, 'Prüfen');
     if (viewport.width === 390) {
       for (const size of [{ width: 852, height: 393 }, { width: 375, height: 667 }, viewport]) {
         await page.setViewportSize(size);
-        await checkVerbFieldPositions(page, 'Weiter');
+        await checkVerbFieldPositions(page, 'Prüfen');
       }
     }
     assert.deepEqual(await bursts.evaluate(state => state.seen), [], 'Kein Konfetti bei einem Fehler');
@@ -960,6 +981,20 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     assert.match(await missedField.locator('.study-verb-feedback').innerText(), /\bpris\b/u);
     assert.equal(await page.locator('#known-count').innerText(), '4');
     assert.equal(await page.locator('#missed-count').innerText(), '1', 'Die ganze Verbtabelle zählt als eine Karte');
+    assert.ok(await focused(participle), 'Der Fokus steht auf der falschen Form');
+    assert.equal(await verbFields.locator('input:not([readonly])').count(), 1, 'Nur falsche Formen werden abgeschrieben');
+    await participle.fill('priss');
+    await participle.press('Enter');
+    assert.equal(await missedField.count(), 1);
+    assert.match(await missedField.locator('.study-verb-feedback').innerText(), /\bpris\b/u);
+    await participle.fill('pris');
+    await participle.press('Enter');
+    assert.equal(await missedField.count(), 0);
+    assert.match(await verdict.innerText(), /^Jetzt richtig/);
+    await checkVerbFieldPositions(page, 'Weiter');
+    assert.equal(await page.locator('#known-count').innerText(), '4');
+    assert.equal(await page.locator('#missed-count').innerText(), '1', 'Der erste Versuch zählt auch bei Verben');
+    assert.deepEqual(await bursts.evaluate(state => state.seen), [], 'Kein Konfetti nach dem Abschreiben');
     await submit.click();
 
     assert.equal(await modeSwitch.isVisible(), true, 'Eine vertauschte Verbtabelle bleibt als solche erkennbar');
@@ -984,12 +1019,31 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     }), reduced ? [] : [['true', 'none']], 'Nur bei voller Punktzahl und erlaubter Bewegung erscheint einmal nicht interaktives Konfetti');
     await bursts.dispose();
 
+    let revisited = false;
     for (const [question, storedSolution, answer, correct] of vocabularyAnswers) {
       assert.equal(await prompt.innerText(), question);
       await input.fill(answer);
       await input.press('Enter');
       assert.equal(await verdict.innerText(), correct ? 'Richtig' : 'Falsch', `«${answer}» für «${storedSolution}»`);
       assert.equal(await solution.innerText(), storedSolution, 'Die Lösung behält die Schreibweise der Karte.');
+      if (!correct) {
+        await input.fill(storedSolution);
+        await input.press('Enter');
+        assert.match(await verdict.innerText(), /^Jetzt richtig/, `Die Lösung «${storedSolution}» lässt sich abschreiben`);
+      }
+      if (!correct && !revisited) {
+        revisited = true;
+        const missed = await page.locator('#missed-count').innerText();
+        await submit.press('Enter');
+        await page.locator('#study-mode-cards').click();
+        await page.locator('#study-prev').click();
+        await writing.click();
+        assert.equal(await prompt.innerText(), question);
+        await input.fill(storedSolution);
+        await input.press('Enter');
+        assert.equal(await verdict.innerText(), 'Richtig');
+        assert.equal(await page.locator('#missed-count').innerText(), missed, 'Auch nach dem Zurückblättern zählt der erste Versuch');
+      }
       await submit.press('Enter');
     }
     assert.equal(await page.locator('#result-known').innerText(), String(5 + vocabularyAnswers.filter(([, , , correct]) => correct).length));

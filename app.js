@@ -2847,9 +2847,11 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
       renderStudyCard();
     },
     onGrade(known){
-      const ratedCard=recordStudyRating(known);
+      const first=window.WortwerkModel.markCardWritten(session,session.currentCardId);
+      const ratedCard=first?recordStudyRating(known):undefined;
+      const result=window.WortwerkModel.getStudyResult(session);
       updateStudyScoreCounts(true);
-      swapText($('#session-stat'),known?'Diese Karte: gewusst':'Diese Karte: noch üben');
+      swapText($('#session-stat'),result?'Diese Karte: gewusst':'Diese Karte: noch üben');
       if(!nextAfterRating()){
         completeCurrentStudyRound();
         return true;

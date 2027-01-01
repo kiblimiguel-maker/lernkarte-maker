@@ -93,12 +93,18 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
   const verbGroup = find('write-verb');
   const verbFields = find('write-verb-fields');
   const solutionRow = find('write-solution-row');
+  const solutionLabel = find('write-solution-label');
   let currentCard = null;
   let exercise = null;
   let rows = [];
   let confirmingComposition = false;
+  // After a wrong first attempt, the answer is copied until it is right.
+  let copying = false;
+  let finished = false;
 
   function clearAnswer() {
+    copying = false;
+    finished = false;
     confirmingComposition = false;
     stopMotion(input);
     input.value = '';
@@ -166,10 +172,14 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     }
     // Start the next question at the prompt, even after a tall table of corrections.
     if (changed) dialog.scrollTop = 0;
-    const focusTarget = panel.dataset.result ? submit : (rows[0]?.input ?? input);
+    const focusTarget = panel.dataset.result && !copying ? submit : openInput();
     focusTarget.focus({ preventScroll: true });
     focusTarget.scrollIntoView({ block: 'nearest' });
     return mode;
+  }
+
+  function openInput() {
+    return rows.length ? (rows.find(item => !item.input.readOnly) ?? rows[0]).input : input;
   }
 
   function hasAnswers() {
@@ -177,8 +187,8 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
   }
 
   function updateProgress() {
-    if (panel.dataset.result) return;
-    if (!rows.length) {
+    if (panel.dataset.result && !copying) return;
+    if (!rows.length || copying) {
       submit.disabled = !hasAnswers();
       return;
     }
@@ -210,10 +220,14 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
     confirmingComposition = event.isComposing || event.keyCode === 229;
     if (confirmingComposition) return;
     if (event.repeat) { event.preventDefault(); return; }
-    const index = rows.findIndex(item => item.input === event.target);
-    if (index < 0 || panel.dataset.result) return;
-    const next = rows[index + 1] || rows.find(item => !item.input.value.trim());
-    if (next) { event.preventDefault(); next.input.focus(); }
+    const open = rows.filter(item => !item.input.readOnly);
+    const index = open.findIndex(item => item.input === event.target);
+    if (index < 0) return;
+    const next = open[index + 1] || open.find(item => !item.input.value.trim());
+    if (!next) return;
+    event.preventDefault();
+    next.input.focus();
+    if (copying) next.input.select();
   });
   form.addEventListener('keyup', event => {
     if (event.key === 'Enter') confirmingComposition = false;
@@ -221,7 +235,7 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (confirmingComposition || panel.hidden || !dialog.open || !find('complete').hidden) return;
-    if (panel.dataset.result) {
+    if (panel.dataset.result && !copying) {
       onContinue();
       return;
     }
@@ -233,7 +247,7 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
         const matches = item.field.matches(item.input.value);
         if (matches) right++;
         item.row.dataset.result = matches ? 'correct' : 'incorrect';
-        item.input.readOnly = true;
+        item.input.readOnly = matches;
         const answer = document.createElement('span');
         answer.lang = item.input.lang;
         if (matches) answer.className = 'sr-only';
@@ -254,23 +268,37 @@ export function bindStudyWriting(dialog, { cardSideContent, englishSide, onMode,
         : right + ' von ' + rows.length + ' Formen richtig';
     } else {
       correct = matchWrittenAnswer(input.value, exercise.answer, exercise.english === 'back' ? 'en' : undefined);
-      input.readOnly = true;
+      input.readOnly = correct;
       input.setAttribute('aria-describedby', feedback.id);
       verdict.textContent = correct ? 'Richtig' : 'Falsch';
       solution.textContent = exercise.answer;
     }
     panel.dataset.result = correct ? 'correct' : 'incorrect';
-    const finished = onGrade(correct);
+    const copied = copying;
+    if (copied) {
+      verdict.textContent = correct ? 'Jetzt richtig · nur der erste Versuch zählt' : 'Noch nicht richtig';
+    } else {
+      finished = onGrade(correct);
+    }
+    copying = !correct;
+    solutionLabel.textContent = copying ? 'Zum Abschreiben' : 'Lösung';
     progress.hidden = true;
     feedback.hidden = false;
-    swapText(submit, finished ? 'Ergebnis anzeigen' : 'Weiter');
-    if (!correct) shake(rows.find(item => item.row.dataset.result === 'incorrect')?.input ?? input);
+    swapText(submit, copying ? 'Prüfen' : finished ? 'Ergebnis anzeigen' : 'Weiter');
     submit.setAttribute('aria-describedby', feedback.id);
-    submit.focus({ preventScroll: true });
+    if (copying) {
+      // Typing replaces the selected wrong answer.
+      const target = openInput();
+      target.focus({ preventScroll: true });
+      target.select();
+      shake(target);
+    } else {
+      submit.focus({ preventScroll: true });
+    }
     // Keep the next action and its verdict together, also with an onscreen keyboard.
     submit.scrollIntoView({ block: 'nearest' });
     feedback.scrollIntoView({ block: 'nearest' });
-    if (correct && rows.length) celebrate(verdict, { compact: true });
+    if (correct && !copied && rows.length) celebrate(verdict, { compact: true });
   });
 
   return { show, reset: () => show(null, 'cards') };

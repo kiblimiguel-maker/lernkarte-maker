@@ -11,7 +11,7 @@ export function sameRecord(left, right) {
 
 // Store only the changed slice of large session arrays between successive
 // answers. The complete first/last versions still allow an exact comparison.
-const sessionArrays = ['cardIds', 'results', 'historyCardIds', 'shuffleRemainingCardIds', 'missedCardIdsCopied'];
+const sessionArrays = ['cardIds', 'results', 'historyCardIds', 'shuffleRemainingCardIds', 'missedCardIdsCopied', 'writtenCardIds'];
 export function previousSessionStep(after, previous) {
   const record = { ...previous }, edits = {};
   for (const key of sessionArrays) {

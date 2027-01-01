@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const {
-  createStudySession, serializeStudySession, shuffleStudyCards, getStudyCard, getStudyResult,
+  createStudySession, serializeStudySession, markCardWritten, shuffleStudyCards, getStudyCard, getStudyResult,
   getStudyResults, getStudyCurrentIndex, getNextStudyCardId,
   navigateStudySession, setStudyAnswer, updateCardAnswer, summarizeResults
 } = require('./model.js');
@@ -193,5 +193,15 @@ const empty = createStudySession([]);
 assert.equal(shuffleStudyCards(empty, () => 0), false);
 assert.equal(empty.currentCardId, null);
 assert.equal(shuffleStudyCards(null), false);
+
+// Only the first written answer in a round counts, also after resuming it.
+const writtenRound = createStudySession(makeCards());
+const writtenId = writtenRound.currentCardId;
+assert.equal(markCardWritten(writtenRound, writtenId), true, 'the first written attempt counts');
+assert.equal(markCardWritten(writtenRound, writtenId), false, 'later attempts do not');
+const writtenResume = createStudySession(makeCards(), JSON.parse(JSON.stringify(serializeStudySession(writtenRound))));
+assert.equal(markCardWritten(writtenResume, writtenId), false, 'resuming keeps the first attempt');
+assert.equal(markCardWritten(writtenResume, writtenResume.cards[1].id), true);
+assert.equal(markCardWritten(createStudySession(makeCards()), writtenId), true, 'a new round starts fresh');
 
 console.log('Full shuffle checks passed: all cards, ID-bound answers, history, resume, repeats and corrected counters.');

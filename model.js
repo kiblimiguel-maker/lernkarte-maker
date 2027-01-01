@@ -499,6 +499,7 @@
       cards: orderedCards,
       indexByCardId,
       visitedCardIds: new Set(historyCardIds),
+      writtenCardIds: new Set(Array.isArray(saved?.writtenCardIds) ? saved.writtenCardIds.filter(id => indexByCardId.has(id)) : []),
       knownCount,
       missedCount,
       resultsByCardId,
@@ -521,7 +522,8 @@
       historyCardIds: session.historyCardIds.slice(), historyIndex: session.historyIndex,
       currentCardId: session.currentCardId, index: Math.max(0, getStudyCurrentIndex(session)),
       shuffleRemainingCardIds: session.shuffleRemainingCardIds.slice(),
-      missedCardIdsCopied: [...(session.missedCardIdsCopied || [])]
+      missedCardIdsCopied: [...(session.missedCardIdsCopied || [])],
+      writtenCardIds: [...session.writtenCardIds]
     };
   }
 
@@ -624,6 +626,13 @@
       session.resultsByCardId[cardId] = answer;
     }
     return previous;
+  }
+
+  // Only the first written answer to a card counts in a round.
+  function markCardWritten(session, cardId) {
+    if (session.writtenCardIds.has(cardId)) return false;
+    session.writtenCardIds.add(cardId);
+    return true;
   }
 
   function getCardProgress(card) {
@@ -750,7 +759,7 @@
     return -1;
   }
 
-  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, withoutSetCards, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
+  const api = { normalizeLibrary, getLibrarySiblings, reorderLibraryItems, createMoveDestinationCheck, canMoveLibraryItem, moveLibraryItem, nextLibraryPosition, withoutLibraryFolder, getFolderDescendantIds, nextCardPosition, moveCardInOrder, createImportedCards, createCopiedCards, nextSetName, swapSetCardSides, lastAnswerWasMissed, recordCardAnswer, updateCardAnswer, createStudySession, serializeStudySession, getStudyResults, getStudyResult, getStudyCurrentIndex, getStudyCard, getNextStudyCardId, visitStudyCard, navigateStudySession, shuffleStudyCards, setStudyAnswer, markCardWritten, getCardProgress, getSetProgress, getLastFullRound, rememberFullRound, restoreLegacyRoundScores, withoutSetCards, resetSetProgress, summarizeResults, summarizeSession, nextUnratedIndex };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof globalThis !== 'undefined') globalThis.WortwerkModel = api;
 })();
