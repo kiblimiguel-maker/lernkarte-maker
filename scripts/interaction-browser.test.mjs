@@ -749,7 +749,9 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     ['jemandem etwas zeigen', 'montrer quelque chose à quelqu’un', 'montrer qch à qn', true],
     ['jemanden anrufen', 'ring (sb)', 'ring somebody', true],
     ['jemanden anrufen', 'ring (sb)', 'ring sb', true],
-    ['jemanden anrufen', 'ring (sb)', 'bring sb', false]
+    ['jemanden anrufen', 'ring (sb)', 'bring sb', false],
+    ['Blutdruck', '(high / low) blood pressure', 'high low blood pressure', true],
+    ['fühlen', 'to feel', 'feel', false]
   ];
   const cards = [
     { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },

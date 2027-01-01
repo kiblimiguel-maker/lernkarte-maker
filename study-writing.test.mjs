@@ -140,11 +140,17 @@ const tolerant = {
     ['ring s.o.', 'ring (sb)'], ['tell smb smth', 'tell sb sth'],
     ['remind somebody', 'remind (sb/sth)'], ['help sb with it', 'help sb/sth with it'],
     ['color', 'colo(u)r'], ['colour', 'colo(u)r'], ['go', '(to) go'],
-    ['go', 'to go'], ['dog', 'a dog'], ['the sun', 'sun'],
+    ['to feel', 'feel'], ['dog', 'a dog'], ['the sun', 'sun'],
     ['well known', 'well-known'], ['yes please', 'yes, please'],
     ['I do not know', "I don't know"], ["I can't", 'I cannot'], ["it's late", 'it is late'],
     ['neighbor', 'neighbour'], ['to organize', 'organise'], ['traveling', 'travelling'],
     ['take your time', "take one's time"], ['enjoy yourself', 'enjoy oneself'],
+    ...['high low', 'low high', 'high/low', 'high or low', 'high and low', 'high', 'low']
+      .flatMap(choice => ['(high / low) blood pressure', 'high/low blood pressure', 'high / low blood pressure']
+        .map(solution => [choice + ' blood pressure', solution])),
+    ['blood pressure', '(high / low) blood pressure'], ['to sense sth', 'to feel/sense sth'], ['to feel sense', 'to feel / sense'],
+    ['dont worry', "don't worry"], ['I cant', "I can't"], ['email', 'e-mail'], ['e-mail', 'email'],
+    ['salt & pepper', 'salt and pepper'], ['well I never', 'Well! I never'], ['either or', 'either … or'],
   ],
   other: [
     ['ring somebody', 'ring (sb)'], ['something', 'sth'],
@@ -154,6 +160,9 @@ const tolerant = {
     ['jemanden sehen wollen', 'jdn./etw. sehen wollen'],
     ['im Freien, draussen', 'draussen / im Freien'], ['dehors; draussen', 'draussen, im Freien, dehors'],
     ['est ce que', 'est-ce que'],
+    ['hoher tiefer Blutdruck', '(hoher / tiefer) Blutdruck'], ['hoher oder tiefer Blutdruck', 'hoher / tiefer Blutdruck'],
+    ['une élève', 'un/une élève'], ['rennen laufen', 'rennen / laufen'],
+    ['fuer', 'für'], ['Maedchen', 'Mädchen'], ['ne pas', 'ne … pas'], ['Bonjour ça va', 'Bonjour ! Ça va ?'], ['Zauberlehrling', '«Zauberlehrling»'],
   ],
 };
 const stillWrong = {
@@ -162,11 +171,15 @@ const stillWrong = {
     ['colr', 'colo(u)r'], ['few', 'a few'], ['him', 'to him'], ['a', 'a dog'], ['the', 'the sun'], ['to', 'to go'],
     ['the dog', 'a dog'], ['I do know', "I don't know"], ['prise', 'prize'], ['your house', 'my house'],
     ['for', 'four'], ['ring sb up', 'ring (sb)'],
+    ['feel', 'to feel'], ['go', 'to go'], ['feel', 'to feel (sth)'], ['feel', 'to feel / to sense'], ['feel well', 'to feel well'],
+    ['high blood', '(high / low) blood pressure'], ['high small blood pressure', '(high / low) blood pressure'], ['pressure', '(high / low) blood pressure'],
+    ['its late', "it's late"],
   ],
   other: [
     ['France', 'Paris (France)'], ['Paris Europe', 'Paris (France)'], ['jemandem anrufen', '(jdn.) anrufen'],
     ['Fe3', 'Fe(OH)3'], ['f', 'f(x)'], ['m', 'm (Meter), 1'], ['H', 'H(2)'],
     ['draussen, falsch', 'draussen / im Freien'], ['route', 'une route (f)'], ['le route', 'la route'],
+    ['schon', 'schön'], ['draussen Freien', 'draussen / im Freien'], ['mg', 'mg/ml'], ['m s', 'm/s'], ['peutêtre', 'peut-être'],
     ['-', 'a-b'], ['(', 'ring (sb)'], ['ring (sb', 'ring (sb)'],
   ],
 };

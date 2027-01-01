@@ -1,6 +1,6 @@
 import { comparableImparfaitStem, stemForComparison } from './french-verbs.mjs';
 import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
-import { loosen, optionalVariants, placeholderChoices, sameMeaning } from './answer-tolerance.mjs';
+import { loosen, optionalVariants, placeholderChoices, sameMeaning, withoutConjunctions, wordChoices } from './answer-tolerance.mjs';
 
 function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
@@ -104,11 +104,18 @@ export function matchWrittenAnswer(input, expectedString, language) {
   if (!/\p{L}/u.test(answer)) return false;
   const comparable = text => loosen(normalize(text), english);
   const solution = normalize(expectedString);
-  const solutions = [...new Set([solution, ...placeholderChoices(solution)].flatMap(text => [text, ...answerTerms(text)]))];
-  const accepted = solutions.flatMap(term => optionalVariants(term, vocabularyAlternatives)).map(comparable).filter(Boolean);
+  const solutions = [...new Set([solution, ...placeholderChoices(solution)]
+    .flatMap(text => wordChoices(text, vocabularyAlternatives))
+    .flatMap(text => [text, ...answerTerms(text)]))];
+  // «e-mail» and «email» are the same word in English.
+  const joined = text => english ? text.replace(/(?<=\p{L})-(?=\p{L})/gu, '') : text;
+  const accepted = [...new Set(solutions.flatMap(term => optionalVariants(term, vocabularyAlternatives))
+    .flatMap(term => [comparable(term), comparable(joined(term))]))].filter(Boolean);
   const matches = text => {
     const plain = /^[^()]*(?:\([^()]*\)[^()]*)+$/u.test(text) ? text.replace(/[()]/gu, '') : text;
-    return [text, plain].some(version => accepted.some(term => sameMeaning(comparable(version), term, english)));
+    const versions = [text, plain, joined(plain)];
+    if (/[/;]/u.test(solution)) versions.push(withoutConjunctions(plain));
+    return versions.some(version => accepted.some(term => sameMeaning(comparable(version), term, english)));
   };
   if (matches(answer)) return true;
   // Several saved translations may be given in any order.

@@ -30,7 +30,33 @@ export function placeholderChoices(text) {
   return [text.replace(placeholderPair, '$1'), text.replace(placeholderPair, '$2')].filter(choice => choice !== text);
 }
 
+const choiceWord = String.raw`[\p{L}\p{M}][\p{L}\p{M}'-]+`;
+const wordChoice = new RegExp(String.raw`(?<![\p{L}\p{M}\p{N}'-])${choiceWord}(?: *\/ *${choiceWord})+(?![\p{L}\p{M}\p{N}'-])`, 'gu');
+const functionWord = /^(?:to|an?|the|ein(?:e[mnrs]?)?|der|die|das|de[mns]|i[mn]|am|zu[mr]?|une?|les?|la|des?|du|en|au|à)$/u;
+const maxWordChoices = 3;
+
+// «high/low blood pressure» accepts either word or both in any order.
+// «draussen / im Freien» stays two separate translations because «im» starts a new phrase.
+export function wordChoices(text, splitAlternatives) {
+  const choices = (text.match(wordChoice) ?? []).slice(0, maxWordChoices);
+  let variants = [text];
+  for (const choice of choices) {
+    const words = splitAlternatives(choice);
+    const functionWords = words.filter(word => functionWord.test(word)).length;
+    if (words.length < 2 || (functionWords && functionWords < words.length)) continue;
+    const replacements = [choice, ...words, [...words].reverse().join(' ')];
+    variants = variants.flatMap(variant => replacements.map(part => variant.replace(choice, () => part)));
+  }
+  return variants;
+}
+
+// «high or low» answers a card that lists «high / low».
+export function withoutConjunctions(text) {
+  return text.replace(/(?<=[\p{L}\p{M}]) (?:or|and|oder|und|ou|et) (?=\p{L})/gu, ' ');
+}
+
 const contractions = [
+  [/\b(do|does|did|is|are|was|were|have|has|had|would|could|should|ca|wo)nt\b/gu, "$1n't"],
   [/\bcan(?:'t|not)\b/gu, 'can not'],
   [/\bwon't\b/gu, 'will not'],
   [/\bshan't\b/gu, 'shall not'],
@@ -56,9 +82,15 @@ const spellings = [
 export function loosen(text, english) {
   let result = text
     .replace(/(?<=[\p{L}\p{M}])-(?=\p{L})/gu, ' ')
-    .replace(/(?<=[\p{L}\p{M}]), ?(?=\p{L})/gu, ' ');
-  if (!english) return result;
+    .replace(/["„“”«»]/gu, '')
+    .replace(/(?<=[\p{L}\p{M}]) *(?:…|\.{2,}) *(?=\p{L})/gu, ' ')
+    .replace(/(?<=[\p{L}\p{M}])(?:, ?|[.!?:;] )(?=\p{L})/gu, ' ')
+    // Units such as «m/s» keep their slash.
+    .replace(/(?<=[\p{L}\p{M}]{2}) *[/;] *(?=[\p{L}\p{M}]{2})/gu, ' ')
+    .trim();
+  if (!english) return result.replace(/[äöü]/gu, umlaut => ({ ä: 'ae', ö: 'oe', ü: 'ue' })[umlaut]);
   result = result
+    .replace(/ & /gu, ' and ')
     .replace(/(?<!\p{L})(?:s\.o\.?|smb\.?)(?![\p{L}\p{N}])/gu, 'somebody')
     .replace(/(?<!\p{L})smth\.?(?![\p{L}\p{N}])/gu, 'something');
   for (const [pattern, replacement] of [...contractions, ...spellings]) result = result.replace(pattern, replacement);
@@ -66,7 +98,8 @@ export function loosen(text, english) {
 }
 
 // «few» and «a few» or «him» and «to him» have different meanings.
-const optionalLead = /^(?:to (?!(?:the|an?|my|your|his|her|its|our|their|me|you|him|it|us|them|somebody|something)\b)|(?:an?|the) (?!(?:few|little)\b))(?=\p{L})/u;
+const optionalArticle = /^(?:an?|the) (?!(?:few|little)\b)(?=\p{L})/u;
+const optionalTo = /^to (?!(?:the|an?|my|your|his|her|its|our|their|me|you|him|it|us|them|somebody|something)\b)(?=\p{L})/u;
 
 function withPronounPlaceholders(text) {
   return text.replace(/\b(?:my|your|him|her|it|our|them)sel(?:f|ves)\b/gu, 'oneself')
@@ -78,6 +111,8 @@ export function sameMeaning(answer, solution, english) {
   if (!english) return false;
   if (/\bone(?:'s|self)\b/u.test(solution)) answer = withPronounPlaceholders(answer);
   return answer === solution
-    || answer === solution.replace(optionalLead, '')
-    || answer.replace(optionalLead, '') === solution;
+    || answer === solution.replace(optionalArticle, '')
+    || answer.replace(optionalArticle, '') === solution
+    // An extra «to» is fine, but a «to» on the card has to be written.
+    || answer.replace(optionalTo, '') === solution;
 }
