@@ -148,7 +148,7 @@ export function renderImportGuide({ cardSideMarkup, learningGoalPrompt, learning
             <button type="button" class="guide-tab" role="tab" aria-label="${label}" id="guide-tab-${id}" aria-controls="guide-panel-${id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">
               ${tabFace(label, compact, symbol)}
             </button>`).join('')}
-          <div class="guide-pill" aria-hidden="true">${formats.map(({ label, compact, symbol }) => `<div class="guide-tab">${tabFace(label, compact, symbol)}</div>`).join('')}</div>
+          <div class="guide-pill-layer" aria-hidden="true"><div class="guide-pill">${formats.map(({ label, compact, symbol }) => `<div class="guide-tab">${tabFace(label, compact, symbol)}</div>`).join('')}</div></div>
         </div>
       </div>
       ${formats.map((format, index) => promptPanel(format, index, cardSideMarkup)).join('')}

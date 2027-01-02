@@ -1,7 +1,7 @@
 /* Import guide */
 .content:has(> .guide-page) { max-width: 1080px; padding-inline: min(var(--workspace-gutter), 36px); }
 .guide-page { min-width: 0; container: guide / inline-size; font-size: 14px; line-height: 1.55; }
-.guide-page > .page-heading { margin-bottom: var(--space-6); }
+.guide-page > .page-heading { margin-bottom: clamp(24px, 2.8cqi, 28px); }
 .guide-page svg { width: 18px; height: 18px; flex: none; }
 .guide-formats { container: guide-formats / inline-size; --pill-radius: 40px; }
 .guide-tabs {
@@ -26,19 +26,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   padding: 7px 6px;
   min-width: 0;
   min-height: var(--control-size);
   font-size: var(--type-detail);
   font-weight: var(--weight-medium);
   line-height: 1.3;
+  letter-spacing: -.01em;
   color: var(--muted);
   background: transparent;
   border: 0;
   border-radius: var(--pill-radius);
   corner-shape: round;
 }
+.guide-page .guide-tab svg { width: 16px; height: 16px; }
 .guide-tab-compact { display: none; }
 .guide-tab-compact span + span::before { content: "· "; }
 /* The pill is a second, bright set of the same labels. Only the part between
@@ -54,6 +56,13 @@
   background: #FFFFFF;
   pointer-events: none;
   clip-path: inset(var(--pill-gap) calc(100% - var(--to) * 100% / var(--columns)) var(--pill-gap) calc(var(--from) * 100% / var(--columns)) round var(--pill-radius));
+}
+/* The clip also cuts off a shadow, so the layer around the pill casts it. */
+.guide-pill-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1.5px rgb(var(--shadow-ink) / 14%));
 }
 .guide-pill .guide-tab { color: #14181F; }
 :root[data-appearance="dark"] .guide-pill { background: #E4E9F1; }
@@ -85,14 +94,14 @@
 .guide-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
-  gap: clamp(24px, 4cqi, 44px);
+  gap: clamp(20px, 3cqi, 30px) clamp(24px, 4.6cqi, 48px);
   align-items: start;
-  margin: clamp(20px, 3.3cqi, 34px) 0;
+  /* The tips are a chapter of their own and stand further away. */
+  margin: clamp(20px, 3cqi, 30px) 0 clamp(40px, 5.4cqi, 56px);
 }
 .guide-result { min-width: 0; margin: 0; }
 
 /* Keep the portrait player out of the reading flow until requested. */
-.guide-panel { row-gap: clamp(16px, 2.5cqi, 26px); }
 .guide-video {
   grid-column: 1 / -1;
   width: min(100%, 530px);
@@ -102,7 +111,7 @@
   align-items: center;
   gap: 2px clamp(12px, 2cqi, 20px);
   padding: 9px clamp(12px, 2cqi, 20px) 9px 9px;
-  border: 1px solid var(--accent-border);
+  border: 1px solid color-mix(in srgb, var(--accent-border) 55%, var(--surface));
   border-radius: var(--radius-card);
   background: var(--surface);
   background: color-mix(in srgb, var(--accent-subtle) 65%, var(--surface));
@@ -122,17 +131,20 @@
 }
 .guide-video img {
   grid-area: 1 / 1;
-  width: clamp(80px, 17cqi, 128px);
+  width: clamp(88px, 17cqi, 144px);
   height: auto;
   border-radius: var(--radius-card-media);
+  /* Bright pages would otherwise run into the bright card. */
+  outline: 1px solid rgb(var(--shadow-ink) / 10%);
+  outline-offset: -1px;
 }
 .guide-video strong {
   grid-area: 1 / 2;
   align-self: end;
   color: var(--text);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: var(--weight-heading);
-  letter-spacing: -.015em;
+  letter-spacing: -.02em;
   text-wrap: balance;
 }
 .guide-video-play {
@@ -143,21 +155,24 @@
   aspect-ratio: 1;
   border-radius: 50%;
   color: white;
-  background: #101924dc;
+  background: #101924c4;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 .guide-video-duration { grid-area: 2 / 2; align-self: start; }
 .guide-video-cta {
   grid-area: 1 / 3 / 3 / 4;
   padding: 11px 17px;
   border-radius: var(--radius-compact);
-  background: var(--accent);
-  color: var(--ink-on-accent);
+  /* Tinted, so copying the prompt stays the one filled action. */
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: color-mix(in srgb, var(--accent-text) 82%, var(--text));
   font-weight: var(--weight-heading);
 }
 @media (hover: hover) {
-  .guide-video:hover { border-color: var(--accent); }
+  .guide-video:hover { border-color: var(--accent-border); }
   .guide-video:hover .guide-video-play { scale: 1.06; }
-  .guide-video:hover .guide-video-cta { background: var(--accent-hover); }
+  .guide-video:hover .guide-video-cta { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .guide-video, .guide-video-play, .guide-video-cta { transition: var(--motion-colors), scale var(--interaction-duration) ease; }
@@ -167,13 +182,14 @@
   .guide-video { grid-template-columns: auto auto 1fr; column-gap: 0; }
   .guide-video-preview { margin-inline-end: 12px; }
   .guide-video strong { grid-column: 2 / -1; }
-  .guide-video .guide-video-cta { grid-area: 2 / 2; align-self: start; padding: 0 4px 0 0; color: var(--accent-text); background: none; }
+  .guide-video .guide-video-cta { grid-area: 2 / 2; align-self: start; padding: 0 4px 0 0; background: none; }
+  .guide-video:hover .guide-video-cta { background: none; }
   .guide-video-duration { grid-column: 3; }
   .guide-video-duration span { display: none; }
 }
 @container guide (width < 410px) {
   .guide-video { font-size: var(--type-caption); }
-  .guide-video strong { font-size: 14px; line-height: 1.25; }
+  .guide-video strong { font-size: 15px; line-height: 1.3; }
 }
 
 body:has(.guide-video-dialog[open]) { overflow: hidden; }
@@ -317,13 +333,13 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 .guide-turn-hint svg { width: 15px; height: 15px; }
 .guide-card-copy { min-width: 0; text-align: center; overflow-wrap: anywhere; }
 .guide-card-copy .card-content-main {
-  font-size: clamp(19px, 2.55cqi, 26px);
+  font-size: clamp(20px, 2.8cqi, 28px);
   font-weight: var(--weight-heading);
-  letter-spacing: -.025em;
-  line-height: 1.25;
+  letter-spacing: -.028em;
+  line-height: 1.22;
   text-wrap: balance;
 }
-.guide-card-copy .card-example { margin-top: 8px; color: var(--guide-card-muted); font-size: 14px; }
+.guide-card-copy .card-example { margin-top: 8px; color: var(--guide-card-muted); font-size: 15px; line-height: 1.45; text-wrap: balance; }
 .guide-card-copy :is(.french-verb-card, .english-verb-card, ul) { text-align: start; }
 .guide-card-copy ul { line-height: 1.45; gap: .6em; }
 .guide-panel-tools {
@@ -348,7 +364,7 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 .guide-steps {
   display: grid;
   min-width: 0;
-  gap: 22px;
+  gap: 26px;
   padding: 0;
   margin: 0;
   counter-reset: guide-steps;
@@ -377,19 +393,19 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 .guide-steps li:not(:last-child)::after {
   content: "";
   position: absolute;
-  inset: 36px auto -16px 15px;
+  inset: 38px auto -18px 15px;
   width: 1px;
   background: var(--line);
 }
-.guide-steps h2 { margin: 0; font-size: 16px; line-height: 30px; font-weight: var(--weight-heading); letter-spacing: -.015em; }
-.guide-steps p { margin: 3px 0 0; color: var(--muted); }
+.guide-steps h2 { margin: 0; font-size: 17px; line-height: 30px; font-weight: var(--weight-heading); letter-spacing: -.02em; }
+.guide-steps p { max-width: 60ch; margin: 2px 0 0; color: var(--muted); font-size: var(--type-body); line-height: 1.5; text-wrap: pretty; }
 .guide-steps b { color: var(--text); font-weight: var(--weight-medium); }
 .guide-prompt-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px 8px;
-  margin-top: 13px;
+  margin-top: 14px;
 }
 .guide-prompt-toolbar .text-button { color: var(--accent-text); }
 .guide-prompt-toolbar .primary-button { position: relative; }
@@ -404,10 +420,16 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   color: inherit;
 }
 .guide-copy-hint:not(:empty) { display: block; font-size: var(--type-detail); margin-top: 6px; color: var(--muted); }
-.guide-reference h2 { margin: 0 0 10px; font-weight: var(--weight-heading); font-size: 18px; letter-spacing: -.02em; }
+.guide-reference h2 { margin: 0 0 12px; font-weight: var(--weight-heading); font-size: 20px; line-height: 1.3; letter-spacing: -.022em; }
 .guide-reference .guide-disclosure { border-top: 1px solid var(--line); }
 .guide-reference .guide-disclosure:last-child { border-bottom: 1px solid var(--line); }
-.guide-reference .guide-disclosure summary { gap: 12px; font-size: 14px; min-height: 52px; }
+.guide-reference .guide-disclosure summary { gap: 12px; padding-block: 8px; font-size: var(--type-body); line-height: 1.4; letter-spacing: -.005em; min-height: 54px; }
+/* Opened tips line up with their title and keep a readable measure. */
+.guide-reference .guide-disclosure > :not(summary) { width: auto; max-width: 660px; margin-inline-start: 30px; }
+.guide-reference .guide-disclosure > p { text-wrap: pretty; }
+.guide-reference .guide-disclosure > pre { margin-block: 2px 14px; }
+.guide-reference p :is(b, strong) { color: var(--text); font-weight: var(--weight-medium); }
+.guide-reference .guide-disclosure > :last-child { margin-bottom: 22px; }
 .guide-reference summary svg { color: var(--muted); }
 .guide-reference summary::after { margin-inline-start: auto; }
 .guide-disclosure summary {
@@ -430,24 +452,24 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   margin-inline-end: 3px;
   border-inline-end: 1px solid currentColor;
   border-block-end: 1px solid currentColor;
-  transform: rotate(45deg);
+  transform: translateY(-2px) rotate(45deg);
   content: "";
 }
-.guide-disclosure[open] summary::after { transform: rotate(225deg); }
+.guide-disclosure[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .guide-disclosure > p { margin: 0 0 var(--space-3); color: var(--muted); }
 .guide-example, .guide-prompt {
   width: 100%;
   max-width: 100%;
   margin: 0 0 var(--space-2);
-  padding: 10px 12px;
-  border: 1px solid var(--line-strong);
+  padding: 12px 14px;
+  border: 1px solid var(--line);
   border-radius: var(--radius-control);
-  background: var(--surface-input);
+  background: var(--surface-sidebar);
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.guide-example { font-size: var(--type-caption); }
+.guide-example { font-size: var(--type-caption); line-height: 1.6; }
 .guide-prompt {
   display: block;
   min-height: 130px;
@@ -456,6 +478,7 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   resize: vertical;
   font: inherit;
 }
+@keyframes guide-content-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .guide-tabs { transition: --from 380ms var(--glide), --to 290ms var(--glide), --pill-gap var(--motion-settle) var(--motion-spring); --glide: cubic-bezier(.3,.7,.2,1); }
   .guide-tabs.is-leftward { transition-duration: 290ms, 380ms, var(--motion-settle); }
@@ -479,6 +502,9 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   .library-card-match[open] .library-card-preview {
     animation: feedback-in var(--motion-menu) var(--motion-ease-out);
   }
+  /* Only what differs between the formats fades. Frames and steps stay put. */
+  .guide-panel:not([hidden]) :is(.guide-video img, .guide-video strong) { animation: guide-content-in var(--motion-dialog) ease-out; }
+  .guide-prompt:not([hidden]) { animation: page-title-in var(--motion-dialog) var(--motion-ease-out); }
   @media (hover: hover) and (pointer: fine) {
     .guide-card-pair:hover { translate: 0 -2px; }
   }
@@ -490,19 +516,20 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
   .guide-disclosure summary:hover { color: var(--accent-text); }
 }
 @media (forced-colors: active) {
-  .guide-pill, .guide-card-pair::before { display: none; }
+  .guide-pill-layer, .guide-card-pair::before { display: none; }
   .guide-tab[aria-selected="true"] { box-shadow: none; border: 2px solid Highlight; }
   .guide-card { border: 1px solid ButtonText; }
 }
 @container guide (max-width: 775px) {
-  .guide-steps { gap: 18px; }
+  .guide-steps { gap: 22px; }
   .guide-prompt-toolbar { gap: var(--space-1); }
 }
 @container guide (max-width: 710px) {
-  .guide-panel { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .guide-panel { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .guide-steps { margin-top: 6px; }
   .guide-result, .guide-steps { width: min(100%, 530px); margin-inline: auto; }
   .guide-card-inner { min-height: clamp(185px, 53cqi, 270px); }
-  .guide-card-copy .card-content-main { font-size: clamp(19px, 5.2cqi, 24px); }
+  .guide-card-copy .card-content-main { font-size: clamp(20px, 5.4cqi, 26px); }
 }
 @container guide (max-width: 610px) {
   .guide-prompt { font-size: 16px; }
@@ -510,7 +537,8 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
 @container guide (max-width: 405px) {
   .guide-panel-tools summary, .guide-panel-tools .text-button { font-size: var(--type-caption); }
   .guide-steps li { padding-inline-start: 38px; }
-  .guide-steps h2 { font-size: 15px; }
+  .guide-steps h2 { font-size: 16px; }
+  .guide-reference .guide-disclosure > :not(summary) { margin-inline-start: 0; }
   .guide-prompt-toolbar { gap: 3px; }
   .guide-prompt-toolbar button { padding-inline: 9px; }
 }
@@ -537,13 +565,13 @@ body:has(.guide-video-dialog[open]) { overflow: hidden; }
     .guide-result { width: min(100%, max(388px, 108dvh)); }
   }
   .guide-panel, .guide-reference { grid-column: 1 / -1; }
-  .guide-panel { margin-block: var(--space-3); }
+  .guide-panel { margin-block: var(--space-3) var(--space-8); }
   .guide-card-inner { min-height: clamp(160px, 48dvh, 222px); }
   .guide-card { padding-block: var(--space-2); row-gap: var(--space-1); }
   .guide-card-copy .card-content-main { font-size: var(--type-section); }
 }
 @media (min-width: 560px) and (max-height: 360px) {
   .content:has(> .guide-page) { padding-top: var(--space-2); }
-  .guide-panel { margin-block: var(--space-2); }
+  .guide-panel { margin-block: var(--space-2) var(--space-6); }
   .guide-card-copy ul { font-size: var(--type-detail); line-height: 1.4; gap: .45em; }
 }
