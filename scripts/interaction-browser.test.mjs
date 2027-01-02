@@ -756,7 +756,8 @@ async function verifyWrittenStudy(browser, origin, engine, viewport, reduced) {
     ['jemanden anrufen', 'ring (sb)', 'ring sb', true],
     ['jemanden anrufen', 'ring (sb)', 'bring sb', false],
     ['Blutdruck', '(high / low) blood pressure', 'high low blood pressure', true],
-    ['fühlen', 'to feel', 'feel', false]
+    ['fühlen', 'to feel', 'feel', false],
+    ['Inserat / Werbung / Werbespot', 'advert / advertisement / ad', 'ad advert /advertisement', true]
   ];
   const cards = [
     { id: 'verb', setId: 'vocab', position: 0, front: 'kleiden', back: 'vêtir', backExampleSentence: 'Il faut vêtir les enfants.' },

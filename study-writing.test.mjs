@@ -149,6 +149,12 @@ const tolerant = {
       .flatMap(choice => ['(high / low) blood pressure', 'high/low blood pressure', 'high / low blood pressure']
         .map(solution => [choice + ' blood pressure', solution])),
     ['blood pressure', '(high / low) blood pressure'], ['to sense sth', 'to feel/sense sth'], ['to feel sense', 'to feel / sense'],
+    ...['ad advert /advertisement', 'ad advert advertisement', 'advertisement, ad', 'ad/advert', 'ad - advert', 'ad | advert',
+      'ad // advert', 'ad /', '/ ad', 'ad or advert', 'ad, advert and advertisement', 'an advert / an ad']
+      .map(answer => [answer, 'advert / advertisement / ad']),
+    ['dependable, to rely on sb reliable', 'reliable / dependable / to rely on sb'],
+    ['monochrome black and white', 'black and white / monochrome'], ['call ring somebody', 'ring (sb) / call (sb)'],
+    ['to sense to feel', 'to feel / to sense'],
     ['dont worry', "don't worry"], ['I cant', "I can't"], ['email', 'e-mail'], ['e-mail', 'email'],
     ['salt & pepper', 'salt and pepper'], ['well I never', 'Well! I never'], ['either or', 'either … or'],
   ],
@@ -161,6 +167,8 @@ const tolerant = {
     ['im Freien, draussen', 'draussen / im Freien'], ['dehors; draussen', 'draussen, im Freien, dehors'],
     ['est ce que', 'est-ce que'],
     ['hoher tiefer Blutdruck', '(hoher / tiefer) Blutdruck'], ['hoher oder tiefer Blutdruck', 'hoher / tiefer Blutdruck'],
+    ['im Freien draussen', 'draussen / im Freien'], ['dehors draussen /im Freien', 'draussen; im Freien; dehors'],
+    ['Kilometer pro Stunde km/h', 'km/h, Kilometer pro Stunde'],
     ['une élève', 'un/une élève'], ['rennen laufen', 'rennen / laufen'],
     ['fuer', 'für'], ['Maedchen', 'Mädchen'], ['ne pas', 'ne … pas'], ['Bonjour ça va', 'Bonjour ! Ça va ?'], ['Zauberlehrling', '«Zauberlehrling»'],
   ],
@@ -174,12 +182,15 @@ const stillWrong = {
     ['feel', 'to feel'], ['go', 'to go'], ['feel', 'to feel (sth)'], ['feel', 'to feel / to sense'], ['feel well', 'to feel well'],
     ['high blood', '(high / low) blood pressure'], ['high small blood pressure', '(high / low) blood pressure'], ['pressure', '(high / low) blood pressure'],
     ['its late', "it's late"],
+    ...['ad adverb', 'ad advert poster', 'ad ad', 'adadvert', 'advert tisement', 'ad / poster', 'or', '/'].map(answer => [answer, 'advert / advertisement / ad']),
+    ['to sense feel', 'to feel / to sense'], ['sense feel', 'to feel / to sense'],
   ],
   other: [
     ['France', 'Paris (France)'], ['Paris Europe', 'Paris (France)'], ['jemandem anrufen', '(jdn.) anrufen'],
     ['Fe3', 'Fe(OH)3'], ['f', 'f(x)'], ['m', 'm (Meter), 1'], ['H', 'H(2)'],
     ['draussen, falsch', 'draussen / im Freien'], ['route', 'une route (f)'], ['le route', 'la route'],
-    ['schon', 'schön'], ['draussen Freien', 'draussen / im Freien'], ['mg', 'mg/ml'], ['m s', 'm/s'], ['peutêtre', 'peut-être'],
+    ['schon', 'schön'], ['draussen Freien', 'draussen / im Freien'], ['mg', 'mg/ml'], ['m s', 'm/s'], ['m s', 'm/s, Meter pro Sekunde'], ['Freien draussen', 'draussen / im Freien'], ['2 1', '1 / 2'],
+    ['route la maison', 'une route / la maison'], ['peutêtre', 'peut-être'],
     ['-', 'a-b'], ['(', 'ring (sb)'], ['ring (sb', 'ring (sb)'],
   ],
 };

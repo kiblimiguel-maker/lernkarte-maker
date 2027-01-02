@@ -1,6 +1,6 @@
 import { comparableImparfaitStem, stemForComparison } from './french-verbs.mjs';
 import { expandEnglishPlaceholders } from './english-vocabulary.mjs';
-import { loosen, optionalVariants, placeholderChoices, sameMeaning, withoutConjunctions, wordChoices } from './answer-tolerance.mjs';
+import { listsTranslations, loosen, optionalVariants, placeholderChoices, sameMeaning, withoutConjunctions, wordChoices } from './answer-tolerance.mjs';
 
 function normalizeAnswer(text) {
   return text.normalize('NFC').toLowerCase()
@@ -109,8 +109,9 @@ export function matchWrittenAnswer(input, expectedString, language) {
     .flatMap(text => [text, ...answerTerms(text)]))];
   // «e-mail» and «email» are the same word in English.
   const joined = text => english ? text.replace(/(?<=\p{L})-(?=\p{L})/gu, '') : text;
-  const accepted = [...new Set(solutions.flatMap(term => optionalVariants(term, vocabularyAlternatives))
-    .flatMap(term => [comparable(term), comparable(joined(term))]))].filter(Boolean);
+  const variantsOf = term => optionalVariants(term, vocabularyAlternatives)
+    .flatMap(text => [comparable(text), comparable(joined(text))]).filter(Boolean);
+  const accepted = [...new Set(solutions.flatMap(variantsOf))];
   const matches = text => {
     const plain = /^[^()]*(?:\([^()]*\)[^()]*)+$/u.test(text) ? text.replace(/[()]/gu, '') : text;
     const versions = [text, plain, joined(plain)];
@@ -120,7 +121,11 @@ export function matchWrittenAnswer(input, expectedString, language) {
   if (matches(answer)) return true;
   // Several saved translations may be given in any order.
   const given = answerTerms(answer);
-  return given.length > 1 && solutions.length > 1 && given.every(matches);
+  if (given.length > 1 && solutions.length > 1 && given.every(matches)) return true;
+  const translations = answerTerms(solution);
+  if (translations.length < 2) return false;
+  const list = vocabularyAlternatives(answer.replace(/ +[-–—+•] +|[|\\]/gu, ' / ')).map(comparable).filter(Boolean).join(' ');
+  return [list, withoutConjunctions(list)].some(text => listsTranslations(text, translations.map(variantsOf), english));
 }
 
 function englishVerbWritingFields(verb) {

@@ -116,3 +116,26 @@ export function sameMeaning(answer, solution, english) {
     // An extra «to» is fine, but a «to» on the card has to be written.
     || answer.replace(optionalTo, '') === solution;
 }
+
+// «ad advert /advertisement» lists saved translations in any order, whatever separates them.
+// Every word has to belong to a translation, and each translation counts once.
+export function listsTranslations(answer, translations, english) {
+  const words = answer.split(' ').filter(Boolean);
+  const longest = Math.max(...translations.flat().map(text => text.split(' ').length)) + 1;
+  const visited = new Set();
+  function restMatches(start, used) {
+    if (start === words.length) return used.length > 0;
+    const state = start + ':' + [...used].sort().join();
+    if (visited.has(state)) return false;
+    visited.add(state);
+    for (let end = start + 1; end <= Math.min(words.length, start + longest); end++) {
+      const part = words.slice(start, end).join(' ');
+      for (const [index, variants] of translations.entries()) {
+        if (!used.includes(index) && variants.some(text => sameMeaning(part, text, english))
+          && restMatches(end, [...used, index])) return true;
+      }
+    }
+    return false;
+  }
+  return restMatches(0, []);
+}
