@@ -20,7 +20,7 @@ function makeGhost(source, rect) {
     }
   }
   copy.classList.remove('drop-allowed', 'drop-over', 'drop-rejected');
-  copy.querySelectorAll('details[open]').forEach(menu => menu.removeAttribute('open'));
+  copy.querySelectorAll('.action-menu').forEach(menu => menu.remove());
 
   const ghost = document.createElement('div');
   ghost.className = 'library-drag-ghost';

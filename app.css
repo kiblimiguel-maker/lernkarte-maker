@@ -1,5 +1,6 @@
 @import "./surfaces.css";
 @import "./sky.css";
+@import "./action-menu.css";
 
 /* Graphite uses cool surfaces and one blue accent hue in both appearances. The light option,
    category colours and card palettes retain their own contrast roles. */
@@ -1215,8 +1216,8 @@ button { touch-action: manipulation; }
 .breadcrumb-link:focus-visible { outline-offset: -2px; }
 .sidebar-toggle, .navigation-close { display: none; }
 .account-menu, .management-menu { position: relative; flex: none; }
-.account-menu summary, .management-menu summary { min-height: var(--control-size); display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 8px 14px; border: 1px solid var(--surface-control); border-radius: var(--radius-control); background: var(--surface-control); color: var(--text); font-size: var(--type-detail); font-weight: var(--weight-medium); cursor: pointer; list-style: none; }
-.management-menu summary { touch-action: manipulation; }
+.account-menu summary, .management-menu > .menu-trigger { min-height: var(--control-size); display: flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 8px 14px; border: 1px solid var(--surface-control); border-radius: var(--radius-control); background: var(--surface-control); color: var(--text); font-size: var(--type-detail); font-weight: var(--weight-medium); cursor: pointer; list-style: none; }
+.management-menu > .menu-trigger { touch-action: manipulation; }
 .management-chevron {
   flex: none;
   width: 6px;
@@ -1225,14 +1226,14 @@ button { touch-action: manipulation; }
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-1px) rotate(45deg);
 }
-.management-menu[open] .management-chevron { transform: translateY(1px) rotate(225deg); }
+.management-menu[data-menu-open] .management-chevron { transform: translateY(1px) rotate(225deg); }
 summary::-webkit-details-marker { display: none; }
 @media (hover: hover) {
-  :is(.account-menu, .management-menu) summary:hover { border-color: var(--surface-control-hover); background: var(--surface-control-hover); }
-  .item-menu summary:hover { background: var(--surface-hover); }
+  :is(.account-menu summary, .management-menu > .menu-trigger):hover { border-color: var(--surface-control-hover); background: var(--surface-control-hover); }
+  .item-menu > .menu-trigger:hover { background: var(--surface-hover); }
 }
-:is(.account-menu, .management-menu, .item-menu)[open] summary { border-color: var(--accent-border); background: var(--accent-subtle); color: var(--accent-text); }
-:is(.account-menu, .management-menu, .item-menu) summary:active { background: var(--surface-raised); }
+:is(.account-menu[open] summary, .item-menu[data-menu-open] > .menu-trigger, .management-menu[data-menu-open] > .menu-trigger) { border-color: var(--accent-border); background: var(--accent-subtle); color: var(--accent-text); }
+:is(.account-menu summary, .item-menu > .menu-trigger, .management-menu > .menu-trigger):active { background: var(--surface-raised); }
 /* A full pill follows the round avatar with the same gap on three sides. */
 .account-menu summary {
   gap: 9px;
@@ -1269,7 +1270,7 @@ summary::-webkit-details-marker { display: none; }
   width: max-content;
   max-width: calc(100vw - 2 * var(--workspace-gutter));
 }
-.account-menu-panel, .management-menu-panel, .item-menu-panel {
+.account-menu-panel {
   width: max-content;
   min-width: min(216px, calc(100vw - 36px));
   max-width: min(300px, calc(100vw - 36px));
@@ -1281,18 +1282,6 @@ summary::-webkit-details-marker { display: none; }
   border-radius: var(--radius-menu);
   background: var(--surface-menu);
   box-shadow: var(--shadow-soft);
-}
-.management-menu-panel, .item-menu-panel {
-  position: absolute;
-  z-index: 25;
-  inset: calc(100% + 6px) 0 auto auto;
-  max-block-size: var(--action-menu-space, 100dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-:is(.management-menu, .item-menu).opens-up > :is(.management-menu-panel, .item-menu-panel) {
-  --menu-motion-shift: 3px;
-  inset-block: auto calc(100% + 6px);
 }
 .account-menu-panel {
   flex: none;
@@ -1321,74 +1310,14 @@ summary::-webkit-details-marker { display: none; }
 }
 .account-menu-panel .account-action-button:active:not(:disabled) { background: var(--surface-raised); }
 .account-menu-panel .sign-out-button:active:not(:disabled) { background: var(--danger-hover); color: var(--danger); }
-:is(.management-menu-panel, .item-menu-panel) button {
-  --menu-hover: var(--surface-hover);
-  --menu-pressed: color-mix(in srgb, var(--text) 12%, var(--surface-menu));
-  width: 100%;
-  flex-shrink: 0;
-  min-height: var(--control-size);
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--radius-compact);
-  background: transparent;
-  color: var(--text);
-  font-size: var(--type-detail);
-  text-align: left;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
-}
-:is(.management-menu-panel, .item-menu-panel) .danger-action {
-  --menu-hover: var(--danger-surface);
-  --menu-pressed: var(--danger-hover);
-  color: var(--danger);
-}
-:is(.management-menu-panel, .item-menu-panel) button + .danger-action { margin-top: var(--space-1); }
-:is(.management-menu-panel, .item-menu-panel) button:disabled { color: var(--disabled-text); }
-:is(.management-menu-panel, .item-menu-panel) button:focus-visible { outline-offset: -2px; }
-@media (hover: hover) {
-  :is(.management-menu-panel, .item-menu-panel) button:hover:not(:disabled) { background: var(--menu-hover); }
-}
-:is(.management-menu-panel, .item-menu-panel) button:active:not(:disabled) { background: var(--menu-pressed); }
 @media (prefers-reduced-motion: no-preference) {
   .sidebar-subject-row { transition: outline-color var(--interaction-duration) ease; }
-  .app-sidebar nav button, :is(.account-menu, .management-menu, .item-menu) summary, :is(.management-menu-panel, .item-menu-panel) button { transition: var(--motion-colors); }
-  .app-sidebar nav button:active, :is(.account-menu, .management-menu, .item-menu) summary:active, :is(.management-menu-panel, .item-menu-panel) button:active { transition-duration: 0s; }
+  .app-sidebar nav button, .account-menu summary, .menu-trigger { transition: var(--motion-colors); }
+  .app-sidebar nav button:active, .account-menu summary:active, .menu-trigger:active { transition-duration: 0s; }
   .account-chevron, .management-chevron, .sidebar-subject-toggle > svg { transition: transform var(--interaction-duration) var(--motion-ease-out), background-color var(--interaction-duration) ease; }
-  :is(.account-menu-panel, .management-menu-panel, .item-menu-panel) { transform-origin: top right; }
-  .opens-up > :is(.management-menu-panel, .item-menu-panel), .study-speech-menu { transform-origin: bottom right; }
-  .account-menu[open] .account-menu-panel, :is(.management-menu, .item-menu)[open] > :is(.management-menu-panel, .item-menu-panel) { animation: library-menu-in var(--motion-menu) var(--motion-ease-out); }
-  @supports selector(details::details-content) and (transition-behavior: allow-discrete) and (interactivity: inert) {
-    /* On open, actions must be focusable immediately, including during a rapid reopen. */
-    :is(.management-menu, .item-menu):not([open])::details-content {
-      transition: content-visibility var(--motion-dismiss) allow-discrete;
-    }
-    :is(.management-menu-panel, .item-menu-panel) {
-      opacity: 0;
-      scale: .965 .93;
-      translate: 0 var(--menu-motion-shift, -3px);
-      transition: opacity var(--motion-dismiss) var(--motion-ease-out),
-        translate var(--motion-dismiss) var(--motion-ease-out), scale var(--motion-dismiss) var(--motion-ease-out);
-    }
-    :is(.management-menu, .item-menu):not([open]) > :is(.management-menu-panel, .item-menu-panel) {
-      z-index: 1;
-      interactivity: inert;
-      pointer-events: none;
-    }
-    :is(.management-menu, .item-menu)[open] > :is(.management-menu-panel, .item-menu-panel) {
-      animation: none;
-      opacity: 1;
-      scale: 1;
-      translate: none;
-      transition-duration: var(--motion-menu);
-    }
-    @starting-style {
-      :is(.management-menu, .item-menu)[open] > :is(.management-menu-panel, .item-menu-panel) {
-        opacity: .75;
-        scale: .965 .93;
-        translate: 0 var(--menu-motion-shift, -3px);
-      }
-    }
-  }
+  .account-menu-panel { transform-origin: top right; }
+  .study-speech-menu { transform-origin: bottom right; }
+  .account-menu[open] .account-menu-panel { animation: library-menu-in var(--motion-menu) var(--motion-ease-out); }
 }
 @keyframes library-menu-in {
   from { opacity: .75; transform: translateY(var(--menu-motion-shift, -3px)) scale(.965, .93); }
@@ -1628,9 +1557,9 @@ summary::-webkit-details-marker { display: none; }
 .folder-card h3 { font-size: var(--type-body); line-height: 1.4; margin-bottom: var(--space-1); }
 .folder-card p { font-size: var(--type-caption); color: var(--muted); }
 .item-menu { position: relative; flex: none; margin-left: auto; }
-.item-menu summary { display: grid; place-items: center; width: var(--control-size); height: var(--control-size); border: 1px solid transparent; border-radius: var(--radius-compact); list-style: none; font-size: var(--type-detail); letter-spacing: 1px; color: var(--muted); cursor: pointer; }
-.item-menu[open] { z-index: 16; }
-.is-held .item-menu summary { background: var(--accent-subtle); color: var(--accent-text); }
+.item-menu > .menu-trigger { display: grid; place-items: center; width: var(--control-size); height: var(--control-size); padding: 0; border: 1px solid transparent; border-radius: var(--radius-compact); background: transparent; letter-spacing: 1px; color: var(--muted); cursor: pointer; }
+.item-menu[data-menu-open] { z-index: 16; }
+.is-held .item-menu > .menu-trigger { background: var(--accent-subtle); color: var(--accent-text); }
 .exam-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: pan-y; }
 .set-card { min-height: 184px; padding: var(--space-6); border-color: var(--line); background: var(--surface); }
 .set-card:focus-within { border-color: var(--line-strong); }
@@ -1640,9 +1569,9 @@ summary::-webkit-details-marker { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   body:not(.is-organising) :is(.subject-card[data-open-subject], .folder-card, .set-card) { transition: var(--motion-colors), scale var(--motion-settle) var(--motion-spring); }
-  body:not(.is-organising) :is(.subject-card[data-open-subject], .folder-card, .set-card):active:not(:has(:is(button, summary, a, input):active), :has(details[open])) { scale: .991; transition-duration: var(--motion-press); }
+  body:not(.is-organising) :is(.subject-card[data-open-subject], .folder-card, .set-card):active:not(:has(:is(button, summary, a, input):active), :has([data-menu-open])) { scale: .991; transition-duration: var(--motion-press); }
 }
-body:not(.is-organising) :is(.folder-card[data-open-folder], .set-card[data-open-set]):active:not(:has(:is(button, summary):active)) {
+body:not(.is-organising) :is(.folder-card[data-open-folder], .set-card[data-open-set]):active:not(:has(:is(button, summary):active, [data-menu-open])) {
   background: var(--surface-hover);
   border-color: var(--accent-border);
 }
@@ -1655,8 +1584,8 @@ body:not(.is-organising) :is(.folder-card[data-open-folder], .set-card[data-open
 .set-cover span:last-child { top: 7px; left: 12px; background: var(--set-front); }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .set-cover span { transition: translate var(--motion-settle) var(--motion-spring), rotate var(--motion-settle) var(--motion-spring); }
-  body:not(.is-organising) .set-card:is(:hover, :focus-visible):not(:active, :has(details[open])) .set-cover span:first-child { translate: -2px -1px; rotate: -5deg; }
-  body:not(.is-organising) .set-card:is(:hover, :focus-visible):not(:active, :has(details[open])) .set-cover span:last-child { translate: 2px -2px; rotate: 4deg; }
+  body:not(.is-organising) .set-card:is(:hover, :focus-visible):not(:active, :has([data-menu-open])) .set-cover span:first-child { translate: -2px -1px; rotate: -5deg; }
+  body:not(.is-organising) .set-card:is(:hover, :focus-visible):not(:active, :has([data-menu-open])) .set-cover span:last-child { translate: 2px -2px; rotate: 4deg; }
 }
 .set-cover:hover { background: var(--surface-hover); }
 .set-card-meta { color: var(--muted); font-size: var(--type-caption); line-height: 1.45; overflow-wrap: anywhere; }
@@ -1982,7 +1911,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 .subject-card .sort-controls button:active:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); border-color: currentColor; }
 .subject-card .sort-controls button:focus-visible { outline-color: currentColor; }
 .subject-card .item-menu { margin-inline-end: -8px; }
-.subject-card .item-menu summary, .subject-preview-dots {
+.subject-card .item-menu > .menu-trigger, .subject-preview-dots {
   display: grid;
   place-items: center;
   width: 44px;
@@ -1992,16 +1921,14 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   cursor: pointer;
 }
 .subject-preview-dots { margin-inline-end: -8px; cursor: default; }
-.subject-card .item-menu summary:focus-visible { outline-color: var(--subject-ink); }
-.subject-card .item-menu[open] summary,
-.subject-card .item-menu summary:is(:hover, :active) {
+.subject-card .item-menu > .menu-trigger:focus-visible { outline-color: var(--subject-ink); }
+.subject-card .item-menu[data-menu-open] > .menu-trigger,
+.subject-card .item-menu > .menu-trigger:is(:hover, :active) {
   background: color-mix(in srgb, var(--subject-ink) 12%, transparent);
   color: var(--subject-ink);
   border-color: transparent;
 }
-.subject-card:has(.item-menu[open]) { overflow: visible; }
-.item-menu-panel { cursor: default; }
-.item-menu-panel button { min-height: 44px; }
+.subject-card:has(.item-menu[data-menu-open]) { overflow: visible; }
 .subject-card .subject-icon { width: var(--subject-symbol-size); height: var(--subject-symbol-size); }
 .subject-icon .subject-flag { display: block; width: 34px; height: auto; border-radius: 4px; }
 .subject-glyph { display: block; font-size: 27px; line-height: 1; }
@@ -2098,7 +2025,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 @media (max-width:480px) {
   .set-card { min-height: 176px; padding: 15px; }
   :is(.folder-card, .folder-colour-preview) .folder-icon { width: 47px; height: 43px; min-height: 43px; }
-  .item-menu summary { width: 44px; height: 44px; }
+  .item-menu > .menu-trigger { width: 44px; height: 44px; }
   .dialog-actions .reset-confirm-button { flex: 1 1 180px; min-height: 44px; }
 }
 @media (max-height:800px) {
@@ -2352,7 +2279,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
 @keyframes check-stroke { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes score-fill { from { stroke-dasharray: 0 264; } }
 
-:is(.subject-card, .set-card, .folder-card, .exam-card):has(.item-menu[open]) { z-index: 16; }
+:is(.subject-card, .set-card, .folder-card, .exam-card):has(.item-menu[data-menu-open]) { z-index: 16; }
 .sidebar-folder-list.resizing { overflow: clip; }
 @media (prefers-reduced-motion: no-preference) {
   .import-description:not([hidden]),
@@ -2388,7 +2315,7 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
     transition: var(--motion-colors), scale var(--motion-settle) var(--motion-spring),
       translate var(--motion-settle) var(--motion-spring), box-shadow var(--motion-dialog) var(--motion-ease-out);
   }
-  body:not(.is-organising) #content:not(.is-sorting) :is(.subject-card[data-open-subject], .folder-card, .set-card, .exam-card):hover:not(:active, :has(details[open], button:hover, summary:hover)) {
+  body:not(.is-organising) #content:not(.is-sorting) :is(.subject-card[data-open-subject], .folder-card, .set-card, .exam-card):hover:not(:active, :has([data-menu-open], button:hover, summary:hover)) {
     /* No lift: moving the tile away from the pointer makes its lower edge flicker. */
     box-shadow: var(--shadow-soft);
   }
@@ -2397,14 +2324,14 @@ body:has(.app-shell.sidebar-collapsed):has(.library-drag-destinations) .library-
   body:not(.is-organising) #content:not(.is-sorting) .subject-card[data-open-subject] {
     transition-duration: 240ms, 240ms, var(--interaction-duration), 320ms, var(--motion-settle), 240ms;
   }
-  body:not(.is-organising) #content:not(.is-sorting) .subject-card[data-open-subject]:hover:not(:active, :has(details[open])) {
+  body:not(.is-organising) #content:not(.is-sorting) .subject-card[data-open-subject]:hover:not(:active, :has([data-menu-open])) {
     z-index: 1;
     scale: 1.035;
     background-color: color-mix(in srgb, var(--subject-surface) 93%, white);
     border-color: color-mix(in srgb, currentColor 22%, transparent);
     box-shadow: 0 10px 0 -3px var(--stack-near), 0 20px 0 -7px var(--stack-far), var(--shadow-soft);
   }
-  body:not(.is-organising) #content:not(.is-sorting) .exam-card:has(.exam-card-open:hover):not(:active, :has(details[open])) {
+  body:not(.is-organising) #content:not(.is-sorting) .exam-card:has(.exam-card-open:hover):not(:active, :has([data-menu-open])) {
     box-shadow: var(--shadow-soft);
   }
   body:not(.is-organising) #content:not(.is-sorting) :is(.subject-card, .folder-card, .set-card, .exam-card):active {

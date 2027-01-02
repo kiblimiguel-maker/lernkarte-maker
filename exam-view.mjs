@@ -1,5 +1,5 @@
 import './presentation.js';
-import { itemActions } from './item-menu.mjs';
+import { itemActions, managementMenu, menuItem, menuSeparator } from './item-menu.mjs';
 import { examDateStatus, createExamSetLookup } from './exams.mjs';
 
 import { actionIcon, escapeText } from './view-helpers.mjs';
@@ -178,7 +178,7 @@ export function renderExamDetail({ exam, subject, missedCount = 0, orderingMarku
           ${statusMarkup(status)}
         </div>
       </div>
-      <div class="library-detail-actions">${sets.length ? `<button type="button" class="primary-button" data-exam-practice ${missedCount ? '' : 'disabled'} title="Zuletzt falsch beantwortete Karten aus den Lernstapeln dieses Tests">Unsichere Karten üben (${missedCount})</button>` : ''}<button type="button" class="quiet-button" data-share-kind="exam" data-item-id="${escapeText(exam.id)}" aria-haspopup="dialog">${linkIcon} Teilen</button><details class="management-menu"><summary>Verwalten <span class="management-chevron" aria-hidden="true"></span></summary><div class="management-menu-panel"><button type="button" data-exam-edit="${escapeText(exam.id)}">Test bearbeiten</button><button type="button" class="danger-action" data-exam-delete="${escapeText(exam.id)}">Test löschen</button></div></details></div>
+      <div class="library-detail-actions">${sets.length ? `<button type="button" class="primary-button" data-exam-practice ${missedCount ? '' : 'disabled'} title="Zuletzt falsch beantwortete Karten aus den Lernstapeln dieses Tests">Unsichere Karten üben (${missedCount})</button>` : ''}<button type="button" class="quiet-button" data-share-kind="exam" data-item-id="${escapeText(exam.id)}" aria-haspopup="dialog">${linkIcon} Teilen</button>${managementMenu(menuItem('edit','Test bearbeiten',`data-exam-edit="${escapeText(exam.id)}"`)+menuSeparator+menuItem('delete','Test löschen',`data-exam-delete="${escapeText(exam.id)}"`,true))}</div>
     </header>
     <section class="library-section" aria-labelledby="exam-study-title"><div class="section-head exam-material-heading"><h2 id="exam-study-title">Lernstapel<span class="count-label">${sets.length}</span></h2><div class="section-actions">${orderingMarkup}<button type="button" class="quiet-button" data-exam-materials>Unterlagen verwalten</button><button type="button" class="primary-button" data-exam-new-set><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div></div>
       ${setsMarkup ? `<div class="set-grid">${setsMarkup}</div>` : '<div class="empty-state exam-sets-empty"><h2>Noch keine Lernstapel</h2><p>Wähle unter «Unterlagen verwalten» vorhandene Stapel aus oder erstelle einen neuen.</p></div>'}

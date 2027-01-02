@@ -9,7 +9,8 @@ import { getAnalytics } from './analytics.mjs';
 import { createCardList } from './card-list-view.mjs';
 import { escapeText as esc, searchIcon, bindSearchEscape, actionIcon } from './view-helpers.mjs';
 import { cardsByDeck, recordsById, recordsBySubject, searchLibrary, createSearchPreview } from './library-view.mjs';
-import { actionDots, itemActions, shareButton } from './item-menu.mjs';
+import { createActionMenus } from './action-menu.mjs';
+import { actionDots, attachSubmenu, itemActions, managementMenu, menuItem, menuSeparator, shareButton } from './item-menu.mjs';
 import { bindLibraryDrag } from './library-drag.mjs';
 import { bindStudyMotion } from './study-motion.mjs';
 import { isStudyPassage, studyDeckLayout } from './study-layout.mjs';
@@ -936,20 +937,20 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     return markup.join('');
   }
   function libraryDetailActions(kind,item,markup){
-    return `<div class="library-detail-actions">${shareButton(kind,item,true)}${managementActions(markup)}</div>`;
+    return `<div class="library-detail-actions">${shareButton(kind,item,true)}${managementMenu(markup)}</div>`;
   }
   document.addEventListener('click',event=>{
     if(accountMenu.open&&!accountMenu.contains(event.target))accountMenu.open=false;
-    document.querySelectorAll(':is(.management-menu,.item-menu,.study-speech-forms)[open]').forEach(menu=>{
+    document.querySelectorAll('.study-speech-forms[open]').forEach(menu=>{
       if(!menu.contains(event.target))menu.open=false;
     });
     const move=event.target.closest('[data-move-item]');
-    if(move){event.preventDefault();event.stopPropagation();const menu=move.closest('details');if(menu?.open)closeLibraryMenu(menu);openMoveDialog(move.dataset.moveItem,move.dataset.itemId);return}
+    if(move){event.preventDefault();event.stopPropagation();openMoveDialog(move.dataset.moveItem,move.dataset.itemId);return}
+    const quickMove=event.target.closest('[data-quick-move]');
+    if(quickMove){event.preventDefault();applyMove(quickMoves[quickMove.dataset.quickMove]?.move);return}
     const remove=event.target.closest('[data-item-delete]');
     if(remove){
       event.preventDefault();
-      const menu=remove.closest('details');
-      if(menu?.open)closeLibraryMenu(menu);
       const {itemDelete,itemId}=remove.dataset;
       if(itemDelete==='subject')deleteSubject(itemId);
       else if(itemDelete==='folder')deleteFolder(itemId);
@@ -957,91 +958,63 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
       return;
     }
     const edit=event.target.closest('[data-item-edit]');
-    if(edit){event.preventDefault();event.stopPropagation();const menu=edit.closest('details');if(menu?.open)closeLibraryMenu(menu);editEntity(edit.dataset.itemEdit,edit.dataset.itemId);return}
+    if(edit){event.preventDefault();event.stopPropagation();editEntity(edit.dataset.itemEdit,edit.dataset.itemId);return}
     const share=event.target.closest('[data-share-kind]');
     if(share){
-      const menu=share.closest('details');
-      const opener=menu?.querySelector('summary')||share;
-      if(menu)menu.open=false;
+      const opener=share.closest('.item-menu')?.querySelector('.menu-trigger')||share;
       openShareDialog(share.dataset.shareKind,share.dataset.itemId,opener);
       return;
     }
   });
-  function closeLibraryMenu(menu){
-    menu.open=false;
-    menu.querySelector('summary').focus({preventScroll:true});
-  }
-  const openActionMenus=':is(.management-menu, .item-menu)[open]';
-  function positionActionMenu(menu){
-    const trigger=menu.querySelector('summary').getBoundingClientRect();
-    const panel=menu.querySelector(':is(.management-menu-panel, .item-menu-panel)');
-    const viewport=window.visualViewport;
-    const top=viewport?.offsetTop??0;
-    const bottom=top+(viewport?.height??window.innerHeight);
-    const visibleTop=Math.max(top,$('.topbar').getBoundingClientRect().bottom);
-    // Keep the full menu on screen even when it is wider than the first tile.
-    // offsetWidth is unaffected by the opening scale animation.
-    const left=viewport?.offsetLeft??0;
-    const right=left+(viewport?.width??window.innerWidth);
-    const menuRight=Math.max(left+12+panel.offsetWidth,Math.min(trigger.right,right-12));
-    panel.style.right=(trigger.right-menuRight)+'px';
-    // A context click can target the lower half of a partly scrolled tile.
-    const shift=Math.max(visibleTop+2-trigger.bottom,Math.min(0,bottom-2-trigger.top));
-    panel.style.marginBlockStart=shift>0?shift+'px':'';
-    panel.style.marginBlockEnd=shift<0?-shift+'px':'';
-    const above=trigger.top+shift-visibleTop-14;
-    const below=bottom-trigger.bottom-shift-14;
-    const opensUp=panel.scrollHeight+2>below&&above>below;
-    menu.classList.toggle('opens-up',opensUp);
-    menu.style.setProperty('--action-menu-space',`${Math.max(48,Math.floor(opensUp?above:below))}px`);
-  }
-  function openActionMenu(menu){
-    accountMenu.open=false;
-    document.querySelectorAll(openActionMenus).forEach(item=>{if(item!==menu)item.open=false});
-    menu.open=true;
-    // Read the uncollapsed menu during activation, before it can paint offscreen.
-    positionActionMenu(menu);
-  }
-  window.addEventListener('resize',()=>{
-    const menu=$(openActionMenus,$('#content'));
-    if(menu)positionActionMenu(menu);
-  },{passive:true});
-  $('#content').addEventListener('mousedown',event=>{
-    // WebKit otherwise focuses the tile and closes its menu before the button receives the click.
-    if(event.button===0&&event.target.closest(`${openActionMenus} button`))event.preventDefault();
+  const actionMenus=createActionMenus({
+    container:$('#content'),
+    tileSelector:'#content :is([data-sort-id], .exam-card)',
+    canOpen:()=>!librarySorting&&!librarySortSaving&&!$('#content').inert&&!$('dialog[open]')&&!document.body.classList.contains('is-organising'),
+    onOpen(){accountMenu.open=false},
+    prepare:prepareMoveMenu
   });
-  $('#content').addEventListener('click',event=>{
-    const summary=event.target.closest(':is(.management-menu,.item-menu) > summary');
-    if(!event.defaultPrevented&&summary&&!summary.parentElement.open){
-      event.preventDefault();
-      openActionMenu(summary.parentElement);
+  let quickMoves=[];
+  const quickMoveLimit=8;
+  // Nearby destinations are one step away. The dialog keeps the full list.
+  function prepareMoveMenu(menu){
+    const action=menu.querySelector('[data-move-item]:enabled');
+    if(!action)return;
+    const {moveItem:type,itemId}=action.dataset;
+    const item=libraryItem(type,itemId);
+    quickMoves=[];
+    if(!item)return;
+    const examId=type==='set'&&view==='tests'?activeExamId:null;
+    const positions=type==='subject'||Boolean(examId);
+    if(positions){
+      const order=examId?examSets(data,folder(examId)):data.subjects;
+      const index=order.indexOf(item),last=order.length-1;
+      const step=(icon,label,target,placement)=>quickMoves.push({icon,label,move:{type,id:itemId,examId,targetId:order[target].id,placement}});
+      if(index>0)step('first','An den Anfang',0,'before');
+      if(index>1)step('previous','Eine Position nach vorne',index-1,'before');
+      if(index<last-1)step('next','Eine Position nach hinten',index+1,'after');
+      if(index<last)step('last','Ans Ende',last,'after');
+    }else{
+      const currentId=parentId(type,item);
+      const canMoveTo=libraryModel.createMoveDestinationCheck(data,type,itemId);
+      const add=(icon,label,folderId)=>{
+        if(folderId!==currentId&&canMoveTo(item.subjectId,folderId))quickMoves.push({icon,label,move:{type,id:itemId,subjectId:item.subjectId,folderId}});
+      };
+      add('subject','Direkt im Fach',null);
+      for(const entry of subjectFolders(item.subjectId)){
+        if(quickMoves.length>=quickMoveLimit)break;
+        if(isExam(entry))continue;
+        add(`<span class="menu-icon menu-folder" style="--dot:${safeColor(entry.color,defaultFolderColor)}">${folderSymbol()}</span>`,folderLabel(entry),entry.id);
+      }
     }
-    // Restore focus before opening an editor, a confirmation or a share sheet.
-    const action=event.target.closest(':is(.management-menu-panel,.item-menu-panel) button:enabled');
-    if(action)closeLibraryMenu(action.closest('details'));
-  },{capture:true});
-  function openTileActions(tile){
-    const menu=tile?.querySelector('.item-menu');
-    if(!menu?.isConnected||librarySorting||librarySortSaving||$('#content').inert||$('dialog[open]')||document.body.classList.contains('is-organising'))return false;
-    openActionMenu(menu);
-    menu.querySelector('button:enabled')?.focus({preventScroll:true});
-    return true;
+    if(!quickMoves.length)return;
+    const label=menu.querySelector('.menu-group > .menu-item .menu-label')||action.querySelector('.menu-label');
+    attachSubmenu(action,{
+      icon:positions?'reorder':'move',
+      label:label.textContent.replace(/\s*…$/,''),
+      items:quickMoves.map((entry,index)=>menuItem(entry.icon,esc(entry.label),`data-quick-move="${index}"`)).join('')
+        +menuSeparator+menuItem(positions?'position':'move',positions?'Position wählen …':'Anderer Speicherort …',`data-item-id="${esc(itemId)}" data-move-item="${type}"`)
+    });
   }
-  $('#content').addEventListener('contextmenu',event=>{
-    if(openTileActions(event.target.closest('[data-sort-id],.exam-card')))event.preventDefault();
-  });
-  $('#content').addEventListener('keydown',event=>{
-    if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){
-      if(openTileActions(event.target.closest('[data-sort-id],.exam-card')))event.preventDefault();
-      return;
-    }
-    const menu=event.target.closest(openActionMenus);
-    if(!menu)return;
-    if(event.key==='Escape'){
-      event.preventDefault();
-      closeLibraryMenu(menu);
-    }else navigateMenu(event,menu);
-  });
   function navigateMenu(event,menu){
     if(event.altKey||event.ctrlKey||event.metaKey||event.defaultPrevented)return;
     if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
@@ -1055,10 +1028,6 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
   }
   accountMenu.addEventListener('keydown',event=>{
     if(accountMenu.open)navigateMenu(event,accountMenu);
-  });
-  $('#content').addEventListener('focusout',event=>{
-    const menu=event.target.closest(openActionMenus);
-    if(menu&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;
   });
 
   let shareContext=null;
@@ -1236,10 +1205,14 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     const move=moveContext.destinations.get($('#move-destination').value);
     if(!move)return;
     moveDialog.close();
+    applyMove(move);
+  });
+  function applyMove(move){
+    if(!move)return;
     if(move.examId)void reorderExamSet(move.examId,move);
     else if(move.type==='subject')void reorderItem(move.type,move.id,move.targetId,move.placement);
     else performLibraryMove(move);
-  });
+  }
   function performLibraryMove(options,{visual,landing,origin,showParent=false}={}){
     const item=libraryItem(options.type,options.id);if(!item){visual?.finish(null);return Promise.resolve(false)}
     const destination=options.folderId?folder(options.folderId)?.name:subject(options.subjectId||item.subjectId)?.name;
@@ -1258,9 +1231,8 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
   function dragSource(tile){
     if(librarySortSaving||libraryLoading||recoveryAwaitingChoice||entitySaving||examSaving||$('dialog[open]'))return null;
     // A drag may consume the subsequent click that normally dismisses a menu.
-    const openMenu=$('#content .item-menu[open]');
-    if(openMenu)openMenu.open=false;
-    const onHold=librarySorting?null:()=>openTileActions(tile);
+    actionMenus.close();
+    const onHold=librarySorting?null:point=>actionMenus.open(tile,point);
     // Tests are ordered by date. A single deck has no reorder destination.
     if(tile.matches('.exam-card'))return onHold?{menuOnly:true,onHold}:null;
     const {sortType:type,sortId:id}=tile.dataset;
@@ -1468,7 +1440,6 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     $('#breadcrumbs').querySelectorAll('[data-crumb]').forEach(button=>button.onclick=()=>{const part=entries[Number(button.dataset.crumb)];if(part.level==='exam'||(part.level==='folder'&&isExam(folder(part.id)))){openExam(part.id);return}librarySorting=false;activeSet=null;activeExamId=null;examReturnId=null;if(part.level==='tests'){view='tests';activeSubject=null;activeFolder=null}else{view='library';if(part.level==='library'){activeSubject=null;activeFolder=null}else if(part.level==='subject'){activeSubject=part.id;activeFolder=null}else if(part.level==='folder'){activeFolder=part.id;activeSubject=folder(part.id)?.subjectId||activeSubject}}render()});
   }
   function libraryCrumbs(item,tail){return [{label:'Bibliothek',level:'library'},{label:subject(item.subjectId)?.name||'Fach',level:'subject',id:item.subjectId},...folderPath(item.folderId||item.parentId).map(part=>({label:part.name,level:'folder',id:part.id})),{label:item.name,...(tail?{}:{level:'folder',id:item.id})}]}
-  function managementActions(markup){return `<details class="management-menu"><summary title="Verwalten"><span class="management-label">Verwalten</span> <span class="management-chevron" aria-hidden="true"></span></summary><div class="management-menu-panel">${markup}</div></details>`}
   function sortingButton(){return `<button type="button" class="quiet-button sort-toggle" data-toggle-sort aria-pressed="${librarySorting}" ${librarySortSaving?'disabled':''}>${librarySorting?'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg> Fertig':'<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V4m-3 3 3-3 3 3m5-3v12m-3-3 3 3 3-3"/></svg> Reihenfolge'}</button>`}
   function visibleSortSiblings(type,key){if(view==='tests'&&type==='set')return examSets(data,folder(activeExamId));return window.WortwerkModel.getLibrarySiblings(data,type,key).filter(item=>type!=='folder'||!isExam(item))}
   function sortControls(type,item,index,total){if(!librarySorting)return '';if(index===undefined){const siblings=visibleSortSiblings(type,item.id);index=siblings.findIndex(record=>record.id===item.id);total=siblings.length;}return `<div class="sort-controls"><button type="button" class="sort-handle" data-sort-handle aria-label="${esc(item.name)} ziehen zum Sortieren" title="Ziehen zum Sortieren" ${librarySortSaving?'disabled':''}>⠿</button><span class="sort-position">${index+1} / ${total}</span><button type="button" data-sort-step="-1" aria-label="${esc(item.name)} früher anordnen" title="Früher anordnen" ${index===0||librarySortSaving?'disabled':''}>←</button><button type="button" data-sort-step="1" aria-label="${esc(item.name)} später anordnen" title="Später anordnen" ${index===total-1||librarySortSaving?'disabled':''}>→</button></div>`}
@@ -1814,7 +1785,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     const cardCount=allSets.reduce((sum,set)=>sum+countSetCards(set.id),0);
     const folderSection=folderGrid(folders,allFolders,allSets);
     const looseSection=looseSets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${looseSets.length}</span></h2></div><div class="set-grid">${looseSets.map(setCard).join('')}</div></section>`:'';
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${allSets.length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementActions('<button id="edit-subject">Fach bearbeiten</button><button class="danger-action" id="delete-subject">Fach löschen</button>')}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder"><span class="create-plus" aria-hidden="true">＋</span> Ordner anlegen</button><button class="primary-button" id="subject-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton('Bibliothek')}<div class="subject-heading" ${dropAttributes(item.id,null)}>${subjectSymbol(item)}<div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${allSets.length} Lernstapel · ${cardCount} ${cardCount===1?'Karte':'Karten'}</p></div></div>${managementMenu(menuItem('edit','Fach bearbeiten','id="edit-subject"')+menuSeparator+menuItem('delete','Fach löschen','id="delete-subject"',true))}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-folder"><span class="create-plus" aria-hidden="true">＋</span> Ordner anlegen</button><button class="primary-button" id="subject-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div><section class="library-section"><div class="section-head"><h2>Ordner <span class="count-label">${folders.length}</span></h2></div>${folderSection||'<p class="section-note">Mit Ordnern kannst du Lernstapel nach Thema gruppieren.</p>'}</section>${looseSection}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSubject=null;activeFolder=null;render()};$('#edit-subject').onclick=()=>editEntity('subject',item.id);$('#delete-subject').onclick=()=>deleteSubject(item.id);$('#add-folder').onclick=()=>openEntity('folder');$('#subject-new-set').onclick=()=>openEntity('set');
   }
   function renderFolder(){
@@ -1825,7 +1796,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     const sets=allSets.filter(set=>set.folderId===item.id),children=allFolders.filter(child=>child.parentId===item.id);crumbs(libraryCrumbs(item));
     const subfolders=children.length?`<section class="library-section"><div class="section-head"><h2>Unterordner <span class="count-label">${children.length}</span></h2></div>${folderGrid(children,allFolders,allSets)}</section>`:'';
     const stacks=sets.length?`<section class="library-section"><div class="section-head"><h2>Lernstapel <span class="count-label">${sets.length}</span></h2></div><div class="set-grid">${sets.map(setCard).join('')}</div></section>`:'';
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton(folder(item.parentId)?.name||parent.name,item.subjectId,item.parentId||null)}<div class="subject-heading library-folder-heading" ${dropAttributes(item.subjectId,item.id)} style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="subject-icon" aria-hidden="true">${folderSymbol()}</span><div><div class="page-context is-in-path">Ordner</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${children.length?`${children.length} Unterordner · `:''}${sets.length} Lernstapel</p></div></div>${libraryDetailActions('folder',item,`<button id="edit-folder-current">Ordner bearbeiten</button><button data-move-item="folder" data-item-id="${esc(item.id)}">Ordner verschieben …</button><button class="danger-action" id="delete-folder-current">Ordner löschen</button>`)}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-subfolder"><span class="create-plus" aria-hidden="true">＋</span> Unterordner</button><button class="primary-button" id="folder-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div>${subfolders}${stacks}${!children.length&&!sets.length?`<div ${dropAttributes(item.subjectId,item.id)}>${empty('Dieser Ordner ist leer','Lege einen Lernstapel oder einen Unterordner an.')}</div>`:''}`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton(folder(item.parentId)?.name||parent.name,item.subjectId,item.parentId||null)}<div class="subject-heading library-folder-heading" ${dropAttributes(item.subjectId,item.id)} style="--dot:${safeColor(item.color,defaultFolderColor)}"><span class="subject-icon" aria-hidden="true">${folderSymbol()}</span><div><div class="page-context is-in-path">Ordner</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${children.length?`${children.length} Unterordner · `:''}${sets.length} Lernstapel</p></div></div>${libraryDetailActions('folder',item,menuItem('edit','Ordner bearbeiten','id="edit-folder-current"')+menuItem('move','Ordner verschieben …',`data-move-item="folder" data-item-id="${esc(item.id)}"`)+menuSeparator+menuItem('delete','Ordner löschen','id="delete-folder-current"',true))}</div><div class="section-actions library-folder-actions">${sortingButton()}<button class="quiet-button" id="add-subfolder"><span class="create-plus" aria-hidden="true">＋</span> Unterordner</button><button class="primary-button" id="folder-new-set"><span class="create-plus" aria-hidden="true">＋</span> Lernstapel erstellen</button></div>${subfolders}${stacks}${!children.length&&!sets.length?`<div ${dropAttributes(item.subjectId,item.id)}>${empty('Dieser Ordner ist leer','Lege einen Lernstapel oder einen Unterordner an.')}</div>`:''}`;
     $('#go-back').onclick=()=>{librarySorting=false;activeFolder=item.parentId||null;render()};$('#edit-folder-current').onclick=()=>editEntity('folder',item.id);$('#delete-folder-current').onclick=()=>deleteFolder(item.id);$('#folder-new-set').onclick=()=>openEntity('set');$('#add-subfolder').onclick=()=>openEntity('folder');
   }
   function renderSet(){
@@ -1838,7 +1809,7 @@ import { allowsMotion, motion, play, celebrate, dismissToast, dissolveSearch, sh
     const round=window.WortwerkModel.getLastFullRound(item);
     const progress=window.WortwerkModel.getSetProgress(cards);
     const studyLabel=studyActionLabel(item.id);
-    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context${isExam(returnExam)?'':' is-in-path'}">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,`<button id="edit-set">Lernstapel bearbeiten</button><button data-move-item="set" data-item-id="${esc(item.id)}">Lernstapel verschieben …</button><button id="swap-card-sides" ${cards.length?'':'disabled'}>Vorder- und Rückseiten tauschen</button><button class="danger-action" id="delete-set">Lernstapel löschen</button>`)}</div>${cards.length?studySummary(round,progress,studyLabel):''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?cardList.render(item.id,cards):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
+    $('#content').innerHTML=`<div class="subpage-heading">${backButton(previous,item.subjectId,item.folderId||null)}<div><div class="page-context${isExam(returnExam)?'':' is-in-path'}">${esc(parentFolder?.name||parent?.name||'Lernstapel')}</div><h1 class="page-title">${esc(item.name)}</h1><p class="page-subtitle">${cards.length} ${cards.length===1?'Lernkarte':'Lernkarten'}</p></div>${libraryDetailActions('set',item,menuItem('edit','Lernstapel bearbeiten','id="edit-set"')+menuItem('move','Lernstapel verschieben …',`data-move-item="set" data-item-id="${esc(item.id)}"`)+menuItem('swap','Vorder- und Rückseiten tauschen',`id="swap-card-sides"${cards.length?'':' disabled'}`)+menuSeparator+menuItem('delete','Lernstapel löschen','id="delete-set"',true))}</div>${cards.length?studySummary(round,progress,studyLabel):''}<section class="library-section"><div class="section-head"><h2>Lernkarten <span class="count-label">${cards.length}</span></h2><div class="section-actions"><button class="quiet-button" id="import-this">Karten importieren</button><button class="${cards.length?'quiet-button':'primary-button'}" id="add-card"><span class="create-plus" aria-hidden="true">＋</span> Karte erstellen</button></div></div>${cards.length?cardList.render(item.id,cards):empty('Noch keine Lernkarten','Erstelle deine erste Karte oder importiere mehrere Begriffe aus Text.')}</section>`;
     $('#go-back').onclick=()=>{librarySorting=false;activeSet=null;activeFolder=item.folderId||null;render()};$('#edit-set').onclick=()=>editEntity('set',item.id);$('#delete-set').onclick=()=>deleteSet(item.id);$('#start-study')?.addEventListener('click',()=>beginStudy(item.id));$('#reset-progress')?.addEventListener('click',()=>openResetProgress(item.id));$('#swap-card-sides').onclick=()=>swapSetSides(item.id);$('#add-card').onclick=()=>openEntity('card');$('#import-this').onclick=()=>openImport(item.id);
     if(cards.length)cardList.bind($('#content'),cards);
     if(isExam(returnExam)){

@@ -1,0 +1,129 @@
+/* Action menus: context clicks, long presses and menu buttons share one panel.
+   action-menu.mjs places it in the top layer and sets data-state. */
+.action-menu {
+  --menu-row: 44px;
+  --menu-row-corner: 9px;
+  --menu-inset: 5px;
+  --menu-gap: 12px;
+  display: none;
+  position: fixed;
+  inset: auto;
+  z-index: 40;
+  box-sizing: border-box;
+  flex-direction: column;
+  width: max-content;
+  min-width: 212px;
+  max-width: min(300px, calc(100vw - 16px));
+  height: auto;
+  margin: 0;
+  padding: var(--menu-inset);
+  /* Read by action-menu.mjs as the smallest distance to the screen edge. */
+  scroll-margin: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--menu-line);
+  /* Concentric with the rows: row corner, inset and the 1px outline. */
+  border-radius: calc((var(--menu-row-corner) + var(--menu-inset) + 1px) * var(--corner-scale));
+  background: var(--surface-menu);
+  box-shadow: var(--menu-shadow);
+  /* The tiles pass on their own ink, type and cursor. */
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 450;
+  line-height: 1.35;
+  letter-spacing: -.005em;
+  text-align: start;
+  cursor: default;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:root {
+  --menu-line: rgb(var(--shadow-ink) / 13%);
+  --menu-rule: var(--line);
+  --menu-hover: var(--surface-hover);
+  --menu-shadow: 0 1px 2px rgb(var(--shadow-ink) / 6%), 0 10px 28px -6px rgb(var(--shadow-ink) / 18%);
+}
+:root[data-appearance="dark"] {
+  --menu-line: var(--line-strong);
+  --menu-rule: #343B46;
+  --menu-hover: #2F3641;
+  --menu-shadow: 0 1px 3px rgb(var(--shadow-ink) / 24%), 0 12px 30px -6px rgb(var(--shadow-ink) / 50%);
+}
+.action-menu[data-state] { display: flex; }
+.action-menu:focus-visible { outline: none; }
+
+.menu-group { display: contents; }
+.menu-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--menu-gap);
+  width: 100%;
+  min-height: var(--menu-row);
+  padding: 5px 10px;
+  border: 0;
+  border-radius: calc(var(--menu-row-corner) * var(--corner-scale));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  cursor: default;
+  touch-action: manipulation;
+}
+.menu-icon { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.menu-folder { display: grid; place-items: center; color: color-mix(in srgb, var(--dot) 76%, var(--muted)); }
+.menu-folder svg { display: block; width: 100%; height: auto; }
+.menu-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.menu-chevron { flex: none; width: 14px; height: 14px; margin-inline-end: -3px; color: var(--muted); }
+.menu-separator { flex: none; height: 1px; margin: 5px 10px; background: var(--menu-rule); }
+
+/* One highlighted row at a time. It follows the pointer and the arrow keys
+   at once, so it has no transition. */
+.menu-item:is(:focus, :active, [aria-expanded="true"]):not(:disabled) { background: var(--menu-highlight, var(--menu-hover)); }
+.menu-item:is(:focus, :active, [aria-expanded="true"]):not(:disabled) .menu-icon:not(.menu-folder) { color: inherit; }
+.menu-item:active:not(:disabled) { background: var(--menu-pressed, color-mix(in srgb, var(--text) 12%, var(--surface-menu))); }
+.menu-item:focus-visible { outline-offset: -2px; }
+.menu-item.danger-action {
+  --menu-highlight: var(--danger-surface);
+  --menu-pressed: var(--danger-hover);
+  color: var(--danger);
+}
+.menu-item.danger-action .menu-icon { color: inherit; }
+.menu-item:disabled { color: var(--disabled-text); opacity: .6; cursor: default; }
+
+@media (hover: hover) and (pointer: fine) {
+  .action-menu { --menu-row: 32px; --menu-row-corner: 7px; --menu-gap: 9px; font-size: 13.5px; }
+  .menu-item { padding: 4px 8px; }
+  .menu-icon { width: 16px; height: 16px; }
+  .menu-separator { margin-inline: 8px; }
+}
+
+/* The menu opens at the pointer, so the tile it belongs to stays marked. */
+:is(.subject-card, .set-card, .folder-card, .exam-card):has([data-menu-open]) {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action-menu {
+    opacity: 0;
+    scale: .96;
+    transition: opacity 150ms var(--motion-ease-out), scale 150ms var(--motion-ease-out);
+  }
+  .action-menu[data-state="preparing"] { transition: none; }
+  .action-menu[data-state="open"] {
+    opacity: 1;
+    scale: none;
+    transition-duration: 130ms, 170ms;
+  }
+  .action-menu[data-state="closing"] { scale: .98; }
+}
+@media (forced-colors: active) {
+  .action-menu { border-color: CanvasText; }
+  .menu-item:is(:focus, [aria-expanded="true"]) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .menu-separator { background: CanvasText; }
+}

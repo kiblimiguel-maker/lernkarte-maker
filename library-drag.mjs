@@ -1,7 +1,7 @@
 import { createLibraryDragVisuals } from './library-drag-visuals.mjs';
 
 const tileSelector = '#content [data-sort-id], #content .exam-card';
-const interactive = 'button, a, summary, details, input, select, textarea, [contenteditable]';
+const interactive = 'button, a, summary, details, input, select, textarea, [contenteditable], .action-menu';
 const holdTime = 330;
 const touchSlop = 9;
 const springTime = 700;
@@ -171,7 +171,7 @@ export function bindLibraryDrag({ identify, targets, resolve, destinations, navi
       // Restore the tile before opening its menu, without hiding it under
       // the usual landing animation. The synthetic tap stays suppressed.
       state.visual?.finish(null);
-      state.holdAction();
+      state.holdAction({ x: state.x, y: state.y });
       return;
     }
     if (!state.visual) return;

@@ -34,7 +34,7 @@
     .quiet-button, .primary-button, .skip-link, .file-button, .copy-confirmation, .toast,
     .auth-panel, .auth-preview, .auth-preview-face, .auth-error, .form-save-error,
     .sidebar-subject-row, .sidebar-subject-toggle > svg, .sidebar-folder-list,
-    .account-avatar, .account-menu-panel, .management-menu-panel, .item-menu-panel,
+    .account-avatar, .account-menu-panel, .action-menu, .menu-item,
     .subject-card, .folder-card, .set-card, .set-cover, .set-cover span, .empty-state,
     .empty-stack span, .study-banner, .card-search, .library-search, .library-card-preview dl,
     .library-drag-slot, .library-drag-status, .library-drag-destinations, [data-drop-folder],
@@ -58,7 +58,7 @@
     corner-shape: superellipse(1.65);
   }
   /* Keep the scroll cue and the circular overflow control round. */
-  .study-scroll-more, .subject-card .item-menu summary { corner-shape: round; }
+  .study-scroll-more, .subject-card .item-menu > .menu-trigger { corner-shape: round; }
 }
 
 /* Resting surfaces keep a small contact shadow; menus, floating cards
@@ -80,7 +80,7 @@
     :where(.subject-card, .set-card, .folder-card, .exam-card, .study-banner, .auth-panel, .dialog,
            .donation-panel, .exam-material-panel, .auth-preview-face, .guide-card, .pairs-result,
            .study-write-panel, .study-face, .study-feedback, .study-deck-base, .library-search,
-           .card-search, .back-button, .management-menu summary,
+           .card-search, .back-button, .management-menu > .menu-trigger,
            .legal-notice, .donation-amount-option, .answer-button:enabled,
            :is(.primary-button, .google-button):not([aria-busy="true"], form[aria-busy="true"] *)) {
       --curve: var(--radius-card);

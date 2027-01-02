@@ -211,7 +211,7 @@ async function verifyEnglishVerbs(browser, origin, engine, viewport, reduced) {
     assert.match(await page.locator('#study-write-verdict').textContent(), /7 von 7 Formen richtig/);
     await click('#study-close');
     await saved();
-    await click('#content .management-menu > summary');
+    await click('#content .management-menu > .menu-trigger');
     page.once('dialog', dialog => dialog.accept());
     await click('#swap-card-sides');
     await saved();
@@ -296,7 +296,7 @@ async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduce
     assert.equal(await sentence.getAttribute('lang'), 'en');
     await click('#study-close');
     await saved();
-    await click('#content .management-menu > summary');
+    await click('#content .management-menu > .menu-trigger');
     page.once('dialog', dialog => dialog.accept());
     await click('#swap-card-sides');
     await saved();
@@ -307,7 +307,7 @@ async function verifyEnglishVocabulary(browser, origin, engine, viewport, reduce
     assert.equal(await speech.getAttribute('data-side'), 'front');
     assert.equal(await speech.getAttribute('data-language'), 'en');
     await click('#study-close');
-    await click('#content .management-menu > summary');
+    await click('#content .management-menu > .menu-trigger');
     await click('#edit-set');
     await page.selectOption('#f-speech', 'en-front');
     await click('#form-submit');

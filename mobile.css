@@ -55,7 +55,7 @@
   .subpage-heading:has(> .management-menu) { grid-template-columns: auto minmax(0, 1fr) auto; }
   .subpage-heading:has(> .management-menu) > * { grid-row: 1; }
   .subpage-heading:not(.exam-detail-heading) > .management-menu { grid-column: 3; }
-  .subpage-heading > .management-menu > summary { width: 44px; min-height: 44px; padding: 0; }
+  .subpage-heading > .management-menu > .menu-trigger { width: 44px; min-height: 44px; padding: 0; }
   .subpage-heading > .management-menu .management-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }

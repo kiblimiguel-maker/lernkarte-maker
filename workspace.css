@@ -318,6 +318,6 @@ form[aria-busy="true"] :is(#exam-save, #form-submit, #clear-cards-confirm)::befo
   }
   @media (hover: hover) and (pointer: fine) {
     .library-search-result:not(summary):hover > span:last-child { translate: 2px 0; }
-    body:not(.is-organising) #content:not(.is-sorting) .folder-card:hover:not(:active,:has(details[open],summary:hover)) > .folder-icon { translate: 0 -2px; }
+    body:not(.is-organising) #content:not(.is-sorting) .folder-card:hover:not(:active,:has([data-menu-open],summary:hover)) > .folder-icon { translate: 0 -2px; }
   }
 }

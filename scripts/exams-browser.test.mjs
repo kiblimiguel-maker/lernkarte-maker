@@ -447,19 +447,21 @@ async function verifySubjectActions(browser, origin, engine) {
     await tile.click({button:'right'});
     await menu.locator(selector).click();
     assert.equal(await page.locator('#content h1').innerText(), 'Bibliothek');
-    assert.equal(await tile.locator('.item-menu[open]').count(), 0);
+    assert.equal(await tile.locator('.item-menu[data-menu-open]').count(), 0);
   };
   try {
     await tile.click({button:'right'});
-    assert.equal(await menu.locator('[data-item-edit]:focus').count(), 1);
+    assert.ok(await menu.locator('> .action-menu').evaluate(panel=>panel===document.activeElement),'A pointer opens the menu without a selection.');
     await page.keyboard.press('Escape');
-    assert.equal(await menu.locator('summary:focus').count(), 1);
-    assert.equal(await tile.locator('.item-menu[open]').count(), 0);
+    assert.equal(await menu.locator('.menu-trigger:focus').count(), 1);
+    assert.equal(await tile.locator('.item-menu[data-menu-open]').count(), 0);
 
     await openAction('[data-item-edit]');
     assert.equal(await page.locator('#form-dialog[open] #f-name').inputValue(), 'Französisch');
     await page.keyboard.press('Escape');
-    await openAction('[data-move-item]');
+    await tile.click({button:'right'});
+    await menu.getByRole('menuitem',{name:'Verschieben'}).click();
+    await menu.locator('[data-move-item]').click();
     assert.equal(await page.locator('#move-dialog[open] #move-item-name').innerText(), 'Französisch');
     await page.keyboard.press('Escape');
 
@@ -474,6 +476,8 @@ async function verifySubjectActions(browser, origin, engine) {
 
     await tile.press('Shift+F10');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('End');
     await page.keyboard.press('Enter');
     await page.locator('#move-dialog[open]').waitFor();
     await page.keyboard.press('Escape');
@@ -742,10 +746,10 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('[data-view="recent"]').count(),0);
     // In the two-column phone layout a menu is wider than its subject tile.
     for(const menu of await page.locator('.subject-grid .item-menu').all()){
-      await menu.locator('summary').click();
-      const bounds=await menu.locator('.item-menu-panel').boundingBox();
+      await menu.locator('.menu-trigger').click();
+      const bounds=await menu.locator('> .action-menu').boundingBox();
       assert.ok(bounds.x>=0&&bounds.x+bounds.width<=viewport.width,'Both edges of the subject menu must be visible.');
-      await menu.locator('summary').click();
+      await menu.locator('.menu-trigger').click();
     }
     await navigate('guide');
     await verifyGuide(page,viewport,noOverflow);
@@ -934,12 +938,12 @@ async function verifyExams(browser,origin,engine,viewport,reduced,colorScheme){
     assert.equal(await page.locator('[data-exam-open]').count(),0);
     await page.locator('[data-exam-subject-filter]').selectOption('bio');
     await page.locator(`[data-exam-open="${exam.id}"]`).click();
-    const manage=page.locator('.management-menu > summary');
+    const manage=page.locator('.management-menu > .menu-trigger');
     await manage.press('Enter');
     await manage.press('End');
-    assert.ok(await page.locator('.management-menu-panel button:enabled').last().evaluate(button=>button===document.activeElement));
+    assert.ok(await page.locator('.management-menu .action-menu button:enabled').last().evaluate(button=>button===document.activeElement));
     await page.keyboard.press('Tab');
-    assert.equal(await manage.evaluate(summary=>summary.parentElement.open),false,'Das Menü schliesst beim Verlassen per Tab.');
+    assert.equal(await manage.evaluate(trigger=>trigger.getAttribute('aria-expanded')),'false','Das Menü schliesst beim Verlassen per Tab.');
     await manage.click();
     page.once('dialog',dialog=>dialog.accept());
     await page.locator(`[data-exam-delete="${exam.id}"]`).click();
